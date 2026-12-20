@@ -17,7 +17,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/[controller]")]
 public class TasksController(
     ITaskRepository repository, IEmailSender emailSender, TaskNotifier notifier, AttachmentStore attachments, Distributions distributions,
-    PriorityLevels levels)
+    PriorityLevels levels, TaskInbox inbox)
     : ControllerBase
 {
     [HttpGet]
@@ -26,12 +26,32 @@ public class TasksController(
         var userId = User.GetUserId();
         var groups = await repository.GetGroupIdsAsync(userId, ct);
         var tasks = await repository.GetAllAsync(userId, ct);
-        return Ok(tasks.Select(task => TaskResponse.From(task, AccessOf(task, userId, groups))));
+        var states = await inbox.StatesAsync(userId, tasks, ct);
+        return Ok(tasks.Select(task => TaskResponse.From(task, AccessOf(task, userId, groups)) with { Inbox = states[task.Id] }));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<TaskResponse>> Get(Guid id, CancellationToken ct) =>
-        await LoadAsync(id, ct) is { } found ? Ok(TaskResponse.From(found.Task, found.Access)) : NotFound();
+    public async Task<ActionResult<TaskResponse>> Get(Guid id, CancellationToken ct)
+    {
+        if (await LoadAsync(id, ct) is not { } found) return NotFound();
+        var state = await inbox.StateAsync(User.GetUserId(), found.Task, ct);
+        return Ok(TaskResponse.From(found.Task, found.Access) with { Inbox = state });
+    }
+
+    /// <summary>Marks the task read for the caller, as opening it does.</summary>
+    [HttpPut("{id:guid}/read")]
+    public async Task<IActionResult> MarkRead(Guid id, CancellationToken ct) => await MarkAsync(id, read: true, ct);
+
+    /// <summary>Marks the task unread for the caller, until they open it again.</summary>
+    [HttpDelete("{id:guid}/read")]
+    public async Task<IActionResult> MarkUnread(Guid id, CancellationToken ct) => await MarkAsync(id, read: false, ct);
+
+    private async Task<IActionResult> MarkAsync(Guid id, bool read, CancellationToken ct)
+    {
+        if (await LoadAsync(id, ct) is null) return NotFound();
+        await inbox.MarkAsync(User.GetUserId(), id, read, ct);
+        return NoContent();
+    }
 
     [HttpPost]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken ct)

@@ -59,7 +59,12 @@ public static class DemoData
 
         var users = Accounts.ToDictionary(a => a.Email, a =>
         {
-            var user = new User { Email = a.Email, DisplayName = a.DisplayName, Role = a.Role, Department = a.Department };
+            // The inbox starts before the sample tasks, so what others did on them shows as unread.
+            var user = new User
+            {
+                Email = a.Email, DisplayName = a.DisplayName, Role = a.Role, Department = a.Department,
+                InboxSince = DateTime.UtcNow.AddDays(-11)
+            };
             user.PasswordHash = hasher.HashPassword(user, a.Password);
             return user;
         });

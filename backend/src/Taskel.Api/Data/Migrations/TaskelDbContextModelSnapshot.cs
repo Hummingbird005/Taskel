@@ -396,6 +396,27 @@ namespace Taskel.Api.Data.Migrations
                     b.ToTable("task_messages", (string)null);
                 });
 
+            modelBuilder.Entity("Taskel.Api.Models.TaskRead", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("MarkedUnread")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "TaskId");
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("task_reads", (string)null);
+                });
+
             modelBuilder.Entity("Taskel.Api.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -429,6 +450,11 @@ namespace Taskel.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<DateTime>("InboxSince")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("KeycloakSubject")
                         .HasMaxLength(255)
@@ -609,6 +635,21 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("RelatedTask");
+                });
+
+            modelBuilder.Entity("Taskel.Api.Models.TaskRead", b =>
+                {
+                    b.HasOne("Taskel.Api.Models.TaskItem", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Taskel.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.Group", b =>
