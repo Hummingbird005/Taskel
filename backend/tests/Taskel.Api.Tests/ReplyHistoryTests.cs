@@ -76,7 +76,8 @@ public class ReplyHistoryTests(TaskelApiFactory factory)
         Assert.True(note > 0 && guidance > note && original > guidance, reply.Body);
         Assert.DoesNotContain("De la:", reply.Body);
         Assert.Contains("<blockquote", reply.HtmlBody);
-        Assert.Contains("a scris (indicații):", reply.HtmlBody);
+        Assert.Contains("indicații</span>", reply.HtmlBody);
+        Assert.Contains("Istoricul din Taskel", reply.HtmlBody);
 
         // Only the file sent with the answer; the email's own files stay out.
         var file = Assert.Single(reply.Attachments!);
@@ -178,6 +179,26 @@ public class ReplyHistoryTests(TaskelApiFactory factory)
         var response = await CompleteAsync(andrei, taskId, "Gata.", foreign.Id);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public void Only_A_Colleague_Gets_The_Link_To_The_Task()
+    {
+        var owner = new User { Email = "ion@firma.example", DisplayName = "Ion Popescu" };
+        var task = new TaskItem { Title = "Ofertă", Owner = owner, Description = "Bună ziua" };
+
+        var (_, inside) = Taskel.Api.Email.ReplyComposer.Compose(task, owner, "Gata.", [], true, ["oferta.pdf"], [],
+            link: "https://taskel.example/?task=1");
+        var (_, outside) = Taskel.Api.Email.ReplyComposer.Compose(task, owner, "Gata.", [], false, ["oferta.pdf"], [],
+            link: "https://taskel.example/?task=1");
+
+        Assert.Contains("href=\"https://taskel.example/?task=1\"", inside);
+        Assert.Contains(">Ion Popescu</b> a finalizat", inside);
+        Assert.Contains("oferta.pdf</span>", inside);
+        // The email's sender gets an ordinary reply: no link, no word about Taskel.
+        Assert.DoesNotContain("href=", outside);
+        Assert.DoesNotContain("Taskel", outside);
+        Assert.Contains("oferta.pdf</span>", outside);
     }
 
     [Fact]
