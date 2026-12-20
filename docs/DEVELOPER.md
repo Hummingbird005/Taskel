@@ -53,12 +53,12 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 | `Controllers/` | One controller per area. `CurrentUser` reads the caller's account and role from the database on each request |
 | `Models/` | EF entities (`TaskItem`, `User`, `Group`, `TaskForward`, `TaskAttachment`, …) and the request/response records next to them |
 | `Data/` | `TaskelDbContext` (table and column mapping), `Migrations/`, and `DemoData` |
-| `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task) |
+| `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task), `TaskInbox` (read state and last activity for the inbox view) |
 | `Auth/` | The API token authentication handler |
 | `Directory/` | Active Directory sign-in over LDAP and the mapping of directory accounts, roles and groups |
 | `Keycloak/` | Keycloak sign-in: the OpenID Connect handler's setup and events, reading the tokens, linking accounts, the admin API client for the test and the import, the sign-out address |
 | `Integrations/` | The integration settings an administrator saves (`IntegrationSettings`), what Active Directory and Keycloak accounts share (`ExternalAccounts`: roles and groups), and the public address of the interface |
-| `Email/` | SMTP sending, the notification queue and its background worker |
+| `Email/` | SMTP sending, the notification queue and its background worker, the reply (`ReplyComposer`) and notification (`TaskNotifier.Compose`) builders, and `SoftMail`, the shared inline styles of their HTML |
 | `Attachments/` | Storing files on disk, the size limit, download headers, and `PreviewType`: which files may be shown rather than downloaded, recognised from their first bytes |
 | `Validation/` | Attributes shared by request records (`SafeText`, `StrictEmail`, `DueDateRange`) |
 
@@ -117,6 +117,21 @@ colleague, only those attached now for the email's sender, up to `MaxReplyAttach
 `SmtpEmailSender.BuildMessage` sends `multipart/alternative` with the files when there is HTML or a file. People's
 text is always HTML-encoded.
 
+**How the emails look.** The HTML of the reply and of the notification is in the Soft style of the interface,
+built from `Email/SoftMail.cs`: colours, shadows, `Pill()`, `Logo()`, `Initials()`. Mail programs drop `<style>`
+blocks and classes, so everything is a table with inline styles; Outlook for Windows ignores shadows and rounded
+corners, and a thin border keeps cards and pills readable there. A reply to a colleague gets the
+**Vezi în Taskel** link (`TaskNotifier.LinkTo`, from `PublicUrl`) and the history as cards with role labels; a reply
+to the email's sender never mentions Taskel (a test checks it). The plain text versions are the classic `>` quotes.
+To see a change, call `ReplyComposer.Compose` or `TaskNotifier.Compose` from a throwaway test, write the HTML to a
+file and open it in a browser.
+
+**The inbox.** `Services/TaskInbox.cs` computes, for each task a user can see, its last activity (creation, a
+forward or return, completion or waiting by its holder, a message) and whether it is unread: marked unread by hand,
+or with activity by someone else after the user last opened it (`task_reads.ReadAt`, or `users.InboxSince` when
+never opened). `GetAll` and `Get` add it to each `TaskResponse` as `inbox`; `PUT` / `DELETE /api/tasks/{id}/read`
+mark it read or unread, with an upsert.
+
 **Returns.** A forward made with `returnToMe` has `ReturnPending`. `TaskItem.PendingReturn()` is the latest such
 step not yet answered; when the assignee completes, `TasksController.Complete` hands the task back to that step's
 sender instead (`ReturnAsync`): it adds a step with `IsReturn` and the message as its note, clears the pending
@@ -148,6 +163,9 @@ completes, the creator's own address otherwise (an assignee's answer goes to who
 - `integration_settings`: one row per integration (`email`, `directory`, `keycloak`) saved in **Setări sistem**:
   the settings as JSON, and the secret apart, encrypted with Data Protection.
 - `data_protection_keys`: the Data Protection key ring (session cookies, those secrets).
+- `task_reads`: per user and task (`UserId`, `TaskId`), when the user last opened it (`ReadAt`) and whether they
+  marked it unread (`MarkedUnread`). `users.InboxSince` is when the inbox starts counting for an account, so old
+  tasks are not all unread on the first visit.
 - `users.KeycloakSubject`: Keycloak's id for the account (`sub`). An account is local, directory
   (`DirectoryId`) or Keycloak, never two at once; `User.IsExternal` tells the last two from a local one.
 
@@ -238,9 +256,12 @@ have rows. The API applies migrations at startup in Development; elsewhere, set
 | `lib/taskActions.ts` | Every change to a task from the workspace: the API call, the list update and the Romanian refusal |
 | `lib/settingsValidation.ts` | Checks for the settings forms (server names, addresses, identifiers) |
 | `lib/taskViews.ts` | Which tasks each view lists, their grouping, titles and empty messages |
+| `components/InboxView.tsx` | The inbox mode of a list: filters, the overdue section, rows and keyboard shortcuts |
+| `lib/inbox.ts` | The inbox's rules: the remembered view mode, unread, last activity, filters, sorting, snippet and sender |
 | `lib/validation.ts` | Form checks that mirror the API's rules, with Romanian messages |
 | `lib/theme.ts` | The theme list and how a theme is applied and remembered |
 | `index.css` | All styles: tokens first, then components, then the themes |
+| `theme-soft.css` | The Soft and Soft Noapte themes: their tokens and the `[data-soft]` rules (raised and inset surfaces, pills) |
 | `outlook/` | The Outlook add-in's pane, a second page (`outlook.html`, set up in `vite.config.ts`): `office.ts` reads the open email through Office.js (typed by hand), `api.ts` calls the API with the user's API token, `OutlookPane.tsx` is the interface and `outlook.css` its own styles. It shares only `Icon` with the application |
 
 ### State and data flow
@@ -276,6 +297,14 @@ writes a message (`POST /api/tasks/{id}/messages`). The toolbar holds Răspunde,
 Pune în așteptare (`WaitForm`, the reason required). The server's rule for states is in `TaskItem.State` and the
 `wait`, `resume`, `complete` and `reply` actions of `TasksController`.
 
+**List or inbox.** The header's **Listă / Inbox** switch sets `viewMode` in `Workspace`, remembered in
+`localStorage` (`taskel.taskView`). In inbox mode `InboxView` renders the same tasks newest activity first, overdue
+ones first under **Întârziate**, with the filters Toate, Întârziate, Necitite and De răspuns (`matchesFilter` in
+`lib/inbox.ts`). On wide screens (`(min-width: 1101px)`) the chosen task opens beside the list as `TaskDetail` with
+`inline`; narrower, it opens as the usual dialog. Opening a task marks it read (`markRead`) and passes `newSince`, the
+previous read time, so `TaskThread` draws the **Nou de la ultima vizită** line. Tasks from an email are marked in
+both modes (`emailOrigin`): an envelope avatar and an Email chip in the inbox, a blue stripe and chip in the list.
+
 ### Adding a task, in the interface
 
 The **Task nou** button in the header opens `NewTaskDialog`, a native `<dialog>` around `TaskForm`. On submit,
@@ -296,15 +325,18 @@ tokens. A theme is one more set of the same tokens:
 - `:root[data-theme='frost']` and `:root[data-theme='amber']`, the glass themes. Their shared structure
   (translucent surfaces, blur, background shapes) is in the rules keyed on `[data-glass]`, which read their
   colours from tokens such as `--glass`, `--glass-field` and `--blob-1`.
+- `:root[data-theme='soft']` (the default, `DEFAULT_THEME`) and `:root[data-theme='soft-dark']`, in
+  `theme-soft.css`. One material with raised and inset surfaces: the rules keyed on `[data-soft]` use the
+  `--neu-raised*` and `--neu-inset*` shadows, the `--neu-radius-*` corners, `--neu-pill` and `--coral`.
 
 `--menu-bg` and `--menu-shadow` colour everything that pops up: the native options of a `<select>`, the
 search suggestions, autofilled fields. `color-scheme` is set per theme so date pickers and scrollbars follow
 light or dark.
 
-To add a theme: add its id and label to `THEMES` in `lib/theme.ts` (and to `GLASS_THEMES` if it is a glass
-theme), add it to the list in the inline script in `index.html`, and define its tokens in `index.css`. Check
-it on the dashboard, a task list, the new-task dialog with the search open, the team calendar and the users
-screen.
+To add a theme: add its id and label to `THEMES` in `lib/theme.ts` (and to `GLASS_THEMES` or `SOFT_THEMES` if
+it shares one of those structures), add it to the list in the inline script in `index.html`, and define its
+tokens in `index.css`. Check it on the dashboard, a task list and the inbox (with a task open beside it), the
+new-task dialog with the search open, the team calendar and the users screen, and on a phone.
 
 ### Conventions
 

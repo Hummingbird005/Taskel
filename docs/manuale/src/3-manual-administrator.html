@@ -121,7 +121,7 @@
   <tr><td>Numele expeditorului</td><td>Numele afișat destinatarilor, de exemplu „Taskel”.</td></tr>
   <tr><td>Cere conexiune criptată (TLS)</td><td>Lasă bifat. Debifează doar pentru un server de test fără TLS.</td></tr>
   <tr><td>Trimite notificări…</td><td>Comutatorul general al notificărilor. Fiecare utilizator le poate opri apoi pentru el.</td></tr>
-  <tr><td>Adresa aplicației</td><td>Adresa la care oamenii deschid Taskel, de exemplu <code>https://taskel.firma.ro</code>. Apare ca link în emailuri și este adresa de întoarcere după conectarea cu Keycloak.</td></tr>
+  <tr><td>Adresa aplicației</td><td>Adresa la care oamenii deschid Taskel, de exemplu <code>https://taskel.firma.ro</code>. Din ea se fac butonul <b class="ui">Deschide în Taskel</b> din notificări și linkul <b class="ui">Vezi în Taskel</b> din răspunsurile trimise colegilor; fără ea, emailurile pleacă fără link. Este și adresa de întoarcere după conectarea cu Keycloak.</td></tr>
 </table>
 <h3>Procedura recomandată</h3>
 <ol class="steps">
@@ -131,6 +131,7 @@
 </ol>
 <p>La eșec, sub formular apare motivul dat de serverul de email (autentificare refuzată, certificat, expirarea timpului), de obicei suficient pentru a găsi cauza.</p>
 <div class="note"><strong>De știut</strong>Toate răspunsurile pleacă de pe această unică adresă; cine răspunde la ele scrie acestei căsuțe. Notificările se trimit în fundal: dacă serverul de email refuză una, task-ul rămâne alocat, iar mesajul nu se retrimite.</div>
+<p>Emailurile au aspectul temei Soft: un card crem cu pastile și un buton coral. Outlook pentru Windows nu afișează umbrele și colțurile rotunjite, așa că acolo cardul apare plat, cu o margine subțire; conținutul este același. Fiecare email are și o variantă text simplu, pentru programele care nu afișează HTML. Răspunsurile către clienți arată ca un email obișnuit, fără logo sau link Taskel.</p>
 
 <h2>Active Directory (LDAP)</h2>
 <p>Cu Active Directory configurat, oamenii se conectează cu contul de Windows. Taskel verifică parola direct la controlerul de domeniu, în numele utilizatorului, deci <b>nu are nevoie de un cont de serviciu</b>. Contul Taskel se creează la prima conectare.</p>
