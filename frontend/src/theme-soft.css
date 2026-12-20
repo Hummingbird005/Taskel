@@ -1,0 +1,308 @@
+/* Taskel — Soft themes (Soft UI / neumorphism).
+
+   One warm material that everything is pressed out of, or into. Depth comes from two soft shadows only, a dark
+   one to the bottom right and a light one to the top left, never from hard borders. One coral accent, used
+   sparingly: rings, active marks, focus, the busiest days.
+
+   The colours are tokens under :root[data-theme='soft'] and [data-theme='soft-dark']; the structure is in the
+   [data-soft] rules below, set on the page together with data-theme (see lib/theme.ts and index.html).
+
+   Two depth utilities, reusable anywhere:
+     .neu-raised   extruded: cards, floating buttons, the active tab, round badges
+     .neu-inset    pressed in: fields, switch tracks, tab bars, grooves */
+
+/* ---------- Tokens ---------- */
+:root[data-theme='soft'] {
+  color-scheme: light;
+  --bg: #efeeea;
+  --surface: #efeeea;
+  --hover: rgb(28 28 30 / 0.05);
+  --text: #1c1c1e;
+  /* Warm grey dark enough for small text on the cream (WCAG AA, 4.5:1 and up). */
+  --muted: #64625d;
+  --border: rgb(28 28 30 / 0.08);
+  --border-strong: #1c1c1e;
+  --field-border: rgb(28 28 30 / 0.2);
+  /* Coral for text and links: the bright coral is too light for small text on cream. */
+  --accent: #b13d1d;
+  --accent-soft: rgb(232 90 60 / 0.12);
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --danger-soft: rgb(180 35 24 / 0.1);
+  --go: #0f6b4f;
+  --warn: #8a5300;
+  --radius: 14px;
+  --menu-bg: #f4f3ef;
+
+  /* The bright coral: rings, dots, icons, focus. Never small text. */
+  --coral: #e85a3c;
+  --coral-soft: rgb(232 90 60 / 0.18);
+  /* Text on coral: dark, for contrast (white on this coral is too faint). */
+  --on-coral: #1c1c1e;
+  /* The two lights of the material. */
+  --neu-shade: rgb(174 172 165 / 0.45);
+  --neu-light: rgb(255 255 255 / 0.9);
+  --neu-raised: 12px 12px 24px var(--neu-shade), -12px -12px 24px var(--neu-light);
+  --neu-raised-sm: 6px 6px 12px var(--neu-shade), -6px -6px 12px var(--neu-light);
+  --neu-raised-xs: 3px 3px 6px var(--neu-shade), -3px -3px 6px var(--neu-light);
+  --neu-inset: inset 6px 6px 12px var(--neu-shade), inset -6px -6px 12px var(--neu-light);
+  --neu-inset-sm: inset 3px 3px 6px var(--neu-shade), inset -3px -3px 6px var(--neu-light);
+  --neu-radius-card: 28px;
+  --neu-radius-md: 18px;
+  --neu-radius-sm: 14px;
+  --neu-pill: 9999px;
+  --menu-shadow: var(--neu-raised-sm);
+  --dialog-backdrop: rgb(60 52 44 / 0.28);
+}
+/* Soft Noapte: the same material in a warm dark room. */
+:root[data-theme='soft-dark'] {
+  color-scheme: dark;
+  --bg: #2a2725;
+  --surface: #2a2725;
+  --hover: rgb(255 255 255 / 0.05);
+  --text: #f3efea;
+  --muted: #bdb5ac;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: #f3efea;
+  --field-border: rgb(255 255 255 / 0.22);
+  --accent: #ff9478;
+  --accent-soft: rgb(255 122 92 / 0.16);
+  --on-accent: #1c1513;
+  --danger: #ff8a80;
+  --danger-soft: rgb(255 120 100 / 0.14);
+  --go: #6fd3a8;
+  --warn: #f2b84b;
+  --radius: 14px;
+  --menu-bg: #33302d;
+
+  --coral: #ff7a5c;
+  --coral-soft: rgb(255 122 92 / 0.22);
+  --on-coral: #1c1513;
+  --neu-shade: rgb(0 0 0 / 0.5);
+  --neu-light: rgb(255 255 255 / 0.055);
+  --neu-raised: 12px 12px 24px var(--neu-shade), -12px -12px 24px var(--neu-light);
+  --neu-raised-sm: 6px 6px 12px var(--neu-shade), -6px -6px 12px var(--neu-light);
+  --neu-raised-xs: 3px 3px 6px var(--neu-shade), -3px -3px 6px var(--neu-light);
+  --neu-inset: inset 6px 6px 12px var(--neu-shade), inset -6px -6px 12px var(--neu-light);
+  --neu-inset-sm: inset 3px 3px 6px var(--neu-shade), inset -3px -3px 6px var(--neu-light);
+  --neu-radius-card: 28px;
+  --neu-radius-md: 18px;
+  --neu-radius-sm: 14px;
+  --neu-pill: 9999px;
+  --menu-shadow: var(--neu-raised-sm);
+  --dialog-backdrop: rgb(0 0 0 / 0.5);
+}
+
+/* ---------- Utilities ---------- */
+[data-soft] .neu-raised { background: var(--bg); border-color: transparent; box-shadow: var(--neu-raised); }
+[data-soft] .neu-inset { background: var(--bg); border-color: transparent; box-shadow: var(--neu-inset); }
+
+/* ---------- The page ---------- */
+[data-soft] body { background: var(--bg); }
+[data-soft] :is(h1, h2, h3) { letter-spacing: -0.02em; }
+[data-soft] ::selection { background: var(--coral-soft); color: var(--text); }
+[data-soft] input[type='checkbox'] { accent-color: var(--coral); }
+[data-soft] :focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+[data-soft] a { color: var(--accent); }
+
+/* The sidebar is part of the material, lifted off the page by its shadow only. */
+[data-soft] .sidebar { background: var(--bg); border-right: 0; box-shadow: 10px 0 28px -18px var(--neu-shade); }
+[data-soft] .main-header { border-bottom: 0; }
+[data-soft] .nav-item { border-radius: var(--neu-pill); }
+[data-soft] .nav-item:hover { background: transparent; box-shadow: var(--neu-raised-xs); }
+[data-soft] .nav-item.active { background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .nav-item.active::before { left: 10px; top: 50%; bottom: auto; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--coral); }
+[data-soft] .nav-item.active { padding-left: 24px; }
+[data-soft] .theme-picker, [data-soft] .sidebar-user { border-top-color: transparent; }
+[data-soft] .brand-mark { background: var(--bg); color: var(--coral); box-shadow: var(--neu-raised-xs); }
+[data-soft] .avatar { box-shadow: var(--neu-raised-xs); }
+
+/* ---------- Pressed in: fields, selects, the search ---------- */
+[data-soft] :is(.search, .input, .field input, .field select, .field textarea, .auth-form input, .token-form input,
+  .group-name input, .reply-form textarea, .sort select, .team-department select, .team-table select, .team-table input,
+  .forward-target select, .theme-picker select, .wait-form textarea, .reschedule-form textarea, .send-back textarea,
+  .reply-to select, .target-picker) {
+  border: 1px solid transparent; background: var(--bg); box-shadow: var(--neu-inset-sm);
+}
+[data-soft] :is(.search, .input, .field input, .field select, .auth-form input, .token-form input, .group-name input,
+  .sort select, .team-department select, .team-table select, .forward-target select, .theme-picker select, .reply-to select,
+  .target-picker) {
+  border-radius: var(--neu-pill);
+}
+[data-soft] :is(.field textarea, .reply-form textarea, .wait-form textarea, .reschedule-form textarea, .send-back textarea) {
+  border-radius: var(--neu-radius-md);
+}
+[data-soft] :is(.search, .input, .field input, .field select, .field textarea, .auth-form input, .token-form input,
+  .group-name input, .reply-form textarea, .sort select, .team-department select, .team-table select, .team-table input,
+  .forward-target select, .theme-picker select, .wait-form textarea, .reschedule-form textarea, .send-back textarea,
+  .reply-to select, .target-picker):hover { border-color: transparent; }
+[data-soft] :is(.input, .field input, .field select, .field textarea, .auth-form input, .token-form input, .group-name input,
+  .reply-form textarea, .sort select, .team-department select, .team-table select, .team-table input, .forward-target select,
+  .theme-picker select, .wait-form textarea, .reschedule-form textarea, .send-back textarea, .reply-to select):focus,
+[data-soft] :is(.search, .target-picker):focus-within {
+  border-color: transparent; outline: none; box-shadow: var(--neu-inset-sm), 0 0 0 2px var(--coral-soft);
+}
+[data-soft] .search { padding-inline: var(--s4); }
+[data-soft] :is(.sort select, .team-department select, .theme-picker select, .reply-to select) { padding-inline: var(--s4) var(--s8); }
+
+/* ---------- Raised: buttons that turn pressed in when pushed ---------- */
+[data-soft] .button { border-radius: var(--neu-pill); transition: box-shadow 0.15s ease, color 0.12s, background-color 0.12s; }
+[data-soft] .button.ghost { background: var(--bg); border-color: transparent; box-shadow: var(--neu-raised-xs); color: var(--text); }
+[data-soft] .button.ghost:hover:not(:disabled) { background: var(--bg); border-color: transparent; box-shadow: var(--neu-raised-sm); }
+[data-soft] .button.ghost.danger:hover:not(:disabled) { background: var(--bg); color: var(--danger); box-shadow: var(--neu-raised-sm); }
+/* The main action: the same material, a stronger lift, dark bold text and a coral icon. */
+[data-soft] .button.primary, [data-soft] .button.send {
+  background: var(--bg); color: var(--text); border-color: transparent; font-weight: 650; box-shadow: var(--neu-raised-sm);
+}
+[data-soft] .button.primary svg, [data-soft] .button.send svg { color: var(--coral); }
+[data-soft] .button.primary:hover:not(:disabled), [data-soft] .button.send:hover:not(:disabled) { background: var(--bg); box-shadow: var(--neu-raised); }
+[data-soft] .button:active:not(:disabled) { transform: none; box-shadow: var(--neu-inset-sm); }
+[data-soft] .button:disabled { background: var(--bg); color: var(--muted); border-color: transparent; box-shadow: var(--neu-inset-sm); opacity: 0.7; }
+[data-soft] .button.go { box-shadow: var(--neu-raised-xs); }
+[data-soft] .split-button > .button:first-child { border-radius: var(--neu-pill) 0 0 var(--neu-pill); }
+[data-soft] .split-button > .split-toggle { border-radius: 0 var(--neu-pill) var(--neu-pill) 0; }
+[data-soft] .icon-button { border-radius: 50%; }
+[data-soft] .icon-button:hover { background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .icon-button:active { box-shadow: var(--neu-inset-sm); }
+
+/* ---------- Segmented tabs: a pressed-in bar, the active tab raised ---------- */
+[data-soft] :is(.tabs, .auth-tabs) {
+  display: inline-flex; align-self: flex-start; width: auto; max-width: 100%; gap: 4px; padding: 4px;
+  border-bottom: 0; border-radius: var(--neu-pill); background: var(--bg); box-shadow: var(--neu-inset-sm);
+}
+[data-soft] :is(.tabs, .auth-tabs) button {
+  display: inline-flex; align-items: center; gap: var(--s2); margin: 0; padding: 6px 18px; border: 0; border-radius: var(--neu-pill);
+  color: var(--muted); background: transparent;
+}
+[data-soft] :is(.tabs, .auth-tabs) button:hover { color: var(--text); border-bottom-color: transparent; }
+[data-soft] :is(.tabs, .auth-tabs) button[aria-selected='true'] {
+  color: var(--text); font-weight: 650; background: var(--bg); box-shadow: var(--neu-raised-xs); border-bottom-color: transparent;
+}
+[data-soft] .auth-tabs { display: flex; align-self: stretch; }
+[data-soft] .auth-tabs button { flex: 1; justify-content: center; }
+
+/* ---------- Cards: floating, generous, no borders ---------- */
+[data-soft] :is(.widget, .panel, .composer, .reply-form, .group-form, .customize, .new-token, .calendar-detail, .skeleton-card) {
+  background: var(--bg); border-color: transparent; border-radius: var(--neu-radius-card); box-shadow: var(--neu-raised);
+}
+[data-soft] .widget { padding: var(--s6) var(--s6) var(--s8); }
+[data-soft] .stat {
+  background: var(--bg); border-color: transparent; border-radius: var(--neu-radius-md); box-shadow: var(--neu-raised-sm);
+  transition: box-shadow 0.15s;
+}
+[data-soft] .stat:hover { border-color: transparent; box-shadow: var(--neu-raised); }
+[data-soft] .stat.danger { box-shadow: var(--neu-raised-sm), inset 0 0 0 2px var(--coral); }
+/* A card inside a card is pressed in, so it reads as part of it. */
+[data-soft] .widget .stat { box-shadow: var(--neu-inset-sm); }
+[data-soft] .widget .stat.danger { box-shadow: var(--neu-inset-sm), inset 0 0 0 2px var(--coral); }
+[data-soft] .team-table-wrap { background: var(--bg); border-color: transparent; border-radius: 24px; box-shadow: var(--neu-raised); }
+[data-soft] .team-table thead th { border-bottom-color: var(--border); }
+[data-soft] .team-table tbody tr:hover > *, [data-soft] .team-table tr.open > *, [data-soft] .member-tasks > td { background: var(--hover); }
+[data-soft] .banner { border: 0; border-radius: var(--neu-radius-md); box-shadow: var(--neu-raised-xs); }
+[data-soft] .available-widgets li { background: var(--bg); border-color: transparent; border-radius: var(--neu-radius-sm); box-shadow: var(--neu-raised-xs); }
+
+/* ---------- Task lists ---------- */
+[data-soft] .task { border-radius: var(--neu-radius-md); transition: box-shadow 0.15s, background-color 0.15s; }
+[data-soft] .task:hover, [data-soft] .task:focus-within { background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .task.readonly:hover { box-shadow: none; }
+/* The round state mark is a small pressed-in well; done, it is a raised badge with a coral ring and tick. */
+[data-soft] .state-mark { border: 0; background: var(--bg); box-shadow: var(--neu-inset-sm); }
+[data-soft] .state-mark.done { background: var(--bg); color: var(--coral); box-shadow: var(--neu-raised-xs), inset 0 0 0 2px var(--coral); }
+[data-soft] .state-mark.waiting { color: var(--warn); }
+[data-soft] .task-check { border: 0; background: var(--bg); box-shadow: var(--neu-inset-sm); }
+[data-soft] .task-check:hover { box-shadow: var(--neu-inset-sm), 0 0 0 3px var(--coral-soft); }
+[data-soft] .task-check:checked { background: var(--bg); box-shadow: var(--neu-raised-xs), inset 0 0 0 2px var(--coral); }
+[data-soft] .task-check:checked::after { border-color: var(--coral); }
+[data-soft] .divider { border-bottom-color: var(--border); }
+[data-soft] .chip { border-color: transparent; border-radius: var(--neu-pill); background: color-mix(in srgb, var(--text) 6%, var(--bg)); }
+[data-soft] .chip.priority-high { color: var(--danger); background: var(--danger-soft); }
+[data-soft] .chip.overdue { color: #fff; background: var(--danger); }
+[data-soft] .chip.reply, [data-soft] .chip.waiting { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
+[data-soft] button.chip.tag:hover { background: var(--text); color: var(--bg); }
+[data-soft] .level-badge { background: var(--bg); color: var(--text); box-shadow: var(--neu-raised-xs); }
+
+/* ---------- Empty states: a ring pressed into the surface, a raised centre, a coral mark ---------- */
+[data-soft] .empty-icon {
+  width: 76px; height: 76px; margin-bottom: var(--s4); border: 0; color: var(--coral); background: var(--bg);
+  box-shadow: var(--neu-raised-sm), inset 0 0 0 7px var(--bg), inset 0 0 0 9px var(--coral), var(--neu-inset-sm);
+}
+[data-soft] .empty-state.is-error .empty-icon { color: var(--danger); box-shadow: var(--neu-raised-sm), inset 0 0 0 7px var(--bg), inset 0 0 0 9px var(--danger); }
+
+/* ---------- Measures ---------- */
+[data-soft] .meter-track { height: 8px; border-radius: var(--neu-pill); background: var(--bg); box-shadow: var(--neu-inset-sm); }
+[data-soft] .meter-bar { border-radius: var(--neu-pill); background: var(--coral); }
+[data-soft] .column-bar { background: var(--coral); border-radius: 6px 6px 2px 2px; }
+[data-soft] .heat { border-radius: 8px; }
+[data-soft] .heat.level-0 { background: var(--bg); box-shadow: var(--neu-inset-sm); }
+[data-soft] .heat.level-4 { background: var(--coral); color: var(--on-coral); }
+[data-soft] .heat-cell.weekend .heat.level-0 { box-shadow: none; }
+[data-soft] .skeleton { background: color-mix(in srgb, var(--text) 7%, var(--bg)); }
+
+/* ---------- Dialogs and menus ---------- */
+[data-soft] :is(.task-dialog, .due-alert) {
+  border: 0; border-radius: var(--neu-radius-card); background: var(--bg);
+  box-shadow: 24px 24px 60px var(--neu-shade), -12px -12px 40px var(--neu-light);
+}
+[data-soft] dialog::backdrop { background: var(--dialog-backdrop); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+[data-soft] :is(.task-dialog-head, .mail-head, .task-form-actions) { background: var(--bg); border-color: var(--border); }
+[data-soft] :is(.target-menu, .split-menu) { background: var(--menu-bg); border: 0; border-radius: var(--neu-radius-md); box-shadow: var(--menu-shadow); }
+[data-soft] .alert-section { background: var(--bg); border-color: transparent; border-radius: var(--neu-radius-md); box-shadow: var(--neu-inset-sm); }
+
+/* The task as a thread: raised messages, a raised reply with a pressed-in field. */
+[data-soft] .mail-toolbar { background: var(--bg); border-bottom-color: var(--border); }
+[data-soft] .mail-card { border: 0; border-radius: 22px; background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .mail-card.folded:hover { background: var(--bg); box-shadow: var(--neu-raised); }
+[data-soft] .thread-stack { border: 0; border-radius: var(--neu-pill); background: var(--bg); box-shadow: var(--neu-inset-sm); color: var(--accent); }
+[data-soft] .thread-stack:hover { background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .file-tile > a, [data-soft] .file-tile > button:first-child { border: 0; border-radius: var(--neu-radius-sm); background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .file-tile > a:hover, [data-soft] .file-tile > button:first-child:hover { background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .reply-box { border: 0; border-radius: 24px; background: var(--bg); box-shadow: var(--neu-raised); }
+[data-soft] .reply-box textarea { margin: 0 var(--s3); width: calc(100% - 2 * var(--s3)); border-radius: var(--neu-radius-md); box-shadow: var(--neu-inset-sm); }
+[data-soft] .reply-to, [data-soft] .reply-foot { border-color: transparent; background: transparent; }
+[data-soft] .reply-chip { background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] :is(.wait-form, .detail-callout) { border: 0; border-radius: var(--neu-radius-md); background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .mail-badge.ext, [data-soft] .mail-badge.info { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- Kanban: grooves pressed into the surface, cards raised out of them ---------- */
+[data-soft] .board-column { background: var(--bg); border-radius: 22px; box-shadow: var(--neu-inset-sm); }
+[data-soft] .board-column.weekend { background: var(--bg); }
+[data-soft] .board-column.today { box-shadow: var(--neu-inset-sm), inset 0 3px 0 var(--coral); }
+[data-soft] .board-column.can-drop { box-shadow: var(--neu-inset-sm), inset 0 0 0 1px var(--coral-soft); }
+[data-soft] .board-column.is-over { background: var(--bg); box-shadow: var(--neu-inset), inset 0 0 0 2px var(--coral); }
+[data-soft] .board-column.today .board-column-head h3 { color: var(--accent); }
+[data-soft] .board-count { background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .board-column.today .board-count { background: var(--coral); color: var(--on-coral); }
+[data-soft] .board-card { border-radius: var(--neu-radius-sm); background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .board-card:hover { background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .board-card-move { background: var(--bg); border-radius: 50%; }
+[data-soft] .board-column-folded { color: var(--muted); }
+[data-soft] .board-column-folded:hover { background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .board-marker { background: var(--coral); }
+
+/* ---------- The light and dark switch: a pressed-in track, a raised knob ---------- */
+[data-soft] .theme-toggle { border: 0; background: var(--bg); box-shadow: var(--neu-inset-sm); width: 56px; height: 30px; }
+[data-soft] .theme-toggle-knob { top: 3px; left: 3px; width: 24px; height: 24px; background: var(--bg); color: var(--coral); box-shadow: var(--neu-raised-xs); }
+[data-soft] .theme-toggle.is-dark .theme-toggle-knob { transform: translateX(26px); color: var(--coral); }
+
+/* ---------- Sign-in: a floating card on the cream ---------- */
+[data-soft] .welcome-brand { background: var(--bg); color: var(--muted); box-shadow: 10px 0 28px -18px var(--neu-shade); position: relative; z-index: 1; }
+[data-soft] .welcome-brand .sidebar-brand, [data-soft] .welcome-tagline { color: var(--text); }
+[data-soft] .welcome-points li { border-left-color: var(--coral); }
+[data-soft] .welcome-main .auth-form {
+  padding: var(--s8); border-radius: 32px; background: var(--bg); box-shadow: var(--neu-raised);
+}
+[data-soft] .auth-divider::before, [data-soft] .auth-divider::after { background: var(--border); }
+
+@media (max-width: 640px), (max-width: 1024px) and (hover: none) {
+  /* The drawer slides over the page: it keeps the material, with a deeper shadow. */
+  [data-soft] .sidebar { box-shadow: 18px 0 48px var(--neu-shade); }
+  [data-soft] .welcome-main .auth-form { padding: var(--s6); border-radius: 26px; }
+}
+/* People who ask for more contrast get edges back, and darker shadows. */
+@media (prefers-contrast: more) {
+  :root[data-theme='soft'] { --neu-shade: rgb(120 118 112 / 0.6); --muted: #4e4c48; }
+  [data-soft] :is(.widget, .panel, .stat, .mail-card, .reply-box, .board-card, .task-dialog, .due-alert) { outline: 1px solid var(--field-border); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-soft] :is(.button, .stat, .task, .board-card) { transition: none; }
+}

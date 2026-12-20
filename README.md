@@ -25,6 +25,7 @@ The interface is in Romanian; code, API and documentation are in English.
 | **Completed**, with the answer as the last message<br>![Task dialog of a completed task: the message it started from and the answer marked Finalizat](docs/screenshots/task-done.png) | **New task on a phone**, full screen<br><img src="docs/screenshots/mobile-new-task.png" alt="New task dialog on a phone, with the assignee search open" width="48%"> <img src="docs/screenshots/mobile-task.png" alt="A task opened on a phone, on hold" width="48%"> |
 | **Arctic Frost** theme: frosted glass over soft pastel shapes<br>![Dashboard in the Arctic Frost theme, with translucent cards over a pale blue and lavender background](docs/screenshots/frost-dashboard.png) | **Arctic Frost**, task list<br>![Task list in the Arctic Frost theme](docs/screenshots/frost-tasks.png) |
 | **Amber Glass** theme: smoked glass in a warm, lamp-lit room<br>![Dashboard in the Amber Glass theme, dark translucent cards over amber and orange light](docs/screenshots/amber-dashboard.png) | **Amber Glass**, task list<br>![Task list in the Amber Glass theme](docs/screenshots/amber-tasks.png) |
+| **Soft** theme: a warm cream material with raised and pressed-in surfaces<br>![Dashboard in the Soft theme, raised cream cards with soft shadows and coral accents](docs/screenshots/soft-dashboard.png) | **Soft Noapte**, the team kanban<br>![Team kanban in the warm dark Soft Noapte theme](docs/screenshots/soft-dark-kanban.png) |
 | **Loading**: skeletons in the shape of the content<br>![Dashboard with grey placeholder cards while it loads](docs/screenshots/loading.png) | **Empty state**: what is missing and why<br>![Empty Direcționate view with an icon, a title and an explanation](docs/screenshots/empty.png) |
 | **Tablet**: the sidebar becomes a rail that opens on hover<br><img src="docs/screenshots/tablet.png" alt="Dashboard at tablet width with an icon-only sidebar" width="70%"> | **Tables on a phone** become cards<br><img src="docs/screenshots/mobile-team.png" alt="Team workload on a phone, one card per person" width="48%"> |
 
@@ -52,7 +53,8 @@ app, on a 13/15/17/22/28 px scale and a 4 px spacing grid. The tokens are at the
 The theme is chosen at the bottom of the sidebar and remembered in the browser (so it also applies to the
 sign-in screen, and is separate on each device):
 
-- **Automată** (default) follows the system: light or dark.
+- **Soft** (default) and **Soft Noapte**, described below.
+- **Automată** follows the system: light or dark.
 - **Luminoasă** and **Întunecată** fix the light or the dark theme whatever the system says.
 - **Arctic Frost** is a light glass theme in the spirit of macOS and visionOS: a pale slate background with
   three out-of-focus pastel shapes (pale blue, lavender, ice), and cards, sidebar, tables and forms as frosted
@@ -64,12 +66,25 @@ sign-in screen, and is separate on each device):
   light, surfaces of smoked glass with a faint light edge, warm white text, and amber for everything that acts
   or measures — primary buttons, ticks, progress bars and the busiest days in the calendar.
 
+- **Soft**, the default, is a soft neumorphic (Soft UI) theme: one warm cream material (#EFEEEA) out of which every surface
+  is moulded. Cards, buttons and the active menu item are raised by a pair of soft shadows (dark bottom right,
+  light top left); fields, search, the tab bar and the kanban columns are pressed in. There are no hard borders,
+  corners are large (28px on cards) and controls are pills. Coral is used sparingly: the active-item dot, icons
+  on the main buttons, rings on finished tasks, bars and the overdue card. Text that has to be read in coral uses
+  a darker shade, so every text colour passes WCAG AA.
+- **Soft Noapte** is the same material in a warm dark brown, with a brighter coral.
+
+In every theme, a switch in the top right corner (and on the sign-in screen) moves between the light and the dark
+member of the pair: Luminoasă ↔ Întunecată, Arctic Frost ↔ Amber Glass, Soft ↔ Soft Noapte.
+
 Where the browser cannot blur what is behind an element, and for people who ask their system for less
 transparency or more contrast, the glass themes fall back to solid surfaces without the shapes.
 
 A theme is a set of tokens under `:root[data-theme='…']` in `frontend/src/index.css`; the list offered in the
 picker is in `frontend/src/lib/theme.ts`. The glass themes share their structure (the `[data-glass]` rules), so
-another one needs only its tokens and whatever it wants to colour differently.
+another one needs only its tokens and whatever it wants to colour differently. The soft themes live in
+`frontend/src/theme-soft.css`: tokens for raised and pressed-in shadows (`--neu-raised`, `--neu-inset`, …) and the
+`[data-soft]` rules that apply them; for people who ask for more contrast they get their edges back.
 
 ### States and layout
 

@@ -36,6 +36,7 @@ import EmptyState from './ui/EmptyState'
 import { CardsSkeleton, TaskListSkeleton } from './ui/Skeleton'
 import PageView from './PageView'
 import Sidebar from './Sidebar'
+import ThemeToggle from './ThemeToggle'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
 
@@ -392,6 +393,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               {newTaskButton}
             </div>
           )}
+          <ThemeToggle className="header-theme-toggle" />
         </header>
 
         <div className="main-scroll">

@@ -8,10 +8,14 @@
     <script>
       // The saved theme is applied before the first paint, so the page does not flash in another one.
       try {
-        var theme = localStorage.getItem('taskel.theme')
-        if (['light', 'dark', 'frost', 'amber'].indexOf(theme) >= 0) document.documentElement.dataset.theme = theme
+        var theme = localStorage.getItem('taskel.theme') || 'soft'
+        if (['light', 'dark', 'frost', 'amber', 'soft', 'soft-dark'].indexOf(theme) >= 0) document.documentElement.dataset.theme = theme
         if (theme === 'frost' || theme === 'amber') document.documentElement.dataset.glass = ''
-      } catch (e) {}
+        if (theme === 'soft' || theme === 'soft-dark') document.documentElement.dataset.soft = ''
+      } catch (e) {
+        document.documentElement.dataset.theme = 'soft'
+        document.documentElement.dataset.soft = ''
+      }
     </script>
   </head>
   <body>

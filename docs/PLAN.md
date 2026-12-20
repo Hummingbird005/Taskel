@@ -97,6 +97,14 @@ Asked on 2026-11-23, after PR 3.
 - Notifications are an HTML card with a **Deschide în Taskel** button that opens the task (`?task=<id>`).
 - The inbox-like task list (step 2 of the proposal) is left for later.
 
+## PR 9 · Soft themes (branch feature/soft-theme)
+
+- **Soft** and **Soft Noapte**: a soft neumorphic design (warm cream / warm dark brown, raised and pressed-in
+  surfaces, pill controls, sparing coral), in `frontend/src/theme-soft.css`; Soft is the default for a browser that has not picked a theme, the
+  existing themes stay.
+- A light/dark switch in the top right corner of the app and of the sign-in screen, kept in sync with the picker.
+- Microsoft.Bcl.Cryptography pinned to 10.0.16 (advisory on 10.0.2).
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

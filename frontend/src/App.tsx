@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { authApi, type User } from './api/auth'
 import AuthForm from './components/AuthForm'
+import ThemeToggle from './components/ThemeToggle'
 import Workspace from './components/Workspace'
 import { Skeleton } from './components/ui/Skeleton'
 
@@ -72,6 +73,7 @@ export default function App() {
         </ul>
       </aside>
       <main className="welcome-main">
+        <ThemeToggle className="welcome-theme-toggle" />
         {session.status === 'loading' && (
           <output className="auth-form">
             <span className="visually-hidden">Se încarcă…</span>

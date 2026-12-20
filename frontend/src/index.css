@@ -760,6 +760,9 @@ button.chip.tag:hover { background: var(--text); color: var(--bg); }
 @media (max-width: 640px) {
   :root { --gutter: 16px; --control: 44px; }
   .main-header { min-height: 56px; }
+  /* The theme switch stays on the title row; the tools wrap below it. */
+  .header-theme-toggle { order: 1; }
+  .main-header > .main-tools { order: 2; }
   .main-tools { width: 100%; }
   .search { flex: 1; width: auto; }
   .main-scroll { padding-block: var(--s4) var(--s6); }
@@ -903,6 +906,22 @@ button.composer-attach { background: transparent; cursor: pointer; }
   .sidebar:not(:hover):not(:focus-within) .theme-picker { justify-content: center; padding-inline: 0; }
   .sidebar:not(:hover):not(:focus-within) .theme-picker select { display: none; }
 }
+
+/* The light and dark switch, top right: a pill track and a round knob with the sun or the moon. */
+.theme-toggle {
+  position: relative; flex: none; width: 52px; height: 28px; padding: 0; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.theme-toggle-knob {
+  position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--bg); color: var(--warn); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  transition: transform 0.2s ease;
+}
+.theme-toggle.is-dark .theme-toggle-knob { transform: translateX(24px); color: var(--accent); }
+.theme-toggle:hover { border-color: var(--field-border); }
+.welcome-main { position: relative; }
+.welcome-theme-toggle { position: absolute; top: var(--s6); right: var(--s6); }
+@media (prefers-reduced-motion: reduce) { .theme-toggle-knob { transition: none; } }
 
 /* ---------- Glass themes ----------
    A glass theme sets its colours as tokens under :root[data-theme='…'] and gets its structure
