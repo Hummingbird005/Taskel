@@ -17,6 +17,8 @@ interface Props {
   attachmentUrl?: (attachment: Attachment) => string
   /** Sends one answered copy back with a message; left out when the reader cannot. */
   onSendBack?: (copyId: string, message: string) => Promise<string | null>
+  /** When the reader last opened the task: a line marks what others did after it. */
+  newSince?: string | null
 }
 
 function Avatar({ party, small = false }: { party: Party; small?: boolean }) {
@@ -103,7 +105,7 @@ export function FileTiles({
  * The task as a mail thread: the email or message it started from, then every message, answer and event, oldest
  * first. Older messages fold to one line, and long runs of them to "N mesaje mai vechi".
  */
-export default function TaskThread({ task, items, currentUserId, attachmentUrl, onSendBack }: Props) {
+export default function TaskThread({ task, items, currentUserId, attachmentUrl, onSendBack, newSince }: Props) {
   const [opened, setOpened] = useState<Set<string>>(new Set())
   const [showAll, setShowAll] = useState(false)
   const [viewing, setViewing] = useState<Attachment | null>(null)
@@ -111,10 +113,25 @@ export default function TaskThread({ task, items, currentUserId, attachmentUrl, 
   const folded = foldedKeys(items)
   const isFolded = (item: ThreadItem) => item.type === 'message' && folded.has(item.key) && !opened.has(item.key)
 
+  // The first thing someone else did since the reader's last visit.
+  const since = newSince ? Date.parse(newSince) : NaN
+  const firstNew = Number.isNaN(since)
+    ? -1
+    : items.findIndex((item) => {
+        const who = item.type === 'message' ? item.from : item.who
+        return Date.parse(item.at) > since && !(currentUserId && who?.id === currentUserId)
+      })
+  const newLine = (
+    <li key="new-since" className="thread-new" role="separator">
+      <span>Nou de la ultima vizită</span>
+    </li>
+  )
+
   // Runs of three or more folded messages (events between them included) collapse into one line.
   const rendered: ReactNode[] = []
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
+    if (i === firstNew) rendered.push(newLine)
     if (!showAll && isFolded(item)) {
       let end = i
       let count = 0
@@ -132,6 +149,7 @@ export default function TaskThread({ task, items, currentUserId, attachmentUrl, 
             </button>
           </li>,
         )
+        if (firstNew > i && firstNew < end) rendered.push(newLine)
         i = end - 1
         continue
       }

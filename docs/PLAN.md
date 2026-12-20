@@ -95,7 +95,7 @@ Asked on 2026-11-23, after PR 3.
 - They leave from Taskel's mailbox under the name of the person answering ("Ion Popescu prin Taskel"), with that
   person as Reply-To.
 - Notifications are an HTML card with a **Deschide în Taskel** button that opens the task (`?task=<id>`).
-- The inbox-like task list (step 2 of the proposal) is left for later.
+- The inbox-like task list (step 2 of the proposal) followed in PR 10.
 
 ## PR 9 · Soft themes (branch feature/soft-theme)
 
@@ -104,6 +104,16 @@ Asked on 2026-11-23, after PR 3.
   existing themes stay.
 - A light/dark switch in the top right corner of the app and of the sign-in screen, kept in sync with the picker.
 - Microsoft.Bcl.Cryptography pinned to 10.0.16 (advisory on 10.0.2).
+
+## PR 10 · Inbox view (branch feature/inbox-view)
+
+- Step 2 of the proposal, next to the list rather than instead of it: a **Listă / Inbox** switch in the header,
+  remembered in the browser.
+- Read state per user (`task_reads`, `users.InboxSince`); task lists return each task's last activity and whether it
+  is unread; `PUT` / `DELETE /api/tasks/{id}/read`.
+- The inbox: newest activity first, unread in bold with a dot, filters Toate / Necitite / Cu răspuns de dat, the task
+  read beside the list on wide screens, **Nou de la ultima vizită** in the thread, ↑ ↓ U R shortcuts.
+- Email tasks are marked in both views (envelope avatar and Email chip; blue stripe and "Email · sender" chip).
 
 ## For every PR
 

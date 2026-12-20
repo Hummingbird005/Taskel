@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Attachment, AttachmentLimits } from '../api/attachments'
 import { attachmentsApi, checkFiles, DEFAULT_ATTACHMENT_LIMITS, uploadErrorText } from '../api/attachments'
 import { ApiError } from '../api/client'
@@ -58,6 +58,12 @@ interface Props {
   onReschedule?: (change: Reschedule) => Promise<string | null>
   onSessionExpired?: () => void
   onClose: () => void
+  /** Shown in the reading pane of the inbox instead of as a dialog over the page. */
+  inline?: boolean
+  /** When the reader last opened the task: a line in the thread marks what others did after it. */
+  newSince?: string | null
+  /** More buttons beside close, e.g. the inbox's mark unread and previous / next. */
+  extraTools?: ReactNode
 }
 
 const PRIORITY_LABEL: Record<TaskPriority, string> = { high: 'Prioritate ridicată', medium: 'Prioritate medie', low: 'Prioritate scăzută' }
@@ -128,6 +134,9 @@ export default function TaskDetail({
   onReschedule,
   onSessionExpired,
   onClose,
+  inline = false,
+  newSince,
+  extraTools,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const reply = useRef<HTMLTextAreaElement>(null)
@@ -142,10 +151,10 @@ export default function TaskDetail({
 
   useEffect(() => {
     const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+    if (!inline && element && !element.open) element.showModal()
+  }, [inline])
 
-  const close = () => dialog.current?.close()
+  const close = () => (inline ? onClose() : dialog.current?.close())
   const canWork = Boolean(actions) && (task.access === 'creator' || task.access === 'assignee')
   const holds = canWork && task.access === 'assignee' && task.state !== 'completed'
 
@@ -254,8 +263,8 @@ export default function TaskDetail({
   const items = buildThread(task, messages, Boolean(actions) && canDistribute(task))
   const showReply = canWork && task.state !== 'completed'
 
-  return (
-    <dialog ref={dialog} className="task-dialog task-detail mail" aria-labelledby="task-detail-title" onClose={onClose}>
+  const content = (
+    <>
       <header className="mail-head">
         <div className="mail-head-text">
           <h2 id="task-detail-title">{task.title}</h2>
@@ -283,6 +292,7 @@ export default function TaskDetail({
               <Icon name="trash" />
             </button>
           )}
+          {extraTools}
           <button type="button" className="icon-button" onClick={close} aria-label="Închide">
             <Icon name="close" />
           </button>
@@ -387,6 +397,7 @@ export default function TaskDetail({
               currentUserId={currentUser?.id}
               attachmentUrl={attachmentUrl}
               onSendBack={actions && canDistribute(task) ? actions.sendBack : undefined}
+              newSince={newSince}
             />
             {actions && task.access === 'group' && (
               <p className="muted mail-group-hint">Task-ul așteaptă ca cineva din grupul {task.group?.name} să îl preia.</p>
@@ -431,6 +442,19 @@ export default function TaskDetail({
           </div>
         </div>
       )}
+    </>
+  )
+
+  if (inline) {
+    return (
+      <section className="task-detail mail inline" aria-labelledby="task-detail-title">
+        {content}
+      </section>
+    )
+  }
+  return (
+    <dialog ref={dialog} className="task-dialog task-detail mail" aria-labelledby="task-detail-title" onClose={onClose}>
+      {content}
     </dialog>
   )
 }

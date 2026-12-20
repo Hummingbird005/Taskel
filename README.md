@@ -26,6 +26,8 @@ The interface is in Romanian; code, API and documentation are in English.
 | **Arctic Frost** theme: frosted glass over soft pastel shapes<br>![Dashboard in the Arctic Frost theme, with translucent cards over a pale blue and lavender background](docs/screenshots/frost-dashboard.png) | **Arctic Frost**, task list<br>![Task list in the Arctic Frost theme](docs/screenshots/frost-tasks.png) |
 | **Amber Glass** theme: smoked glass in a warm, lamp-lit room<br>![Dashboard in the Amber Glass theme, dark translucent cards over amber and orange light](docs/screenshots/amber-dashboard.png) | **Amber Glass**, task list<br>![Task list in the Amber Glass theme](docs/screenshots/amber-tasks.png) |
 | **Soft Noapte**: the default Soft material in a warm dark brown<br>![Dashboard in the Soft Noapte theme, raised dark brown cards with coral accents](docs/screenshots/soft-dark-dashboard.png) | **Soft Noapte**, the team kanban<br>![Team kanban in the warm dark Soft Noapte theme](docs/screenshots/soft-dark-kanban.png) |
+| **Inbox view**, as in a mail program: newest activity first, unread in bold, the task read beside the list, and a line where what is new starts<br>![Inbox view: the Delegate list with filters Toate, Necitite and Cu răspuns de dat, and the selected task open on the right with the Nou de la ultima vizită line](docs/screenshots/inbox.png) | **Tasks from an email** stand out in both views: an envelope instead of a person, and a blue Email chip<br>![Inbox in the Soft Noapte theme with an email task selected: an envelope avatar, the Email and Răspuns de dat chips, and the client's email in the reading pane](docs/screenshots/inbox-email.png) |
+| **The list view stays**: switch between Listă and Inbox from the header; email tasks carry a blue stripe and an "Email · sender" chip<br>![Task list in the Soft Noapte theme with an email task marked by a blue stripe and an Email · Ana Popescu chip](docs/screenshots/list-email.png) | **Inbox on a phone**: the list fills the screen and a task opens over it<br><img src="docs/screenshots/mobile-inbox.png" alt="Inbox view on a phone, one row per task with sender, subject and last message" width="48%"> |
 | **Loading**: skeletons in the shape of the content<br>![Dashboard with grey placeholder cards while it loads](docs/screenshots/loading.png) | **Empty state**: what is missing and why<br>![Empty Direcționate view with an icon, a title and an explanation](docs/screenshots/empty.png) |
 | **Tablet**: the sidebar becomes a rail that opens on hover<br><img src="docs/screenshots/tablet.png" alt="Dashboard at tablet width with an icon-only sidebar" width="70%"> | **Tables on a phone** become cards<br><img src="docs/screenshots/mobile-team.png" alt="Team workload on a phone, one card per person" width="48%"> |
 
@@ -86,6 +88,27 @@ picker is in `frontend/src/lib/theme.ts`. The glass themes share their structure
 another one needs only its tokens and whatever it wants to colour differently. The soft themes live in
 `frontend/src/theme-soft.css`: tokens for raised and pressed-in shadows (`--neu-raised`, `--neu-inset`, …) and the
 `[data-soft]` rules that apply them; for people who ask for more contrast they get their edges back.
+
+### List and inbox views
+
+Every task list can be shown in two ways, picked with the **Listă / Inbox** switch in the header and remembered
+in the browser:
+
+- **Listă**, the classic list: titles grouped by due date, priority or creation, with their facts on one line.
+- **Inbox**, as in a mail program: the tasks sorted by their last activity, each with who it is from, when, the
+  subject and the start of the last message. Tasks with something new from someone else since you last opened them
+  are **unread** (bold, with a dot); opening a task reads it, and the envelope button or **U** marks it unread
+  again. Filters: **Toate**, **Necitite**, **Cu răspuns de dat** (open email tasks waiting for your answer). On a
+  wide screen the task opens beside the list, with a **Nou de la ultima vizită** line where what is new starts,
+  and **↑ / ↓** move through the list and **R** goes to the reply; below 1100 px the list fills the page and a
+  task opens over it.
+
+**Tasks that came from an email** are marked in both views: in the inbox an envelope in a rounded square instead of
+a person's circle and a blue **Email** chip, in the list a blue stripe and an **Email · sender** chip.
+
+Read state is kept per user on the server (`task_reads`): a task is unread when someone else created, forwarded,
+completed, put on hold or wrote on it after the user last opened it. Accounts that existed before this feature
+start with everything read (`users.InboxSince`).
 
 ### States and layout
 
@@ -229,6 +252,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/tasks/{id}/release` | ✓ | Hand a task taken from a group back to it    |
 | POST   | `/api/tasks/{id}/complete` | ✓ | Complete a task, with a response (required for email tasks) |
 | POST   | `/api/tasks/{id}/reply` | ✓ | Send an answer without completing the task (by email, to the distributor, or to whoever gave it) |
+| PUT    | `/api/tasks/{id}/read` | ✓ | Mark a task read, as opening it does |
+| DELETE | `/api/tasks/{id}/read` | ✓ | Mark a task unread until it is opened again |
 | POST   | `/api/tasks/{id}/wait` | ✓ | Put a task on hold, with a required reason |
 | POST   | `/api/tasks/{id}/resume` | ✓ | Take a task off hold |
 | DELETE | `/api/tasks/{id}`    | ✓    | Delete a task                                 |
