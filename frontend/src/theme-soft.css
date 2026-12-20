@@ -143,6 +143,11 @@
   border-color: transparent; outline: none; box-shadow: var(--neu-inset-sm), 0 0 0 2px var(--coral-soft);
 }
 [data-soft] .search { padding-inline: var(--s4); }
+/* The person search is one pressed-in field: its own input stays flat. In the new-task form the list opens inside
+   it, so the field turns from a pill into a rounded box instead of an ellipse. */
+[data-soft] .target-picker input, [data-soft] .target-picker input:focus { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+[data-soft] .task-form .target-picker.open { border-radius: var(--neu-radius-md); }
+[data-soft] .task-form .target-picker .target-menu { background: var(--bg); box-shadow: var(--neu-raised-xs); border: 0; }
 [data-soft] :is(.sort select, .team-department select, .theme-picker select, .reply-to select) { padding-inline: var(--s4) var(--s8); }
 
 /* ---------- Raised: buttons that turn pressed in when pushed ---------- */
