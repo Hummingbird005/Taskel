@@ -111,9 +111,15 @@ Asked on 2026-11-23, after PR 3.
   remembered in the browser.
 - Read state per user (`task_reads`, `users.InboxSince`); task lists return each task's last activity and whether it
   is unread; `PUT` / `DELETE /api/tasks/{id}/read`.
-- The inbox: newest activity first, unread in bold with a dot, filters Toate / Necitite / Cu răspuns de dat, the task
+- The inbox: newest activity first, unread in bold with a dot, filters Toate / Necitite / Cu răspuns de dat (later Întârziate / De răspuns), the task
   read beside the list on wide screens, **Nou de la ultima vizită** in the thread, ↑ ↓ U R shortcuts.
 - Email tasks are marked in both views (envelope avatar and Email chip; blue stripe and "Email · sender" chip).
+
+## PR 11 · Overdue first in the inbox (branch feature/inbox-overdue)
+
+- The inbox starts with the overdue tasks, most overdue first, under an **Întârziate** heading, then **Recente**.
+- An **Întârziate** filter with a red count; **Cu răspuns de dat** is now **De răspuns**, so four filters fit.
+- Screenshots of Delegate, De preluat, Direcționate and the empty state retaken with the Listă / Inbox switch.
 
 ## For every PR
 

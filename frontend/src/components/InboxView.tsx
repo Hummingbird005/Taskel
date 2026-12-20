@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { TaskItem } from '../api/tasks'
 import { avatar } from '../lib/avatar'
 import { formatDueDate } from '../lib/dates'
 import {
   byActivity,
+  byDueDate,
   emailOrigin,
   inboxTime,
   isUnread,
@@ -37,11 +38,19 @@ interface Props {
   empty: ReactNode
 }
 
-const FILTERS: { id: InboxFilter; label: string }[] = [
+const FILTERS: { id: InboxFilter; label: string; title?: string }[] = [
   { id: 'all', label: 'Toate' },
+  { id: 'overdue', label: 'Întârziate' },
   { id: 'unread', label: 'Necitite' },
-  { id: 'reply', label: 'Cu răspuns de dat' },
+  { id: 'reply', label: 'De răspuns', title: 'Emailuri încă deschise la care trebuie să răspunzi' },
 ]
+
+const NONE: Record<InboxFilter, string> = {
+  all: '',
+  overdue: 'Nimic întârziat aici.',
+  unread: 'Ai citit tot ce e aici.',
+  reply: 'Niciun email nu așteaptă un răspuns de la tine.',
+}
 
 /** A key pressed while typing is the typing's, not a shortcut. */
 const isTyping = (target: EventTarget | null) =>
@@ -55,16 +64,27 @@ export default function InboxView({ tasks, today, currentUserId, currentUserName
   const [filter, setFilter] = useState<InboxFilter>('all')
   const list = useRef<HTMLUListElement>(null)
 
-  const sorted = useMemo(() => [...tasks].sort(byActivity), [tasks])
+  // Overdue tasks lead, most overdue first; then the rest, newest activity first.
+  const overdue = useMemo(() => tasks.filter((t) => isOverdue(t, today)).sort(byDueDate), [tasks, today])
+  const recent = useMemo(() => tasks.filter((t) => !isOverdue(t, today)).sort(byActivity), [tasks, today])
+  const sorted = useMemo(() => [...overdue, ...recent], [overdue, recent])
   const counts = useMemo(
-    () => ({ all: sorted.length, unread: sorted.filter(isUnread).length, reply: sorted.filter(needsReply).length }),
-    [sorted],
+    () => ({
+      all: sorted.length,
+      overdue: overdue.length,
+      unread: sorted.filter(isUnread).length,
+      reply: sorted.filter(needsReply).length,
+    }),
+    [sorted, overdue],
   )
   // The open task stays in the list after it stops matching the filter (it was just read), until another is opened.
   const shown = useMemo(
-    () => sorted.filter((t) => matchesFilter(t, filter) || t.id === selectedId),
-    [sorted, filter, selectedId],
+    () => sorted.filter((t) => matchesFilter(t, filter, today) || t.id === selectedId),
+    [sorted, filter, today, selectedId],
   )
+  // In Toate, a heading over the overdue tasks and one over the rest, when there are both.
+  const split = filter === 'all' && overdue.length > 0 && recent.length > 0
+  const firstRecent = split ? shown.findIndex((t) => !isOverdue(t, today)) : -1
   const selected = selectedId ? sorted.find((t) => t.id === selectedId) : undefined
   const index = selected ? shown.findIndex((t) => t.id === selected.id) : -1
 
@@ -134,9 +154,11 @@ export default function InboxView({ tasks, today, currentUserId, currentUserName
       <div className="inbox-list-pane">
         <div className="segmented inbox-filters" role="group" aria-label="Filtrează task-urile">
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} title={f.title}>
               {f.label}
-              {f.id !== 'all' && counts[f.id] > 0 && <span className="segmented-count">{counts[f.id]}</span>}
+              {f.id !== 'all' && counts[f.id] > 0 && (
+                <span className={f.id === 'overdue' ? 'segmented-count danger' : 'segmented-count'}>{counts[f.id]}</span>
+              )}
             </button>
           ))}
         </div>
@@ -144,22 +166,31 @@ export default function InboxView({ tasks, today, currentUserId, currentUserName
           sorted.length === 0 ? (
             empty
           ) : (
-            <p className="inbox-none muted">
-              {filter === 'unread' ? 'Ai citit tot ce e aici.' : 'Niciun email nu așteaptă un răspuns de la tine.'}
-            </p>
+            <p className="inbox-none muted">{NONE[filter]}</p>
           )
         ) : (
           <ul ref={list} className="inbox-list" aria-label="Task-uri">
-            {shown.map((task) => (
-              <InboxRow
-                key={task.id}
-                task={task}
-                today={today}
-                currentUserId={currentUserId}
-                currentUserName={currentUserName}
-                selected={task.id === selectedId}
-                onOpen={() => onSelect(task.id)}
-              />
+            {shown.map((task, i) => (
+              <Fragment key={task.id}>
+                {split && i === 0 && (
+                  <li className="inbox-section danger" role="presentation">
+                    Întârziate <span>{overdue.length}</span>
+                  </li>
+                )}
+                {split && i === firstRecent && (
+                  <li className="inbox-section" role="presentation">
+                    Recente
+                  </li>
+                )}
+                <InboxRow
+                  task={task}
+                  today={today}
+                  currentUserId={currentUserId}
+                  currentUserName={currentUserName}
+                  selected={task.id === selectedId}
+                  onOpen={() => onSelect(task.id)}
+                />
+              </Fragment>
             ))}
           </ul>
         )}

@@ -317,6 +317,7 @@
 [data-soft] .segmented button { border-radius: var(--neu-pill); }
 [data-soft] .segmented button[aria-pressed='true'] { background: var(--bg); color: var(--text); font-weight: 650; box-shadow: var(--neu-raised-xs); }
 [data-soft] .segmented-count { background: var(--coral); color: var(--on-coral); }
+[data-soft] .segmented-count.danger { background: var(--danger); color: #fff; }
 [data-soft] .inbox-row-open { border-radius: var(--neu-radius-md); }
 [data-soft] .inbox-row-open:hover { background: color-mix(in srgb, var(--text) 4%, var(--bg)); }
 [data-soft] .inbox-row.selected .inbox-row-open { background: var(--bg); box-shadow: var(--neu-raised-sm); }
