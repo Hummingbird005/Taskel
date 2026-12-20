@@ -5,7 +5,7 @@ themselves (see the end).
 
 | Folder | What is in it |
 |---|---|
-| `nuget/` | Every NuGet package of the solution: the API, the tests and the `dotnet-ef` tool (110 packages, 108 MB) |
+| `nuget/` | Every NuGet package of the solution: the API, the tests and the `dotnet-ef` tool (111 packages, 109 MB) |
 | `npm/` | An npm cache with every package of `frontend/package-lock.json`, including the native parts for **Linux and Windows (x64)** (81 MB) |
 | `NuGet.Config` | Makes `dotnet` restore from `nuget/` only |
 | `windows/web.config` | The IIS configuration for running Taskel on Windows |

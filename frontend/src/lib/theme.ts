@@ -28,6 +28,9 @@ const COUNTERPART: Record<Theme, Theme> = {
 }
 const DARK_THEMES: Theme[] = ['dark', 'soft-dark', 'amber']
 
+/** What a browser that has never picked a theme gets. Keep in step with index.html. */
+export const DEFAULT_THEME: Theme = 'soft'
+
 const KEY = 'taskel.theme'
 const isTheme = (value: unknown): value is Theme => THEMES.some((theme) => theme.id === value)
 
@@ -35,10 +38,10 @@ const isTheme = (value: unknown): value is Theme => THEMES.some((theme) => theme
 export function loadTheme(): Theme {
   try {
     const saved = localStorage.getItem(KEY)
-    return isTheme(saved) ? saved : 'system'
+    return isTheme(saved) ? saved : DEFAULT_THEME
   } catch {
-    // Storage can be blocked; the app then simply follows the system.
-    return 'system'
+    // Storage can be blocked; the app then shows the default.
+    return DEFAULT_THEME
   }
 }
 
@@ -73,7 +76,8 @@ const CHANGED = 'taskel:theme'
 export function saveTheme(theme: Theme) {
   applyTheme(theme)
   try {
-    if (theme === 'system') localStorage.removeItem(KEY)
+    // Every choice is saved, `system` too: without one the default applies.
+    if (theme === DEFAULT_THEME) localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, theme)
   } catch {
     // Not saved: the choice still holds until the page is closed.

@@ -53,7 +53,8 @@ app, on a 13/15/17/22/28 px scale and a 4 px spacing grid. The tokens are at the
 The theme is chosen at the bottom of the sidebar and remembered in the browser (so it also applies to the
 sign-in screen, and is separate on each device):
 
-- **Automată** (default) follows the system: light or dark.
+- **Soft** (default) and **Soft Noapte**, described below.
+- **Automată** follows the system: light or dark.
 - **Luminoasă** and **Întunecată** fix the light or the dark theme whatever the system says.
 - **Arctic Frost** is a light glass theme in the spirit of macOS and visionOS: a pale slate background with
   three out-of-focus pastel shapes (pale blue, lavender, ice), and cards, sidebar, tables and forms as frosted
@@ -65,7 +66,7 @@ sign-in screen, and is separate on each device):
   light, surfaces of smoked glass with a faint light edge, warm white text, and amber for everything that acts
   or measures — primary buttons, ticks, progress bars and the busiest days in the calendar.
 
-- **Soft** is a soft neumorphic (Soft UI) theme: one warm cream material (#EFEEEA) out of which every surface
+- **Soft**, the default, is a soft neumorphic (Soft UI) theme: one warm cream material (#EFEEEA) out of which every surface
   is moulded. Cards, buttons and the active menu item are raised by a pair of soft shadows (dark bottom right,
   light top left); fields, search, the tab bar and the kanban columns are pressed in. There are no hard borders,
   corners are large (28px on cards) and controls are pills. Coral is used sparingly: the active-item dot, icons

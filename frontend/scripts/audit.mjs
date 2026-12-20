@@ -6,9 +6,7 @@
 import { execFileSync } from 'node:child_process'
 
 const ALLOWED = new Map([
-  // picomatch <= 4.0.7: ReDoS with repeated extglobs. Used only by the build tools (vite, tinyglobby,
-  // fdir) on the project's own glob patterns; not in the bundle. No fixed version as of 2026-11-18.
-  ['GHSA-fc5q-39xc-vjpf', 'picomatch'],
+  // None at the moment. Entries look like: ['GHSA-xxxx-xxxx-xxxx', 'package-name'], with a comment on why.
 ])
 const BLOCKING = new Set(['high', 'critical'])
 
