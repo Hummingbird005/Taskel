@@ -14,6 +14,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<TaskForward> TaskForwards => Set<TaskForward>();
     public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
+    public DbSet<TaskRead> TaskReads => Set<TaskRead>();
     public DbSet<TaskAttachment> Attachments => Set<TaskAttachment>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<IntegrationSetting> IntegrationSettings => Set<IntegrationSetting>();
@@ -40,6 +41,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             user.Property(u => u.DashboardWidgets).HasColumnType("text[]");
             user.Property(u => u.ShowDueAlert).HasDefaultValue(true);
             user.Property(u => u.EmailNotifications).HasDefaultValue(true);
+            user.Property(u => u.InboxSince).HasDefaultValueSql("now()");
         });
 
         modelBuilder.Entity<Group>(group =>
@@ -74,6 +76,15 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             forward.HasOne(f => f.ToUser).WithMany().HasForeignKey(f => f.ToUserId).OnDelete(DeleteBehavior.SetNull);
             forward.HasOne(f => f.ToGroup).WithMany().HasForeignKey(f => f.ToGroupId).OnDelete(DeleteBehavior.SetNull);
             forward.HasIndex(f => f.FromUserId);
+        });
+
+        modelBuilder.Entity<TaskRead>(read =>
+        {
+            read.ToTable("task_reads");
+            read.HasKey(r => new { r.UserId, r.TaskId });
+            read.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            read.HasOne<TaskItem>().WithMany().HasForeignKey(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
+            read.HasIndex(r => r.TaskId);
         });
 
         modelBuilder.Entity<ApiToken>(token =>

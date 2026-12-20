@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
 import { DEFAULT_DASHBOARD_SETTINGS, dashboardApi, type DashboardSettings } from '../api/dashboard'
@@ -8,6 +8,7 @@ import { tasksApi, type TaskDraft, type TaskItem } from '../api/tasks'
 import { addTask, claimTask, taskActions, type TaskActionContext } from '../lib/taskActions'
 import { usersApi, type UserSummary } from '../api/users'
 import { todayIso } from '../lib/dates'
+import { isUnread, loadViewMode, saveViewMode, type TaskViewMode } from '../lib/inbox'
 import { tasksLabel } from '../lib/text'
 import {
   emptyMessage,
@@ -27,6 +28,7 @@ import {
   type View,
 } from '../lib/taskViews'
 import Dashboard from './Dashboard'
+import InboxView from './InboxView'
 import NewTaskDialog from './NewTaskDialog'
 import DueAlert from './DueAlert'
 import Icon from './Icon'
@@ -62,6 +64,20 @@ function taskFromLink(): string | null {
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null
 }
 
+/** Wide enough to read a task beside the inbox's list; below it the task opens over the list. */
+const PANE_QUERY = '(min-width: 1101px)'
+
+function usePaneFits(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(PANE_QUERY)
+      query.addEventListener('change', changed)
+      return () => query.removeEventListener('change', changed)
+    },
+    () => window.matchMedia(PANE_QUERY).matches,
+  )
+}
+
 /** The signed-in app: sidebar with views, the dashboard or task list for the selected view, and the composer. */
 export default function Workspace({ user, onUserChanged, onLogout, onSessionExpired }: Props) {
   const [tasks, setTasks] = useState<TaskItem[]>([])
@@ -72,6 +88,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [search, setSearch] = useState('')
   // The task opened in its dialog. Looked up in `tasks` on each render, so the dialog shows every change.
   const [openId, setOpenId] = useState<string | null>(null)
+  // When the open task was last read before this opening: the thread marks what is new since then.
+  const [newSince, setNewSince] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<TaskViewMode>(loadViewMode)
+  const paneFits = usePaneFits()
   const [adding, setAdding] = useState(false)
   const [groups, setGroups] = useState<GroupListItem[]>([])
   const [attachmentLimits, setAttachmentLimits] = useState<AttachmentLimits>(DEFAULT_ATTACHMENT_LIMITS)
@@ -144,7 +164,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         // A link from an email ("Deschide în Taskel") opens its task, instead of the reminder.
         const linked = taskFromLink()
         if (linked) {
-          if (loaded.some((t) => t.id === linked)) setOpenId(linked)
+          if (loaded.some((t) => t.id === linked)) {
+            setOpenId(linked)
+            tasksApi.markRead(linked).catch(() => {})
+          }
           else setNotice('Task-ul din link nu mai este în listele tale: a fost șters sau a trecut la altcineva.')
         }
         setAlertOpen(!linked && loadedSettings.showDueAlert && needsAttention)
@@ -197,6 +220,55 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   }, [mine, delegated, claimable, forwarded, view, today, search, sortBy])
 
   const visibleCount = sections.reduce((sum, group) => sum + group.tasks.length, 0)
+  const visibleTasks = useMemo(() => sections.flatMap((group) => group.tasks), [sections])
+  const unreadCount = visibleTasks.filter(isUnread).length
+
+  /** Opens a task and marks it read; the thread keeps a line where what is new since the last visit starts. */
+  function openTask(id: string) {
+    const task = tasks.find((t) => t.id === id)
+    setOpenId(id)
+    setNewSince(task?.inbox?.unread ? task.inbox.readAt : null)
+    if (!task) return
+    if (task.inbox) {
+      const readAt = new Date().toISOString()
+      setTasks((prev) => prev.map((t) => (t.id === id && t.inbox ? { ...t, inbox: { ...t.inbox, unread: false, readAt } } : t)))
+    }
+    tasksApi.markRead(id).catch((err) => {
+      if (err instanceof ApiError && err.status === 401) onSessionExpired()
+    })
+  }
+
+  /** Marks a task unread, or read without opening it. */
+  function toggleUnread(task: TaskItem) {
+    const unread = !isUnread(task)
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === task.id
+          ? {
+              ...t,
+              inbox: {
+                lastActivityAt: t.createdAt,
+                latest: null,
+                ...t.inbox,
+                unread,
+                readAt: unread ? (t.inbox?.readAt ?? null) : new Date().toISOString(),
+              },
+            }
+          : t,
+      ),
+    )
+    ;(unread ? tasksApi.markUnread(task.id) : tasksApi.markRead(task.id)).catch((err) => {
+      if (err instanceof ApiError && err.status === 401) onSessionExpired()
+      else setError('Nu am putut schimba starea de citit a task-ului.')
+    })
+  }
+
+  function changeViewMode(mode: TaskViewMode) {
+    // The task read in the pane would otherwise jump into a dialog over the list.
+    if (mode !== viewMode) setOpenId(null)
+    setViewMode(mode)
+    saveViewMode(mode)
+  }
 
   function selectView(next: View) {
     setView(next)
@@ -250,6 +322,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     </Button>
   )
   const hint = viewHint(view)
+  const inboxMode = showsTasks && viewMode === 'inbox'
 
   function renderTask(task: TaskItem) {
     return (
@@ -257,7 +330,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         key={task.id}
         task={task}
         today={today}
-        onOpen={() => setOpenId(task.id)}
+        onOpen={() => openTask(task.id)}
         onClaim={() =>
           claimTask(actionContext, task).then((failure) => {
             if (failure) setError(failure)
@@ -299,6 +372,25 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         />
       )
     }
+    if (inboxMode) {
+      return (
+        <InboxView
+          tasks={visibleTasks}
+          today={today}
+          currentUserId={user.id}
+          currentUserName={user.displayName ?? user.email}
+          selectedId={openId}
+          onSelect={openTask}
+          onToggleUnread={toggleUnread}
+          renderDetail={paneFits ? (task, tools) => renderDetail(task, true, tools) : undefined}
+          empty={
+            <EmptyState {...emptyTitle(view, searching)} action={emptyAction()}>
+              {emptyMessage(view, searching)}
+            </EmptyState>
+          }
+        />
+      )
+    }
     if (visibleCount === 0) {
       return (
         <EmptyState {...emptyTitle(view, searching)} action={emptyAction()}>
@@ -320,7 +412,30 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     ))
   }
 
-  const openTask = openId ? tasks.find((t) => t.id === openId) : undefined
+  /** The open task: in its dialog, or in the inbox's reading pane. */
+  function renderDetail(task: TaskItem, inline: boolean, tools?: ReactNode) {
+    return (
+      <TaskDetail
+        // A new dialog for another task, so nothing typed for one is left in the other.
+        key={task.id}
+        task={task}
+        today={today}
+        actions={task.access === 'viewer' ? undefined : taskActions(actionContext, task)}
+        people={people}
+        groups={groups}
+        currentUser={user}
+        attachmentLimits={attachmentLimits}
+        onTagClick={(tag) => selectView({ kind: 'tag', tag })}
+        onSessionExpired={onSessionExpired}
+        onClose={() => setOpenId(null)}
+        inline={inline}
+        newSince={newSince}
+        extraTools={tools}
+      />
+    )
+  }
+
+  const opened = openId ? tasks.find((t) => t.id === openId) : undefined
   const wide = isDashboard || (PAGE_VIEWS.has(view.kind) && view.kind !== 'integrations')
 
   return (
@@ -334,7 +449,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         onClick={() => setSidebarOpen(false)}
       />
 
-      <main className={wide ? 'main wide' : 'main'}>
+      <main className={['main', wide && 'wide', inboxMode && 'inbox-mode'].filter(Boolean).join(' ')}>
         <header className="main-header">
           <button
             type="button"
@@ -353,6 +468,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
             {showsTasks && !loading && (
               <span className="main-subtitle">
                 {tasksLabel(visibleCount)}
+                {inboxMode && unreadCount > 0 && ` · ${unreadCount} ${unreadCount === 1 ? 'necitit' : 'necitite'}`}
               </span>
             )}
           </div>
@@ -382,6 +498,17 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
                   aria-label="Caută task-uri"
                 />
               </label>
+              <div className="segmented view-mode" role="group" aria-label="Cum sunt arătate task-urile">
+                <button type="button" aria-pressed={viewMode === 'list'} onClick={() => changeViewMode('list')} title="Listă">
+                  <Icon name="list" />
+                  <span className="view-mode-label">Listă</span>
+                </button>
+                <button type="button" aria-pressed={viewMode === 'inbox'} onClick={() => changeViewMode('inbox')} title="Inbox, ca în email">
+                  <Icon name="inbox" />
+                  <span className="view-mode-label">Inbox</span>
+                </button>
+              </div>
+              {!inboxMode && (
               <label className="sort">
                 <span className="visually-hidden">Sortează task-urile</span>
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} aria-label="Sortează task-urile">
@@ -390,6 +517,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
                   <option value="created">După data creării</option>
                 </select>
               </label>
+              )}
               {newTaskButton}
             </div>
           )}
@@ -426,22 +554,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
       </main>
 
-      {openTask && (
-        <TaskDetail
-          // A new dialog for another task, so nothing typed for one is left in the other.
-          key={openTask.id}
-          task={openTask}
-          today={today}
-          actions={openTask.access === 'viewer' ? undefined : taskActions(actionContext, openTask)}
-          people={people}
-          groups={groups}
-          currentUser={user}
-          attachmentLimits={attachmentLimits}
-          onTagClick={(tag) => selectView({ kind: 'tag', tag })}
-          onSessionExpired={onSessionExpired}
-          onClose={() => setOpenId(null)}
-        />
-      )}
+      {opened && !(inboxMode && paneFits) && renderDetail(opened, false)}
 
       {adding && (
         <NewTaskDialog

@@ -123,6 +123,31 @@ export interface TaskItem {
   distributions: Distribution[] | null
   /** For the person asking, on a copy they have: who their answer goes to. */
   answersTo: UserSummary | null
+  /** For the person asking: read or not, and what last happened. Only the lists and a task's own read carry it. */
+  inbox?: InboxState | null
+}
+
+/** What last happened on a task, as the inbox shows it under the subject. */
+export interface InboxActivity {
+  kind: 'created' | 'forwarded' | 'returned' | 'completed' | 'waiting' | 'message'
+  /** For a message: which kind. */
+  messageKind: TaskMessageKind | null
+  /** Who did it; null for what Taskel itself recorded. */
+  author: UserSummary | null
+  /** The note, answer, reason or message that came with it. */
+  text: string | null
+  at: string
+}
+
+/** A task as the reader's inbox shows it. */
+export interface InboxState {
+  /** Someone else did something on the task since the reader last opened it, or they marked it unread. */
+  unread: boolean
+  /** When anyone last did something on the task. */
+  lastActivityAt: string
+  latest: InboxActivity | null
+  /** When the reader last opened the task; null if never. */
+  readAt: string | null
 }
 
 /** The editable fields of a task. */
@@ -194,4 +219,8 @@ export const tasksApi = {
   reply: (id: string, response: string, attachmentIds: string[]) =>
     request<TaskMessage>(`/tasks/${id}/reply`, { method: 'POST', body: JSON.stringify({ response, attachmentIds }) }),
   remove: (id: string) => request<void>(`/tasks/${id}`, { method: 'DELETE' }),
+  /** Marks the task read for the signed-in user, as opening it does. */
+  markRead: (id: string) => request<void>(`/tasks/${id}/read`, { method: 'PUT' }),
+  /** Marks the task unread until it is opened again. */
+  markUnread: (id: string) => request<void>(`/tasks/${id}/read`, { method: 'DELETE' }),
 }

@@ -1,5 +1,6 @@
 import type { TaskItem } from '../api/tasks'
 import { formatDueDate, formatRange } from '../lib/dates'
+import { emailOrigin, isUnread } from '../lib/inbox'
 import { isOverdue } from '../lib/taskViews'
 import Icon from './Icon'
 
@@ -64,9 +65,11 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
   const isCreator = task.access === 'creator'
   // Who has it now, from the reader's point of view.
   const holder = task.assignee ?? (task.group ? null : task.createdBy)
+  const email = emailOrigin(task)
+  const unread = isUnread(task)
 
   return (
-    <li className={`task task-row state-${task.state}`}>
+    <li className={`task task-row state-${task.state}${email ? ' from-email' : ''}${unread ? ' unread' : ''}`}>
       <StateMark task={task} />
       <div className="task-body">
         <button type="button" className="task-open" onClick={onOpen}>
@@ -75,9 +78,16 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
               {task.priorityLevel}
             </span>
           )}
+          {unread && <span className="visually-hidden">Necitit: </span>}
           {task.title}
         </button>
         <div className="task-meta">
+          {email && (
+            <span className="chip source-email" title={`Venit pe email de la ${email.name}${email.email && email.email !== email.name ? ` <${email.email}>` : ''}`}>
+              <Icon name="mail" size={13} />
+              Email · {email.name}
+            </span>
+          )}
           {task.state === 'waiting' && (
             <span className="chip waiting" title={task.waitingReason ?? undefined}>
               <Icon name="clock" size={13} />

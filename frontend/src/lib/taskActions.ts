@@ -25,8 +25,18 @@ type Explain = (err: ApiError) => string | null
 /** A level that would push a task of that day past 20. */
 const LEVELS_FULL = 'În ziua aceea nu mai e loc la acest nivel: task-urile de sub el ar trece de nivelul 20. Alege alt nivel.'
 
+/**
+ * Puts the server's copy of a task in the list. An action's answer carries no inbox state: the task keeps its own,
+ * read, since the user just worked on it, and moved up as the latest activity.
+ */
 const replaceIn = (context: TaskActionContext, updated: TaskItem) =>
-  context.setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+  context.setTasks((prev) =>
+    prev.map((t) => {
+      if (t.id !== updated.id) return t
+      if (updated.inbox || !t.inbox) return updated
+      return { ...updated, inbox: { ...t.inbox, unread: false, lastActivityAt: new Date().toISOString() } }
+    }),
+  )
 
 /** What to tell the user when completing an email task with a reply failed. */
 export function replyErrorText(err: unknown): string {

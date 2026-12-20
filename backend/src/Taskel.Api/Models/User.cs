@@ -42,6 +42,11 @@ public class User
     public bool EmailNotifications { get; set; } = true;
     /// <summary>Whether to show the overdue / due-today reminder when the user opens the app.</summary>
     public bool ShowDueAlert { get; set; } = true;
+    /// <summary>
+    /// Since when the inbox tracks what the user read: activity before it counts as read. Accounts that existed before
+    /// the inbox start from the moment it was added, so their old tasks do not all show as unread.
+    /// </summary>
+    public DateTime InboxSince { get; set; } = DateTime.UtcNow;
 }
 
 public record RegisterRequest(

@@ -40,6 +40,10 @@
   /* Spacing on a 4px grid */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px; --s8: 32px; --s12: 48px;
   --radius: 6px;
+  /* Tasks that came from an email: one blue in every theme, mixed with the text and page colours. */
+  --mail: #2b7bd6;
+  --mail-ink: color-mix(in srgb, var(--mail) 78%, var(--text));
+  --mail-soft: color-mix(in srgb, var(--mail) 14%, var(--bg));
   --gutter: 32px;
   --content: 920px;
   --control: 36px;
@@ -1778,3 +1782,108 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
   .file-tile > a, .file-tile > button:first-child { min-width: 0; max-width: 100%; }
   .reply-hint { margin-left: 0; flex-basis: 100%; }
 }
+
+/* ---------- Email tasks, and the list / inbox switch ---------- */
+.chip.source-email { color: var(--mail-ink); border-color: transparent; background: var(--mail-soft); font-weight: 500; }
+.task-row.from-email::before {
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--mail);
+}
+.task-row.unread .task-open { font-weight: 700; }
+.task-row.unread .task-open::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
+  background: var(--accent); vertical-align: 2px;
+}
+
+.segmented {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+.segmented button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--muted);
+  font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; transition: color 0.12s, background-color 0.12s;
+}
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed='true'] { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.08); }
+.segmented-count {
+  min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
+  font-size: 11px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Inbox: the list, and the task read beside it ---------- */
+.main.inbox-mode { --content: 100%; }
+.main-scroll:has(.inbox.with-pane) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: var(--s4); }
+.inbox { display: flex; flex-direction: column; }
+.inbox:not(.with-pane) { max-width: 760px; margin-inline: auto; width: 100%; }
+.inbox.with-pane { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(330px, 420px) minmax(0, 1fr); gap: var(--s4); }
+.inbox-list-pane { display: flex; flex-direction: column; min-height: 0; }
+.inbox-filters { align-self: flex-start; margin-bottom: var(--s3); max-width: 100%; overflow-x: auto; }
+.inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.with-pane .inbox-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 4px 2px 2px; }
+.inbox-none { padding: var(--s6) var(--s2); text-align: center; }
+.inbox-keys { margin: var(--s2) 0 0; font-size: var(--fs-xs); }
+.inbox-keys kbd {
+  display: inline-block; min-width: 18px; margin-right: 2px; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface); font: inherit; font-size: 11px; line-height: 16px; text-align: center;
+}
+.inbox-row-open {
+  position: relative; display: flex; align-items: flex-start; gap: var(--s3); width: 100%; padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 0.12s;
+}
+.inbox-row-open:hover { background: var(--surface); }
+.inbox-row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.inbox-row.selected .inbox-row-open { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.inbox-avatar {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  color: #fff; font-size: 12.5px; font-weight: 650; letter-spacing: 0.02em;
+}
+/* An email is a rounded square with an envelope, not a person's circle. */
+.inbox-avatar.email { border-radius: 10px; background: var(--mail-soft); color: var(--mail-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mail) 45%, transparent); }
+.inbox-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inbox-row-top { display: flex; align-items: baseline; gap: var(--s2); }
+.inbox-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
+.inbox-row-top time { flex: none; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.inbox-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.inbox-title .level-badge { vertical-align: 1px; }
+.inbox-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
+.inbox-snippet b { color: var(--text); font-weight: 500; }
+.inbox-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.inbox-chips:empty { display: none; }
+.inbox-chips .chip { min-height: 20px; font-size: 0.8rem; }
+.chip.done { color: var(--go); border-color: transparent; background: color-mix(in srgb, var(--go) 12%, transparent); }
+.inbox-row.unread .inbox-who, .inbox-row.unread .inbox-title { color: var(--text); font-weight: 700; }
+.inbox-row.unread .inbox-row-top time { color: var(--accent); font-weight: 600; }
+.inbox-row.state-completed:not(.unread) .inbox-title { color: var(--muted); }
+.inbox-dot { position: absolute; left: 5px; top: 26px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.inbox-pane { min-height: 0; overflow-y: auto; border-radius: 10px; }
+.inbox-pane-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); height: 100%; min-height: 240px;
+  border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); text-align: center; padding: var(--s6);
+}
+.task-detail.mail.inline { width: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.task-detail.mail.inline .mail-head { border-radius: 10px 10px 0 0; }
+.inbox-steps { display: inline-flex; }
+.inbox-steps .icon-button:disabled { opacity: 0.35; cursor: default; }
+.thread-new {
+  display: flex; align-items: center; gap: var(--s3); margin: var(--s1) 0; color: var(--accent); font-size: var(--fs-xs); font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.thread-new::before, .thread-new::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.6; }
+
+/* Next to the search, sort and "Task nou" the labels crowd the page title: icons, with their names as tooltips. */
+@media (max-width: 1500px) {
+  .view-mode-label { display: none; }
+  .view-mode button { padding: 0 8px; }
+  .main-tools:has(.view-mode) .search { width: 190px; }
+}
+.main-title { min-width: min(180px, 100%); }
+@media (max-width: 640px) {
+  /* The search takes a row of its own; the switch, sort and "Task nou" share the next. */
+  .main-tools:has(.view-mode) { flex-wrap: wrap; }
+  .main-tools:has(.view-mode) .search { flex-basis: 100%; }
+  .main-tools .sort { flex: 1 1 0; min-width: 0; }
+  .main-tools .sort select { width: 100%; min-width: 0; }
+  .inbox-keys { display: none; }
+}
+@media (hover: none) { .inbox-keys { display: none; } }

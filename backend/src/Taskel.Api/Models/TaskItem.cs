@@ -273,14 +273,15 @@ public record TaskResponse(
     ParentTaskSummary? DistributedFrom = null,
     IReadOnlyList<DistributionResponse>? Distributions = null,
     UserSummary? AnswersTo = null,
-    int? PriorityLevel = null)
+    int? PriorityLevel = null,
+    InboxStateResponse? Inbox = null)
 {
     /// <summary>The task's people, group and forwards must be loaded.</summary>
     /// <remarks>
     /// <see cref="ReturnsTo"/>, <see cref="ReplyTo"/> and <see cref="AnswersTo"/> are for the person asking:
     /// whether completing the task sends it back to someone, where the completion message is emailed, and who
     /// gets the answer of a distributed task. <see cref="Distributions"/> are the tasks given out from this one,
-    /// when they are loaded.
+    /// when they are loaded. <see cref="Inbox"/> is added by the lists and the task's own read, for the person asking.
     /// </remarks>
     public static TaskResponse From(TaskItem task, TaskAccess access)
     {

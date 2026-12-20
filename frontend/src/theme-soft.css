@@ -311,3 +311,24 @@
 @media (prefers-reduced-motion: reduce) {
   [data-soft] :is(.button, .stat, .task, .board-card) { transition: none; }
 }
+
+/* ---------- Inbox and the list / inbox switch ---------- */
+[data-soft] .segmented { border: 0; border-radius: var(--neu-pill); background: var(--bg); box-shadow: var(--neu-inset-sm); padding: 4px; }
+[data-soft] .segmented button { border-radius: var(--neu-pill); }
+[data-soft] .segmented button[aria-pressed='true'] { background: var(--bg); color: var(--text); font-weight: 650; box-shadow: var(--neu-raised-xs); }
+[data-soft] .segmented-count { background: var(--coral); color: var(--on-coral); }
+[data-soft] .inbox-row-open { border-radius: var(--neu-radius-md); }
+[data-soft] .inbox-row-open:hover { background: color-mix(in srgb, var(--text) 4%, var(--bg)); }
+[data-soft] .inbox-row.selected .inbox-row-open { background: var(--bg); box-shadow: var(--neu-raised-sm); }
+[data-soft] .inbox-dot, [data-soft] .task-row.unread .task-open::before { background: var(--coral); }
+[data-soft] .inbox-avatar { box-shadow: var(--neu-raised-xs); }
+[data-soft] .inbox-avatar.email { background: var(--mail-soft); box-shadow: var(--neu-raised-xs), inset 0 0 0 1.5px color-mix(in srgb, var(--mail) 40%, transparent); }
+[data-soft] .inbox-pane { padding: 6px; margin: -6px; }
+[data-soft] .task-detail.mail.inline { border: 0; border-radius: var(--neu-radius-card); box-shadow: var(--neu-raised-sm); }
+[data-soft] .task-detail.mail.inline .mail-head { border-radius: var(--neu-radius-card) var(--neu-radius-card) 0 0; }
+[data-soft] .inbox-pane-empty { border: 0; border-radius: var(--neu-radius-card); box-shadow: var(--neu-inset-sm); }
+[data-soft] .inbox-keys kbd { border: 0; background: var(--bg); box-shadow: var(--neu-raised-xs); }
+[data-soft] .thread-new { color: var(--accent); }
+[data-soft] .thread-new::before, [data-soft] .thread-new::after { background: var(--coral); height: 2px; border-radius: 2px; }
+[data-soft] .chip.source-email { background: var(--mail-soft); color: var(--mail-ink); }
+[data-soft] .chip.done { background: color-mix(in srgb, var(--go) 12%, var(--bg)); }
