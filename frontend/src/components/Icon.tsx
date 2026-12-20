@@ -11,6 +11,7 @@ const PATHS = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
   priorityHigh: 'M6 11l6-6 6 6M6 18l6-6 6 6',
   priorityMedium: 'M5 9h14M5 15h14',
   priorityLow: 'M6 6l6 6 6-6M6 13l6 6 6-6',

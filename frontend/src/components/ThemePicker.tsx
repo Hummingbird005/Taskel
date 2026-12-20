@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { loadTheme, saveTheme, THEMES, type Theme } from '../lib/theme'
+import { useEffect, useState } from 'react'
+import { loadTheme, onThemeChange, saveTheme, THEMES, type Theme } from '../lib/theme'
 import Icon from './Icon'
 
 /** Chooses how Taskel looks in this browser. Applied at once. */
 export default function ThemePicker() {
   const [theme, setTheme] = useState<Theme>(loadTheme)
+  // The corner switch changes the theme too.
+  useEffect(() => onThemeChange(setTheme), [])
 
   return (
     <label className="theme-picker" title="Temă">
