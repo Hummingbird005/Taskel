@@ -223,61 +223,86 @@ public class TaskNotifier(
         return string.IsNullOrEmpty(url) ? null : $"{url}/?task={task.Id}";
     }
 
-    /// <summary>The notification as a card: what happened, the task's title and facts, the message, a button.</summary>
+    /// <summary>
+    /// The notification as a card in the Soft style: what happened, the task's title, its facts as pills, the message
+    /// in an inset box, a coral button. A pill in the corner names the reason.
+    /// </summary>
     private static string Card(TaskItem task, User recipient, string actorName, string what, TaskNotificationReason reason,
         string noteLabel, string? note, string? link)
     {
-        static string E(string text) => System.Net.WebUtility.HtmlEncode(text);
-        static string Lines(string text) => E(text).Replace("\n", "<br>");
-        const string font = "font-family:Segoe UI,Arial,sans-serif;color:#1b1b1f";
+        static string E(string text) => SoftMail.E(text);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var facts = new List<(string Label, string Value, bool Alert)>();
+        var pills = new List<string>();
         if (task.DueDate is { } due)
         {
             var late = !task.IsCompleted && due <= today;
-            facts.Add(task.StartDate is { } start && start != due
-                ? ("Interval", $"{Date(start)} – {Date(due)}", late)
-                : ("Termen", due == today ? $"azi, {Date(due)}" : Date(due), late));
+            var when = task.StartDate is { } start && start != due
+                ? $"Interval {Date(start)} – {Date(due)}"
+                : due == today ? $"Termen azi, {Date(due)}" : $"Termen {Date(due)}";
+            pills.Add(SoftMail.Pill(when, late ? SoftMail.Tone.Alert : SoftMail.Tone.Plain));
         }
         var priority = task.Priority switch { TaskPriority.High => "Ridicată", TaskPriority.Low => "Scăzută", _ => "Medie" };
-        facts.Add(("Prioritate", task.PriorityLevel is { } level ? $"{priority} · nivel {level}" : priority, task.Priority == TaskPriority.High));
-        if (reason == TaskNotificationReason.Distributed) facts.Add(("Răspunsul tău", $"ajunge la {actorName}", false));
-        if (task.Attachments.Count > 0)
-            facts.Add(("Fișiere", string.Join(", ", task.Attachments.Where(a => !a.WithAnswer).Select(a => a.FileName).DefaultIfEmpty("—")), false));
+        pills.Add(SoftMail.Pill($"Prioritate {(task.PriorityLevel is { } level ? $"{priority.ToLowerInvariant()} · nivel {level}" : priority.ToLowerInvariant())}",
+            task.Priority == TaskPriority.High ? SoftMail.Tone.Alert : SoftMail.Tone.Plain));
+        if (reason == TaskNotificationReason.Distributed) pills.Add(SoftMail.Pill($"Răspunsul tău ajunge la {actorName}"));
+        foreach (var file in task.Attachments.Where(a => !a.WithAnswer).Select(a => a.FileName))
+            pills.Add(SoftMail.Pill(file, SoftMail.Tone.Quiet));
 
         var html = new StringBuilder();
-        html.Append("<!DOCTYPE html><html><body style=\"margin:0;padding:24px 12px;background:#f4f5f7;").Append(font).Append("\">")
-            .Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">")
-            .Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:520px;background:#ffffff;border:1px solid #e1e2e6;border-radius:10px\">")
-            .Append("<tr><td style=\"padding:14px 22px;border-bottom:1px solid #ececef;font-size:15px;font-weight:600\">")
-            .Append("<span style=\"display:inline-block;width:22px;height:22px;line-height:22px;margin-right:8px;border-radius:5px;background:#0b0b0c;color:#ffffff;text-align:center;font-size:13px\">&#10003;</span>Taskel</td></tr>")
-            .Append("<tr><td style=\"padding:20px 22px 6px\">")
-            .Append("<p style=\"margin:0 0 4px;font-size:13px;color:#55555c\">Bună, ").Append(E(NameOf(recipient))).Append(". ")
-            .Append(E(actorName)).Append(' ').Append(E(what)).Append("</p>")
-            .Append("<h1 style=\"margin:0 0 14px;font-size:20px;line-height:1.3\">").Append(E(task.Title)).Append("</h1>")
-            .Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 16px;font-size:14px\">");
-        foreach (var (label, value, alert) in facts)
-        {
-            html.Append("<tr><td style=\"padding:3px 16px 3px 0;color:#6b6b73;white-space:nowrap\">").Append(E(label)).Append("</td>")
-                .Append("<td style=\"padding:3px 0;font-weight:500;").Append(alert ? "color:#b42318" : "").Append("\">").Append(E(value)).Append("</td></tr>");
-        }
-        html.Append("</table>");
+        html.Append("<!DOCTYPE html><html><body style=\"margin:0;padding:32px 14px;background:").Append(SoftMail.Cream).Append(';')
+            .Append(SoftMail.Font).Append(";color:").Append(SoftMail.Ink).Append("\">")
+            .Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:").Append(SoftMail.Cream).Append("\"><tr><td align=\"center\">")
+            .Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:520px;background:").Append(SoftMail.Cream)
+            .Append(";border:1px solid ").Append(SoftMail.Edge).Append(";border-radius:28px;").Append(SoftMail.Raised).Append("\">")
+            // Header: logo, name, and why the email came.
+            .Append("<tr><td style=\"padding:22px 26px 4px\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>")
+            .Append("<td style=\"font-size:15px;font-weight:700\">").Append(SoftMail.Logo())
+            .Append("<span style=\"vertical-align:middle;margin-left:9px\">Taskel</span></td>")
+            .Append("<td align=\"right\">").Append(SoftMail.Pill(ReasonLabel(reason), SoftMail.Tone.Accent)).Append("</td>")
+            .Append("</tr></table></td></tr>")
+            .Append("<tr><td style=\"padding:18px 26px 6px\">")
+            .Append("<p style=\"margin:0 0 6px;font-size:13.5px;line-height:1.5;color:").Append(SoftMail.Muted).Append("\">Bună, ")
+            .Append(E(NameOf(recipient))).Append(". <b style=\"color:").Append(SoftMail.Ink).Append(";font-weight:600\">")
+            .Append(E(actorName)).Append("</b> ").Append(E(what)).Append("</p>")
+            .Append("<h1 style=\"margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.01em\">").Append(E(task.Title)).Append("</h1>")
+            .Append("<p style=\"margin:0 0 18px;line-height:2.3\">").Append(string.Join(" ", pills)).Append("</p>");
         if (note is not null)
         {
-            html.Append("<div style=\"margin:0 0 18px;padding:12px 14px;border-radius:8px;background:#f4f5f7;font-size:14px;line-height:1.5\">")
-                .Append("<div style=\"margin:0 0 4px;font-size:12.5px;color:#6b6b73\">").Append(E(noteLabel)).Append("</div>")
-                .Append(Lines(note)).Append("</div>");
+            html.Append("<div style=\"margin:0 0 22px;padding:14px 18px;border-radius:18px;background:#e9e8e3;").Append(SoftMail.Inset)
+                .Append(";font-size:14px;line-height:1.55\">")
+                .Append("<div style=\"margin:0 0 6px;font-size:12.5px;color:").Append(SoftMail.Muted).Append("\">")
+                .Append("<span style=\"display:inline-block;width:20px;height:20px;line-height:20px;margin-right:6px;border-radius:50%;background:#0f6b7a;color:#ffffff;text-align:center;font-size:9.5px;font-weight:700;vertical-align:middle\">")
+                .Append(E(SoftMail.Initials(actorName))).Append("</span><span style=\"vertical-align:middle\">").Append(E(noteLabel)).Append("</span></div>")
+                .Append(SoftMail.Lines(note)).Append("</div>");
         }
         if (link is not null)
         {
-            html.Append("<p style=\"margin:0 0 18px\"><a href=\"").Append(E(link))
-                .Append("\" style=\"display:inline-block;padding:10px 18px;border-radius:6px;background:#0b0b0c;color:#ffffff;font-weight:600;font-size:14px;text-decoration:none\">Deschide în Taskel</a></p>");
+            html.Append("<p style=\"margin:0 0 24px\"><a href=\"").Append(E(link))
+                .Append("\" style=\"display:inline-block;padding:12px 24px;border-radius:9999px;background:").Append(SoftMail.Coral)
+                .Append(";color:").Append(SoftMail.Ink).Append(";font-weight:700;font-size:14.5px;text-decoration:none;").Append(SoftMail.RaisedSm)
+                .Append("\">Deschide în Taskel</a></p>");
         }
-        html.Append("</td></tr><tr><td style=\"padding:12px 22px 16px;border-top:1px solid #ececef;color:#8a8a92;font-size:12px;line-height:1.5\">")
-            .Append(E(Footer)).Append("</td></tr></table></td></tr></table></body></html>");
+        html.Append("</td></tr><tr><td style=\"padding:14px 26px 22px;border-top:1px solid rgba(28,28,30,.08);color:").Append(SoftMail.Faint)
+            .Append(";font-size:12px;line-height:1.55\">").Append(E(Footer)).Append("</td></tr></table></td></tr></table></body></html>");
         return html.ToString();
     }
+
+    /// <summary>The short reason shown in the card's corner.</summary>
+    private static string ReasonLabel(TaskNotificationReason reason) => reason switch
+    {
+        TaskNotificationReason.Forwarded => "Direcționat",
+        TaskNotificationReason.Returned => "Rezolvat",
+        TaskNotificationReason.Distributed => "Distribuit",
+        TaskNotificationReason.Answered => "Răspuns primit",
+        TaskNotificationReason.AllAnswered => "Toți au răspuns",
+        TaskNotificationReason.SentBack => "Trimis înapoi",
+        TaskNotificationReason.Message => "Mesaj nou",
+        TaskNotificationReason.Closed => "Închis",
+        TaskNotificationReason.DueDateChanged => "Termen schimbat",
+        TaskNotificationReason.Rescheduled => "Replanificat",
+        _ => "Task nou"
+    };
 
     private static string SubjectOf(TaskItem task, Group? group, TaskNotificationReason reason)
     {

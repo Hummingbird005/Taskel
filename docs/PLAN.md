@@ -121,6 +121,14 @@ Asked on 2026-11-23, after PR 3.
 - An **Întârziate** filter with a red count; **Cu răspuns de dat** is now **De răspuns**, so four filters fit.
 - Screenshots of Delegate, De preluat, Direcționate and the empty state retaken with the Listă / Inbox switch.
 
+## PR 12 · Emails in the Soft style (branch feature/soft-emails)
+
+- Step 3's emails restyled to match the default Soft theme, same texts: the notification as a raised cream card with
+  a reason label, facts as pills, the message in an inset box and a coral button.
+- The reply to a colleague: a "finalizat" pill with a **Vezi în Taskel** link, and the history as small cards with
+  role labels. The reply to the client stays an ordinary reply (file pills, quote on cream, nothing about Taskel).
+- Plain text versions unchanged; README screenshots of the three emails retaken.
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

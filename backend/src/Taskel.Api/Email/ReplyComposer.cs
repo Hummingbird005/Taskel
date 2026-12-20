@@ -21,8 +21,11 @@ public static class ReplyComposer
     /// <summary>The time zone dates are written in. Falls back to UTC where the zone is not known.</summary>
     private static readonly TimeZoneInfo Zone = FindZone();
 
-    /// <summary>One message quoted under the answer: who wrote it, when, in what role, and what.</summary>
-    private sealed record Quote(DateTime At, string Header, string Text);
+    /// <summary>
+    /// One message quoted under the answer: the line a mail program writes above it, and the same in parts (who, when,
+    /// in what role) for the HTML version. <paramref name="Original"/> marks the email the task came from.
+    /// </summary>
+    private sealed record Quote(DateTime At, string Header, string Text, string Who, string? When, string? Role, bool Original = false);
 
     /// <param name="task">The task being answered, with its people and forwards loaded.</param>
     /// <param name="closedBy">Who answers; named in the first line when the reply goes to a colleague.</param>
@@ -32,9 +35,10 @@ public static class ReplyComposer
     /// <param name="attached">Names of the files sent with the reply.</param>
     /// <param name="tooLarge">Names of answer files too large to send, kept in Taskel.</param>
     /// <param name="completed">False for an answer sent while the task stays open.</param>
+    /// <param name="link">The address that opens the task in Taskel; offered only in a reply to a colleague.</param>
     public static (string Text, string Html) Compose(TaskItem task, User closedBy, string response,
         IReadOnlyList<TaskMessage> messages, bool withHistory, IReadOnlyList<string> attached, IReadOnlyList<string> tooLarge,
-        bool completed = true)
+        bool completed = true, string? link = null)
     {
         var intro = !withHistory ? null
             : completed ? $"{NameOf(closedBy)} a finalizat în Taskel task-ul „{task.Title}”."
@@ -44,7 +48,9 @@ public static class ReplyComposer
         if (original is not null && original.Body.Length > 0)
         {
             var when = original.Received is { } received ? $"Pe {Day(received)}, la {received:HH:mm}, " : "";
-            quotes.Add(new Quote(DateTime.MinValue, $"{Capital(when)}{original.Who ?? "expeditorul"} a scris:", original.Body));
+            var who = original.Who ?? "expeditorul";
+            quotes.Add(new Quote(DateTime.MinValue, $"{Capital(when)}{who} a scris:", original.Body, who,
+                original.Received is { } at ? $"{Day(at)}, {at:HH:mm}" : null, null, Original: true));
         }
 
         var text = new StringBuilder();
@@ -59,7 +65,8 @@ public static class ReplyComposer
             foreach (var line in quote.Text.Trim().Split('\n')) text.Append("> ").Append(line).Append('\n');
         }
 
-        return (text.ToString(), Html(intro, response, attached, tooLarge, quotes));
+        var actor = intro is null ? null : NameOf(closedBy);
+        return (text.ToString(), Html(intro, actor, withHistory ? link : null, response, attached, tooLarge, quotes, withHistory));
     }
 
     /// <summary>What was written in Taskel before the answer, newest first; events without text are left out.</summary>
@@ -107,36 +114,81 @@ public static class ReplyComposer
     private static Quote Said(DateTime utc, string who, string role, string text)
     {
         var local = Local(utc);
-        return new Quote(utc, $"Pe {Day(local)}, la {local:HH:mm}, {who} a scris ({role}):", text);
+        return new Quote(utc, $"Pe {Day(local)}, la {local:HH:mm}, {who} a scris ({role}):", text, who, $"{Day(local)}, {local:HH:mm}", role);
     }
 
-    private static string Html(string? intro, string response, IReadOnlyList<string> attached, IReadOnlyList<string> tooLarge,
-        IReadOnlyList<Quote> quotes)
+    /// <summary>
+    /// The reply in HTML, in the Soft style. To a colleague: the "finalizat" note as a pill with a link to the task,
+    /// then each quoted message as a small card naming who, when and in what role. To the email's sender: a plain
+    /// reply, with the files as pills and their email quoted on a cream background, without anything about Taskel.
+    /// </summary>
+    private static string Html(string? intro, string? actor, string? link, string response, IReadOnlyList<string> attached,
+        IReadOnlyList<string> tooLarge, IReadOnlyList<Quote> quotes, bool withHistory)
     {
-        const string font = "font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.55;color:#1b1b1f";
         var html = new StringBuilder();
-        html.Append("<!DOCTYPE html><html><body style=\"margin:0;").Append(font).Append("\">");
+        html.Append("<!DOCTYPE html><html><body style=\"margin:0;").Append(SoftMail.Font)
+            .Append(";font-size:14px;line-height:1.6;color:").Append(SoftMail.Ink).Append("\">");
         if (intro is not null)
         {
-            html.Append("<p style=\"margin:0 0 16px;padding:8px 12px;border-radius:6px;background:#f4f5f7;color:#55555c;font-size:13px\">")
-                .Append("&#10003; ").Append(E(intro)).Append("</p>");
+            // The actor's name, in bold, starts the note.
+            var rest = actor is not null && intro.StartsWith(actor, StringComparison.Ordinal) ? intro[actor.Length..] : null;
+            html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 18px;background:").Append(SoftMail.Cream)
+                .Append(";border:1px solid ").Append(SoftMail.Edge).Append(";border-radius:18px;").Append(SoftMail.RaisedXs).Append("\"><tr>")
+                .Append("<td style=\"padding:10px 4px 10px 14px;vertical-align:middle\"><span style=\"display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:")
+                .Append(SoftMail.Go).Append(";color:#ffffff;text-align:center;font-size:12px\">&#10003;</span></td>")
+                .Append("<td style=\"padding:10px 16px 10px 8px;font-size:13px;line-height:1.5;color:").Append(SoftMail.Muted).Append(";vertical-align:middle\">");
+            if (rest is not null)
+                html.Append("<b style=\"color:").Append(SoftMail.Ink).Append(";font-weight:600\">").Append(E(actor!)).Append("</b>").Append(E(rest));
+            else html.Append(E(intro));
+            if (link is not null)
+            {
+                html.Append(" <a href=\"").Append(E(link)).Append("\" style=\"color:").Append(SoftMail.CoralInk)
+                    .Append(";font-weight:600;text-decoration:none;white-space:nowrap\">Vezi în Taskel &rarr;</a>");
+            }
+            html.Append("</td></tr></table>");
         }
-        html.Append("<div style=\"margin:0 0 16px\">").Append(Paragraphs(response)).Append("</div>");
+        html.Append("<div style=\"margin:0 0 14px\">").Append(Paragraphs(response)).Append("</div>");
         if (attached.Count > 0)
         {
-            html.Append("<p style=\"margin:0 0 8px;color:#55555c;font-size:13px\">Fișiere atașate: ")
-                .Append(E(string.Join(", ", attached))).Append("</p>");
+            html.Append("<p style=\"margin:0 0 8px;line-height:2.2\">")
+                .Append(string.Join(" ", attached.Select(name => SoftMail.Pill(name)))).Append("</p>");
         }
         if (tooLarge.Count > 0)
         {
             html.Append("<p style=\"margin:0 0 8px;color:#8a5300;font-size:13px\">Prea mari pentru email, găsiți-le în Taskel: ")
                 .Append(E(string.Join(", ", tooLarge))).Append("</p>");
         }
-        foreach (var quote in quotes)
+
+        if (!withHistory)
         {
-            html.Append("<p style=\"margin:20px 0 6px;color:#55555c;font-size:13px\">").Append(E(quote.Header)).Append("</p>")
-                .Append("<blockquote style=\"margin:0;padding:0 0 0 12px;border-left:3px solid #c8ccd4;color:#44444b\">")
-                .Append(Paragraphs(quote.Text)).Append("</blockquote>");
+            foreach (var quote in quotes)
+            {
+                html.Append("<p style=\"margin:22px 0 6px;color:").Append(SoftMail.Muted).Append(";font-size:12.5px\">").Append(E(quote.Header)).Append("</p>")
+                    .Append("<blockquote style=\"margin:0;padding:10px 16px;border-left:3px solid #d9d6cf;border-radius:0 14px 14px 0;background:")
+                    .Append(SoftMail.Paper).Append(";color:#4a4844\">").Append(Paragraphs(quote.Text)).Append("</blockquote>");
+            }
+        }
+        else if (quotes.Count > 0)
+        {
+            html.Append("<p style=\"margin:26px 0 10px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:")
+                .Append(SoftMail.Faint).Append("\">Istoricul din Taskel</p>");
+            for (var i = 0; i < quotes.Count; i++)
+            {
+                var quote = quotes[i];
+                var (edge, tone, role) = quote.Original
+                    ? (SoftMail.Mail, SoftMail.Tone.Email, "emailul original")
+                    : (i == 0 ? SoftMail.Coral : "#d9d6cf",
+                        quote.Role is { } r && (r.StartsWith("rezolvat", StringComparison.Ordinal) || r.StartsWith("răspuns", StringComparison.Ordinal))
+                            ? SoftMail.Tone.Done : SoftMail.Tone.Quiet,
+                        quote.Role);
+                html.Append("<blockquote style=\"margin:0 0 10px;padding:12px 16px;border-radius:18px;background:").Append(SoftMail.Paper)
+                    .Append(";border-left:3px solid ").Append(edge).Append("\">")
+                    .Append("<div style=\"margin:0 0 4px;font-size:12.5px;line-height:1.9;color:").Append(SoftMail.Muted).Append("\">")
+                    .Append("<b style=\"color:").Append(SoftMail.Ink).Append(";font-weight:600\">").Append(E(quote.Who)).Append("</b>");
+                if (quote.When is not null) html.Append(" · ").Append(E(quote.When));
+                if (role is not null) html.Append(' ').Append(SoftMail.Pill(role, tone, small: true));
+                html.Append("</div><div style=\"color:#3a3936\">").Append(Paragraphs(quote.Text)).Append("</div></blockquote>");
+            }
         }
         html.Append("</body></html>");
         return html.ToString();

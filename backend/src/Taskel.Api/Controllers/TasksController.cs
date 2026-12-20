@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taskel.Api.Attachments;
 using Taskel.Api.Email;
+using Taskel.Api.Integrations;
 using Taskel.Api.Models;
 using Taskel.Api.Services;
 
@@ -17,7 +18,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/[controller]")]
 public class TasksController(
     ITaskRepository repository, IEmailSender emailSender, TaskNotifier notifier, AttachmentStore attachments, Distributions distributions,
-    PriorityLevels levels, TaskInbox inbox)
+    PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings)
     : ControllerBase
 {
     [HttpGet]
@@ -481,7 +482,7 @@ public class TasksController(
         }
 
         var (text, html) = ReplyComposer.Compose(task, closedBy, response, messages, internalReply,
-            [.. sent.Select(f => f.FileName)], tooLarge, completed);
+            [.. sent.Select(f => f.FileName)], tooLarge, completed, TaskNotifier.LinkTo(task, settings.Notifications.PublicUrl));
         var files = sent.Select(f => new ReplyAttachment(f.FileName, f.ContentType, () => attachments.Open(f.StoredName))).ToList();
         try
         {

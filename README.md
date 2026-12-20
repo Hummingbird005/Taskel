@@ -811,14 +811,20 @@ response:
 **What the reply contains.** It is written as a mail program writes a reply, in text and HTML: the answer on top,
 then what came before it, quoted newest first ("Pe 24 nov. 2026, la 11:30, Andrei Stan a scris (răspuns în
 Taskel):"), down to the original email ("Pe 23 nov. 2026, la 09:12, Ana Popa <ana@…> a scris:", with the date
-Outlook gave).
+Outlook gave). The HTML version is in the Soft style of the interface (see below); the plain text version is the
+classic quoted reply, with `>` before each quoted line.
 
 - **To a colleague** (the person who brought the email from Outlook, when someone else answers): a first line
   saying who closed the task (or answered it, while it stays open), the answer and the files sent with answers.
   Then every message written in Taskel, each quoted with its role: instructions, forwards with a note, distribution,
   questions, answers, sending back, earlier answers by email. Then the original email.
+  In HTML the first line is a pill with a green tick and a **Vezi în Taskel** link (when `PublicUrl` is set), the
+  files are pills, and under **Istoricul din Taskel** each message is a small card: who, when, and its role as a
+  coloured label (green for answers, blue for the original email, coral edge on the newest).
 - **To the email's sender** (when the person who brought it in answers): the answer, the files attached to this
   answer only, and their own email quoted. Nothing internal (history, colleagues' answers or files) goes outside.
+  In HTML it stays an ordinary reply: the files as pills and their email quoted on a cream background, with no logo,
+  button or link to Taskel.
 
 **Who it comes from.** Replies leave from Taskel's mailbox, which is the one allowed to send, under the name of the
 person answering: **"Ion Popescu prin Taskel"** (or "… prin" the configured `FromName`). Their own address is set as
@@ -831,8 +837,8 @@ conversation. The reply carries them, up to 20 MB in all; larger files are named
 
 | | |
 |---|---|
-| ![Answer field with a file attached to the answer](docs/screenshots/answer-files.png) | ![The reply to a colleague in a mail program: from Maria Ionescu prin Taskel, the answer, the earlier messages quoted, and the original email](docs/screenshots/reply-history.png) |
-| ![The reply to the client: from Ion Popescu prin Taskel, with Reply-To Ion, the answer and the client's email quoted](docs/screenshots/reply-client.png) | |
+| ![Answer field with a file attached to the answer](docs/screenshots/answer-files.png) | ![The reply to a colleague in a mail program: from Maria Ionescu prin Taskel, the finalizat pill with Vezi în Taskel, the answer, and under Istoricul din Taskel each earlier message as a card with its role, down to the original email](docs/screenshots/reply-history.png) |
+| ![The reply to the client: from Ion Popescu prin Taskel, with Reply-To Ion, the answer, the file as a pill and the client's email quoted on a cream background](docs/screenshots/reply-client.png) | |
 
 ### Email (SMTP) configuration
 
@@ -942,18 +948,23 @@ An email goes out when:
 The person who did it is never emailed, and neither is anyone for a task they keep for themselves. Taking a
 group task, handing it back, editing and completing are not announced.
 
-The email, in Romanian, comes as a **card** in HTML (and the same as plain text):
+The email, in Romanian, comes as a **card** in HTML, in the Soft style of the interface (and the same as plain
+text):
+- a label in the corner with the reason (Task nou, Distribuit, Mesaj nou, Rezolvat, Termen schimbat…);
 - what happened ("Maria Ionescu ți-a distribuit un task");
 - the task's title;
-- its due date or interval (red when due today or late), priority and level;
-- for a distributed task, who the answer goes to;
-- the message that came with it;
-- a **Deschide în Taskel** button.
+- as pills: its due date or interval (red when due today or late), priority and level, who the answer goes to for
+  a distributed task, and its files;
+- the message that came with it, in an inset box with the initials of who wrote it;
+- a coral **Deschide în Taskel** button.
+
+The emails are written with tables and inline styles, so mail programs keep them. Outlook for Windows does not show
+the shadows and rounded corners; the card then appears flat, with a thin border, and reads the same.
 
 The button opens the task directly: the link is `PublicUrl/?task=<id>`, and the interface opens that task when it
 loads (after signing in, if needed), instead of the due-date reminder. The task's own notes are not included.
 
-![A notification as a card: Maria Ionescu distributed a task, the title, due date, priority, who the answer goes to, her message and the Deschide în Taskel button](docs/screenshots/notification-card.png)
+![A notification as a raised cream card: the Distribuit label, Maria Ionescu distributed a task, the title, the due date, priority, who the answer goes to and the file as pills, her message in an inset box and the coral Deschide în Taskel button](docs/screenshots/notification-card.png)
 
 Each user can turn the emails off under **Integrări → Notificări pe email** (`GET`/`PUT /api/notifications`).
 They are on by default, including for existing accounts.
