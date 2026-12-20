@@ -106,7 +106,7 @@
 [data-soft] a { color: var(--accent); }
 
 /* The sidebar is part of the material, lifted off the page by its shadow only. */
-[data-soft] .sidebar { background: var(--bg); border-right: 0; box-shadow: 10px 0 28px -18px var(--neu-shade); position: relative; z-index: 2; }
+[data-soft] .sidebar { background: var(--bg); border-right: 0; box-shadow: 10px 0 28px -18px var(--neu-shade); }
 [data-soft] .main-header { border-bottom: 0; }
 [data-soft] .nav-item { border-radius: var(--neu-pill); }
 [data-soft] .nav-item:hover { background: transparent; box-shadow: var(--neu-raised-xs); }

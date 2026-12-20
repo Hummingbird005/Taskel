@@ -760,6 +760,9 @@ button.chip.tag:hover { background: var(--text); color: var(--bg); }
 @media (max-width: 640px) {
   :root { --gutter: 16px; --control: 44px; }
   .main-header { min-height: 56px; }
+  /* The theme switch stays on the title row; the tools wrap below it. */
+  .header-theme-toggle { order: 1; }
+  .main-header > .main-tools { order: 2; }
   .main-tools { width: 100%; }
   .search { flex: 1; width: auto; }
   .main-scroll { padding-block: var(--s4) var(--s6); }
