@@ -1,4 +1,5 @@
 import type { InboxActivity, TaskItem } from '../api/tasks'
+import { isOverdue } from './taskViews'
 import { emailSender } from './thread'
 
 /** How the task lists are shown: the classic list, or an inbox with a reading pane, as a mail program. */
@@ -25,7 +26,7 @@ export function saveViewMode(mode: TaskViewMode) {
 }
 
 /** Filters of the inbox, above the list. */
-export type InboxFilter = 'all' | 'unread' | 'reply'
+export type InboxFilter = 'all' | 'overdue' | 'unread' | 'reply'
 
 export const isUnread = (task: TaskItem) => task.inbox?.unread === true
 
@@ -45,11 +46,15 @@ export function emailOrigin(task: TaskItem): { name: string; email?: string } | 
 export const needsReply = (task: TaskItem) =>
   !task.isCompleted && Boolean(task.sourceEmailAddress) && (task.access === 'creator' || task.access === 'assignee')
 
-export function matchesFilter(task: TaskItem, filter: InboxFilter): boolean {
+export function matchesFilter(task: TaskItem, filter: InboxFilter, today: string): boolean {
+  if (filter === 'overdue') return isOverdue(task, today)
   if (filter === 'unread') return isUnread(task)
   if (filter === 'reply') return needsReply(task)
   return true
 }
+
+/** Most overdue first: the oldest due date leads. */
+export const byDueDate = (a: TaskItem, b: TaskItem) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || byActivity(a, b)
 
 /** Newest activity first, as a mail program lists its messages. */
 export const byActivity = (a: TaskItem, b: TaskItem) => lastActivityAt(b).localeCompare(lastActivityAt(a))
