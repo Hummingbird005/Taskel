@@ -81,9 +81,11 @@ Take `POST /api/tasks` (create a task):
 
 This is the rule most features depend on, so it lives in two places only:
 
-- `EfTaskRepository.VisibleTo(userId)`: the tasks a user can reach at all. Their own, assigned to them,
-  waiting on one of their groups, or passed on by them earlier. Anything else is a `404`, never a `403`, so
-  the API does not reveal that a task exists.
+- `EfTaskRepository.VisibleIds(userId)` / `VisibleTo(userId)`: the tasks a user can reach at all. Their own,
+  assigned to them, waiting on one of their groups, or passed on by them earlier. Anything else is a `404`,
+  never a `403`, so the API does not reveal that a task exists. It is written as a `UNION` of four lookups,
+  each served by an index, not as one `WHERE` with `OR` and `EXISTS`: with a million tasks the `OR` made
+  PostgreSQL read the whole table (seconds per list), the union takes milliseconds.
 - `TasksController.AccessOf(task, userId, groups)`: what they may do with a task they can reach.
 
 | `TaskAccess` | Who | May |
@@ -131,6 +133,16 @@ forward or return, completion or waiting by its holder, a message) and whether i
 or with activity by someone else after the user last opened it (`task_reads.ReadAt`, or `users.InboxSince` when
 never opened). `GetAll` and `Get` add it to each `TaskResponse` as `inbox`; `PUT` / `DELETE /api/tasks/{id}/read`
 mark it read or unread, with an upsert.
+
+**Listing fast.** `GetAllAsync` returns the open tasks and those completed since `TasksController.RecentDays`
+(30) ago; `GetArchiveAsync` pages the older completed ones (`ArchivePageSize`, 50, newest first, optional `ILIKE`
+search with `EscapeLike`). Both first select the ids, then call `DetailsOfAsync(ids)`, which loads the tasks with
+their people and groups and then forwards, attachments and copies in separate queries by `= ANY(ids)`. Do not add
+collection `Include`s to these lists: EF splits them into queries joined back to the visibility union, and
+PostgreSQL then scans the tasks table for each. The archive cursor is inclusive (a few ticks added, because
+PostgreSQL keeps microseconds and .NET ticks); the client drops the duplicate by id. In the interface,
+`Workspace` keeps the loaded archive apart and works on `tasks ∪ archive`; opening an archived task moves it
+into `tasks`, and a link to a task in neither is loaded with `tasksApi.get`.
 
 **Returns.** A forward made with `returnToMe` has `ReturnPending`. `TaskItem.PendingReturn()` is the latest such
 step not yet answered; when the assignee completes, `TasksController.Complete` hands the task back to that step's

@@ -235,7 +235,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/groups`        | manager | Create an application group                |
 | PUT    | `/api/groups/{id}`   | manager | Rename a group and set its members         |
 | DELETE | `/api/groups/{id}`   | manager | Delete an application group                |
-| GET    | `/api/tasks`         | ✓    | List the tasks you can see                    |
+| GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
+| GET    | `/api/tasks/archive` | ✓    | Older completed tasks, 50 at a time, newest first (`before`, `search`) |
 | GET    | `/api/tasks/{id}`    | ✓    | Get a task                                    |
 | POST   | `/api/tasks`         | ✓    | Create a task                                 |
 | POST   | `/api/tasks/from-email` | ✓ | Create a task from an email                   |
@@ -396,6 +397,19 @@ A task belongs to the user who created it and can be assigned to one other user.
 
 `GET /api/users` shows every account's name and email to every signed-in user, which suits a team
 installation. The search runs in the browser over that list, which is fine for hundreds of accounts.
+
+### Older completed tasks: the archive
+
+`GET /api/tasks` returns the open tasks and those completed in the last 30 days, so the list stays small however
+long the application has been used. Older completed tasks are in the archive:
+
+- `GET /api/tasks/archive` returns `{ "tasks": [...], "next": "…" }`: up to 50 tasks the caller can reach,
+  completed before the 30 days, newest first. `next` is set when there may be more; pass it back as `before`.
+- `search` (up to 200 characters) keeps the tasks whose title or description contains the text, ignoring case.
+- An archived task still opens with `GET /api/tasks/{id}`, so links in emails keep working.
+
+In the app, **Finalizate** ends with **Arată task-urile finalizate mai vechi** (with a search typed:
+**Caută și în task-urile finalizate mai vechi**), then **Încarcă mai multe**.
 
 ### Working on a task: open, on hold, completed
 
