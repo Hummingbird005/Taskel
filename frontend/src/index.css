@@ -259,6 +259,11 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
 
 /* ---------- Task list ---------- */
 .task-group + .task-group { margin-top: var(--s6); }
+/* The end of Finalizate: the archive's button, or the note that nothing older is left. */
+.archive-more { display: flex; justify-content: center; margin-top: var(--s6); }
+.archive-end { margin: var(--s6) 0 0; text-align: center; font-size: 0.8667rem; color: var(--muted); }
+.inbox-footer { padding-bottom: var(--s4); }
+.inbox-footer .archive-more, .inbox-footer .archive-end { margin-top: var(--s4); }
 .divider {
   display: flex; align-items: baseline; margin: 0 0 var(--s1); padding-bottom: var(--s2);
   border-bottom: 1px solid var(--border);

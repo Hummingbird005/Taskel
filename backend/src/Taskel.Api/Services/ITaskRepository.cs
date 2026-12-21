@@ -9,7 +9,14 @@ namespace Taskel.Api.Services;
 /// </summary>
 public interface ITaskRepository
 {
-    Task<IReadOnlyList<TaskItem>> GetAllAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>The tasks a user can reach that are open, or were completed on or after <paramref name="completedSince"/>.</summary>
+    Task<IReadOnlyList<TaskItem>> GetAllAsync(Guid userId, DateTime completedSince, CancellationToken ct = default);
+    /// <summary>
+    /// Completed tasks the user can reach, completed before <paramref name="completedBefore"/>, newest first; with
+    /// <paramref name="search"/>, only those whose title or description contains it.
+    /// </summary>
+    Task<IReadOnlyList<TaskItem>> GetArchiveAsync(Guid userId, DateTime completedBefore, string? search, int limit,
+        CancellationToken ct = default);
     /// <summary>The task, tracked for changes, or null when the user cannot reach it.</summary>
     Task<TaskItem?> GetAsync(Guid userId, Guid id, CancellationToken ct = default);
     Task<TaskItem> AddAsync(TaskItem item, CancellationToken ct = default);

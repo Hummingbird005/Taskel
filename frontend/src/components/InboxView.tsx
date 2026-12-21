@@ -36,6 +36,8 @@ interface Props {
   renderDetail?: (task: TaskItem, tools: ReactNode) => ReactNode
   /** What to show when nothing matches, filters aside. */
   empty: ReactNode
+  /** Shown at the end of the list, such as the button that loads older tasks. */
+  footer?: ReactNode
 }
 
 const FILTERS: { id: InboxFilter; label: string; title?: string }[] = [
@@ -60,7 +62,7 @@ const isTyping = (target: EventTarget | null) =>
  * The task lists as a mail program's inbox: newest activity first, unread in bold with a dot, and the selected task
  * read beside the list. Arrow keys move through the list, U marks read or unread, R goes to the reply.
  */
-export default function InboxView({ tasks, today, currentUserId, currentUserName, selectedId, onSelect, onToggleUnread, renderDetail, empty }: Props) {
+export default function InboxView({ tasks, today, currentUserId, currentUserName, selectedId, onSelect, onToggleUnread, renderDetail, empty, footer }: Props) {
   const [filter, setFilter] = useState<InboxFilter>('all')
   const list = useRef<HTMLUListElement>(null)
 
@@ -163,11 +165,10 @@ export default function InboxView({ tasks, today, currentUserId, currentUserName
           ))}
         </div>
         {shown.length === 0 ? (
-          sorted.length === 0 ? (
-            empty
-          ) : (
-            <p className="inbox-none muted">{NONE[filter]}</p>
-          )
+          <>
+            {sorted.length === 0 ? empty : <p className="inbox-none muted">{NONE[filter]}</p>}
+            {footer}
+          </>
         ) : (
           <ul ref={list} className="inbox-list" aria-label="Task-uri">
             {shown.map((task, i) => (
@@ -192,6 +193,11 @@ export default function InboxView({ tasks, today, currentUserId, currentUserName
                 />
               </Fragment>
             ))}
+            {footer && (
+              <li className="inbox-footer" role="presentation">
+                {footer}
+              </li>
+            )}
           </ul>
         )}
         <p className="inbox-keys muted" aria-hidden="true">

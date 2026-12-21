@@ -129,6 +129,16 @@ Asked on 2026-11-23, after PR 3.
   role labels. The reply to the client stays an ordinary reply (file pills, quote on cream, nothing about Taskel).
 - Plain text versions unchanged; README screenshots of the three emails retaken.
 
+## PR 13 · Fast task list (branch feature/fast-task-list)
+
+- A stress test (10,000 users, a year of 5,000 tasks a day) showed the task list taking 2–6 s and failing past
+  4 actions a second; every other endpoint answered in 10–100 ms.
+- Visibility as a union of indexed lookups; collections loaded by id instead of split queries.
+- The list holds open tasks and those completed in the last 30 days; older ones in an archive loaded on demand
+  (`GET /api/tasks/archive`, paged, with search), at the end of **Finalizate**.
+- EF Core command logging at Warning in `appsettings.json`.
+- Rerun with 10,000 tasks a day (3.65 million tasks): the list in ~20 ms, no failures at 80 actions a second.
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

@@ -64,6 +64,20 @@ function taskFromLink(): string | null {
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null
 }
 
+/**
+ * Completed tasks older than the list's, loaded on demand at the end of Finalizate, a page at a time. `query` is the
+ * search they were loaded for; `next` is where the next page starts, null when there is none.
+ */
+interface Archive {
+  query: string
+  tasks: TaskItem[]
+  next: string | null
+  loaded: boolean
+  loading: boolean
+}
+
+const EMPTY_ARCHIVE: Archive = { query: '', tasks: [], next: null, loaded: false, loading: false }
+
 /** Wide enough to read a task beside the inbox's list; below it the task opens over the list. */
 const PANE_QUERY = '(min-width: 1101px)'
 
@@ -81,6 +95,7 @@ function usePaneFits(): boolean {
 /** The signed-in app: sidebar with views, the dashboard or task list for the selected view, and the composer. */
 export default function Workspace({ user, onUserChanged, onLogout, onSessionExpired }: Props) {
   const [tasks, setTasks] = useState<TaskItem[]>([])
+  const [archive, setArchive] = useState<Archive>(EMPTY_ARCHIVE)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<View>({ kind: 'dashboard' })
@@ -167,8 +182,20 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
           if (loaded.some((t) => t.id === linked)) {
             setOpenId(linked)
             tasksApi.markRead(linked).catch(() => {})
+          } else {
+            // Completed long ago, it is not in the list but still opens.
+            tasksApi
+              .get(linked)
+              .then((found) => {
+                if (cancelled) return
+                setTasks((current) => (current.some((t) => t.id === found.id) ? current : [...current, found]))
+                setOpenId(found.id)
+                tasksApi.markRead(found.id).catch(() => {})
+              })
+              .catch(() => {
+                if (!cancelled) setNotice('Task-ul din link nu mai este în listele tale: a fost șters sau a trecut la altcineva.')
+              })
           }
-          else setNotice('Task-ul din link nu mai este în listele tale: a fost șters sau a trecut la altcineva.')
         }
         setAlertOpen(!linked && loadedSettings.showDueAlert && needsAttention)
       })
@@ -192,11 +219,16 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
   // The user's own work, and what they assigned to other people. Views, counts, the dashboard
   // and the reminder are about the first; the second has its own view.
-  const mine = useMemo(() => tasks.filter(isMine), [tasks])
-  const delegated = useMemo(() => tasks.filter(isDelegated), [tasks])
+  // The list and what was loaded from the archive; a task in both is the list's, which is kept up to date.
+  const known = useMemo(() => {
+    const listed = new Set(tasks.map((t) => t.id))
+    return [...tasks, ...archive.tasks.filter((t) => !listed.has(t.id))]
+  }, [tasks, archive.tasks])
+  const mine = useMemo(() => known.filter(isMine), [known])
+  const delegated = useMemo(() => known.filter(isDelegated), [known])
   // Tasks waiting on the user's groups, and tasks they passed on and can still read.
-  const claimable = useMemo(() => tasks.filter((t) => t.access === 'group'), [tasks])
-  const forwarded = useMemo(() => tasks.filter((t) => t.access === 'viewer'), [tasks])
+  const claimable = useMemo(() => known.filter((t) => t.access === 'group'), [known])
+  const forwarded = useMemo(() => known.filter((t) => t.access === 'viewer'), [known])
 
   const counts = useMemo(() => {
     const open = mine.filter((t) => !t.isCompleted)
@@ -225,7 +257,9 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
   /** Opens a task and marks it read; the thread keeps a line where what is new since the last visit starts. */
   function openTask(id: string) {
-    const task = tasks.find((t) => t.id === id)
+    const task = known.find((t) => t.id === id)
+    // A task from the archive joins the list while it is worked on, so every action can update it.
+    if (task && !tasks.some((t) => t.id === id)) setTasks((current) => [...current, task])
     setOpenId(id)
     setNewSince(task?.inbox?.unread ? task.inbox.readAt : null)
     if (!task) return
@@ -383,6 +417,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
           onSelect={openTask}
           onToggleUnread={toggleUnread}
           renderDetail={paneFits ? (task, tools) => renderDetail(task, true, tools) : undefined}
+          footer={renderArchive()}
           empty={
             <EmptyState {...emptyTitle(view, searching)} action={emptyAction()}>
               {emptyMessage(view, searching)}
@@ -412,6 +447,48 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     ))
   }
 
+  /** Loads the next page of the archive, or its first page for a new search. */
+  async function loadArchive() {
+    const query = search.trim()
+    const fresh = !archive.loaded || archive.query !== query
+    setArchive((current) => ({ ...current, loading: true }))
+    try {
+      const page = await tasksApi.archive(fresh ? null : archive.next, query)
+      setArchive((current) => {
+        const kept = fresh ? [] : current.tasks
+        const seen = new Set(kept.map((t) => t.id))
+        // A page starts with the last task of the one before when both were completed at the same instant.
+        return { query, tasks: [...kept, ...page.tasks.filter((t) => !seen.has(t.id))], next: page.next, loaded: true, loading: false }
+      })
+    } catch (err) {
+      setArchive((current) => ({ ...current, loading: false }))
+      handleFailure(err, 'Nu am putut încărca task-urile finalizate mai vechi.')
+    }
+  }
+
+  /** The end of Finalizate: the button that reads the archive, or the note that nothing older is left. */
+  function renderArchive() {
+    if (loading || view.kind !== 'completed') return null
+    const current = archive.loaded && archive.query === search.trim()
+    if (current && archive.next === null) {
+      return (
+        <p className="archive-end">
+          {searching ? 'Nu mai sunt task-uri finalizate care să se potrivească căutării.' : 'Nu mai sunt task-uri finalizate mai vechi.'}
+        </p>
+      )
+    }
+    let label = 'Arată task-urile finalizate mai vechi'
+    if (current) label = 'Încarcă mai multe'
+    else if (searching) label = 'Caută și în task-urile finalizate mai vechi'
+    return (
+      <div className="archive-more">
+        <Button onClick={loadArchive} disabled={archive.loading}>
+          {archive.loading ? 'Se încarcă…' : label}
+        </Button>
+      </div>
+    )
+  }
+
   /** The open task: in its dialog, or in the inbox's reading pane. */
   function renderDetail(task: TaskItem, inline: boolean, tools?: ReactNode) {
     return (
@@ -435,7 +512,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     )
   }
 
-  const opened = openId ? tasks.find((t) => t.id === openId) : undefined
+  const opened = openId ? (tasks.find((t) => t.id === openId) ?? archive.tasks.find((t) => t.id === openId)) : undefined
   const wide = isDashboard || (PAGE_VIEWS.has(view.kind) && view.kind !== 'integrations')
 
   return (
@@ -548,7 +625,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               }}
             />
           ) : (
-            renderTasks()
+            <>
+              {renderTasks()}
+              {!inboxMode && renderArchive()}
+            </>
           )}
         </div>
 

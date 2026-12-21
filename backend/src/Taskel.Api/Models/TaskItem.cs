@@ -186,6 +186,9 @@ public static class TaskInterval
 /// Needed to complete a task distributed to people who have not answered yet: their tasks are closed with it.
 /// </param>
 /// <param name="AttachmentIds">Files of the task attached to this answer: sent with it, and with the email reply.</param>
+/// <summary>A page of the archive: completed tasks older than the task list's, and where the next page starts.</summary>
+public record TaskArchivePage(IReadOnlyList<TaskResponse> Tasks, DateTime? Next);
+
 public record CompleteTaskRequest(
     [StringLength(4000), SafeText(Multiline = true)] string? Response = null,
     bool CloseDistributions = false,
