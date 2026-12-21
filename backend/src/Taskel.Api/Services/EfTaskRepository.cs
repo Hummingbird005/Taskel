@@ -20,16 +20,87 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             .Include(t => t.Distributions).ThenInclude(d => d.Group)
             .AsSplitQuery();
 
-    private IQueryable<TaskItem> VisibleTo(Guid userId) =>
-        WithDetails().Where(t =>
-            t.UserId == userId
-            || t.AssigneeId == userId
-            || (t.AssigneeId == null && t.GroupId != null
-                && db.GroupMembers.Any(m => m.GroupId == t.GroupId && m.UserId == userId))
-            || t.Forwards.Any(f => f.FromUserId == userId));
+    /// <summary>
+    /// The ids of the tasks a user can reach, as a union of four lookups that each use an index: created by them,
+    /// assigned to them, waiting unclaimed on one of their groups, passed on by them. Written as one condition with
+    /// OR, the same rule made PostgreSQL read every task in the table on each request.
+    /// </summary>
+    private IQueryable<Guid> VisibleIds(Guid userId) =>
+        db.Tasks.Where(t => t.UserId == userId).Select(t => t.Id)
+            .Union(db.Tasks.Where(t => t.AssigneeId == userId).Select(t => t.Id))
+            .Union(from t in db.Tasks
+                   join m in db.GroupMembers on t.GroupId equals (Guid?)m.GroupId
+                   where m.UserId == userId && t.AssigneeId == null
+                   select t.Id)
+            .Union(db.TaskForwards.Where(f => f.FromUserId == userId).Select(f => f.TaskId));
 
-    public async Task<IReadOnlyList<TaskItem>> GetAllAsync(Guid userId, CancellationToken ct = default) =>
-        await VisibleTo(userId).AsNoTracking().OrderBy(t => t.CreatedAt).ToListAsync(ct);
+    private IQueryable<TaskItem> VisibleTo(Guid userId)
+    {
+        var ids = VisibleIds(userId);
+        return WithDetails().Where(t => ids.Contains(t.Id));
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetAllAsync(Guid userId, DateTime completedSince, CancellationToken ct = default)
+    {
+        var visible = VisibleIds(userId);
+        var ids = await db.Tasks
+            .Where(t => visible.Contains(t.Id) && (!t.IsCompleted || (t.CompletedAt ?? t.CreatedAt) >= completedSince))
+            .Select(t => t.Id).ToListAsync(ct);
+        return await DetailsOfAsync(ids, ct);
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetArchiveAsync(Guid userId, DateTime completedBefore, string? search, int limit,
+        CancellationToken ct = default)
+    {
+        var visible = VisibleIds(userId);
+        var archived = db.Tasks.Where(t => visible.Contains(t.Id) && t.IsCompleted && (t.CompletedAt ?? t.CreatedAt) < completedBefore);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{EscapeLike(search.Trim())}%";
+            archived = archived.Where(t => EF.Functions.ILike(t.Title, pattern, "\\")
+                                           || (t.Description != null && EF.Functions.ILike(t.Description, pattern, "\\")));
+        }
+        var ids = await archived
+            .OrderByDescending(t => t.CompletedAt ?? t.CreatedAt).ThenByDescending(t => t.Id)
+            .Select(t => t.Id).Take(limit).ToListAsync(ct);
+        var order = ids.Select((id, index) => (id, index)).ToDictionary(p => p.id, p => p.index);
+        return [.. (await DetailsOfAsync(ids, ct)).OrderBy(t => order[t.Id])];
+    }
+
+    /// <summary>
+    /// The tasks with these ids and everything shown with them, in creation order. Each collection is read by the task
+    /// ids themselves (<c>= ANY</c>, on its index): loaded as includes, the queries joined back to the tasks and
+    /// PostgreSQL chose to read every forward in the table to find a handful.
+    /// </summary>
+    private async Task<List<TaskItem>> DetailsOfAsync(List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var tasks = await db.Tasks.AsNoTracking()
+            .Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.ParentTask)
+            .Where(t => ids.Contains(t.Id)).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+        var forwards = (await db.TaskForwards.AsNoTracking()
+                .Include(f => f.From).Include(f => f.ToUser).Include(f => f.ToGroup)
+                .Where(f => ids.Contains(f.TaskId)).ToListAsync(ct))
+            .ToLookup(f => f.TaskId);
+        var attachments = (await db.Attachments.AsNoTracking()
+                .Include(a => a.UploadedBy)
+                .Where(a => ids.Contains(a.TaskId)).ToListAsync(ct))
+            .ToLookup(a => a.TaskId);
+        var copies = (await db.Tasks.AsNoTracking()
+                .Include(c => c.Assignee).Include(c => c.Group)
+                .Where(c => c.ParentTaskId != null && ids.Contains(c.ParentTaskId.Value)).ToListAsync(ct))
+            .ToLookup(c => c.ParentTaskId!.Value);
+        foreach (var task in tasks)
+        {
+            task.Forwards = [.. forwards[task.Id]];
+            task.Attachments = [.. attachments[task.Id]];
+            task.Distributions = [.. copies[task.Id]];
+        }
+        return tasks;
+    }
+
+    private static string EscapeLike(string text) =>
+        text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     public Task<TaskItem?> GetAsync(Guid userId, Guid id, CancellationToken ct = default) =>
         VisibleTo(userId).FirstOrDefaultAsync(t => t.Id == id, ct);

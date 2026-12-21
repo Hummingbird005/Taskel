@@ -160,8 +160,25 @@ export type TaskDraft = Pick<TaskItem, 'title' | 'startDate' | 'dueDate' | 'prio
   groupId?: string | null
 }
 
+/** A page of completed tasks older than the task list's, newest first, and where the next page starts. */
+export interface TaskArchivePage {
+  tasks: TaskItem[]
+  next: string | null
+}
+
 export const tasksApi = {
+  /** Every open task, and those completed in the last 30 days; older ones are in the archive. */
   list: () => request<TaskItem[]>('/tasks'),
+  /** One task, wherever it is: in the list or in the archive. */
+  get: (id: string) => request<TaskItem>(`/tasks/${id}`),
+  /** A page of the archive; `before` is the previous page's `next`, `search` matches title and description. */
+  archive: (before: string | null, search: string) => {
+    const query = new URLSearchParams()
+    if (before) query.set('before', before)
+    if (search.trim()) query.set('search', search.trim())
+    const rest = query.toString()
+    return request<TaskArchivePage>(`/tasks/archive${rest ? `?${rest}` : ''}`)
+  },
   create: (draft: TaskDraft) => request<TaskItem>('/tasks', { method: 'POST', body: JSON.stringify(draft) }),
   update: (task: TaskItem) =>
     request<TaskItem>(`/tasks/${task.id}`, {

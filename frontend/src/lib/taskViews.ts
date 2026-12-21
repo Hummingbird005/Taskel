@@ -238,6 +238,8 @@ export function emptyTitle(view: View, searching: boolean): { title: string; ico
  */
 export function viewHint(view: View): string | null {
   switch (view.kind) {
+    case 'completed':
+      return 'Task-urile finalizate în ultimele 30 de zile. Pe cele mai vechi le găsești în arhivă, cu butonul de la sfârșitul listei.'
     case 'delegated':
       return 'Task-uri create de tine și date altcuiva sau unui grup. Rămân ale tale: le poți modifica, realoca și șterge.'
     case 'forwarded':

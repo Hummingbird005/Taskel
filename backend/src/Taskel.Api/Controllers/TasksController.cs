@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taskel.Api.Attachments;
@@ -21,14 +22,41 @@ public class TasksController(
     PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings)
     : ControllerBase
 {
+    /// <summary>How long a completed task stays in the task list; older ones are in the archive.</summary>
+    public const int RecentDays = 30;
+    public const int ArchivePageSize = 50;
+
+    /// <summary>The tasks the user can reach: every open task, and those completed in the last <see cref="RecentDays"/> days.</summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> GetAll(CancellationToken ct)
     {
         var userId = User.GetUserId();
+        var tasks = await repository.GetAllAsync(userId, DateTime.UtcNow.AddDays(-RecentDays), ct);
+        return Ok(await RespondAsync(userId, tasks, ct));
+    }
+
+    /// <summary>
+    /// The completed tasks older than the list's, newest first, a page at a time. <paramref name="before"/> is the
+    /// <c>next</c> of the previous page: that page's last task may come again and is to be skipped by id.
+    /// </summary>
+    [HttpGet("archive")]
+    public async Task<ActionResult<TaskArchivePage>> GetArchive([FromQuery] DateTime? before, [FromQuery, StringLength(200)] string? search,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var recent = DateTime.UtcNow.AddDays(-RecentDays);
+        // The cursor is inclusive (<= is written as < the next tick), so tasks completed at the same instant are not lost.
+        var limit = before is { } b && b.ToUniversalTime() < recent ? b.ToUniversalTime().AddTicks(10) : recent;
+        var tasks = await repository.GetArchiveAsync(userId, limit, search, ArchivePageSize, ct);
+        var next = tasks.Count == ArchivePageSize ? tasks[^1].CompletedAt ?? tasks[^1].CreatedAt : (DateTime?)null;
+        return Ok(new TaskArchivePage(await RespondAsync(userId, tasks, ct), next));
+    }
+
+    private async Task<List<TaskResponse>> RespondAsync(Guid userId, IReadOnlyList<TaskItem> tasks, CancellationToken ct)
+    {
         var groups = await repository.GetGroupIdsAsync(userId, ct);
-        var tasks = await repository.GetAllAsync(userId, ct);
         var states = await inbox.StatesAsync(userId, tasks, ct);
-        return Ok(tasks.Select(task => TaskResponse.From(task, AccessOf(task, userId, groups)) with { Inbox = states[task.Id] }));
+        return [.. tasks.Select(task => TaskResponse.From(task, AccessOf(task, userId, groups)) with { Inbox = states[task.Id] })];
     }
 
     [HttpGet("{id:guid}")]
