@@ -78,7 +78,8 @@ export interface Group {
 
 export const paneApi = {
   me: (token: string) => call<Me>(token, '/auth/me'),
-  people: (token: string) => call<Person[]>(token, '/users'),
+  /** Up to 20 people whose name or email contains the text. */
+  searchPeople: (token: string, text: string) => call<Person[]>(token, `/users?search=${encodeURIComponent(text)}`),
   groups: (token: string) => call<Group[]>(token, '/groups'),
   limits: (token: string) =>
     call<{ maxFileSizeBytes: number; maxFilesPerTask: number }>(token, '/attachments/limits').catch(() => null),

@@ -117,7 +117,7 @@ export default function OutlookPane() {
   const [stage, setStage] = useState<Stage>({ name: 'starting' })
   const [token, setToken] = useState<string | null>(savedToken())
   const [me, setMe] = useState<Me | null>(null)
-  const [everyone, setEveryone] = useState<Recipient[]>([])
+  const [groupRecipients, setGroupRecipients] = useState<Recipient[]>([])
   const [email, setEmail] = useState<OutlookEmail | null>(null)
   const [chosen, setChosen] = useState<Recipient[]>([])
   const [instructions, setInstructions] = useState('')
@@ -139,22 +139,11 @@ export default function OutlookPane() {
   const connect = useCallback(
     async (candidate: string) => {
       try {
-        const [who, people, groups] = await Promise.all([
-          paneApi.me(candidate),
-          paneApi.people(candidate),
-          paneApi.groups(candidate),
-        ])
+        // People are searched as the user types (searchPeople); only the groups are loaded here.
+        const [who, groups] = await Promise.all([paneApi.me(candidate), paneApi.groups(candidate)])
         setMe(who)
-        setEveryone([
-          ...people
-            .map<Recipient>((p: Person) => ({
-              value: p.id,
-              name: p.displayName || p.email,
-              detail: p.id === who.id ? `${p.email} · tu` : p.email,
-              kind: 'person',
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name, 'ro')),
-          ...groups
+        setGroupRecipients(
+          groups
             .map<Recipient>((g: Group) => ({
               value: `group:${g.id}`,
               name: g.name,
@@ -162,7 +151,7 @@ export default function OutlookPane() {
               kind: 'group',
             }))
             .sort((a, b) => a.name.localeCompare(b.name, 'ro')),
-        ])
+        )
         saveToken(candidate)
         setToken(candidate)
         await loadEmail()
@@ -196,6 +185,20 @@ export default function OutlookPane() {
       cancelled = true
     }
   }, [connect, loadEmail])
+
+  const searchPeople = useCallback(
+    async (text: string): Promise<Recipient[]> => {
+      if (!token) return []
+      const people = await paneApi.searchPeople(token, text)
+      return people.map((p: Person) => ({
+        value: p.id,
+        name: p.displayName || p.email,
+        detail: p.id === me?.id ? `${p.email} · tu` : p.email,
+        kind: 'person',
+      }))
+    },
+    [token, me],
+  )
 
   function signOut() {
     saveToken(null)
@@ -332,7 +335,7 @@ export default function OutlookPane() {
 
           <section className="ox-section">
             <h2 className="ox-label">Cui trimiți</h2>
-            <RecipientPicker everyone={everyone} chosen={chosen} onChange={setChosen} disabled={stage.name === 'sending'} />
+            <RecipientPicker groups={groupRecipients} search={searchPeople} chosen={chosen} onChange={setChosen} disabled={stage.name === 'sending'} />
             <p className="ox-hint">
               {chosen.length === 0
                 ? 'Fără destinatari, task-ul rămâne la tine.'
@@ -511,12 +514,15 @@ function EmailCard({ email }: { email: OutlookEmail }) {
 }
 
 function RecipientPicker({
-  everyone,
+  groups,
+  search,
   chosen,
   onChange,
   disabled,
 }: {
-  everyone: Recipient[]
+  groups: Recipient[]
+  /** The people whose name or email contains the text, asked of the server. */
+  search: (text: string) => Promise<Recipient[]>
   chosen: Recipient[]
   onChange: (next: Recipient[]) => void
   disabled: boolean
@@ -526,13 +532,31 @@ function RecipientPicker({
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
 
+  const q = plain(query.trim())
+  const [found, setFound] = useState<{ q: string; people: Recipient[] }>({ q: '', people: [] })
+  useEffect(() => {
+    if (!q) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      search(q).then(
+        (people) => !cancelled && setFound({ q, people }),
+        () => !cancelled && setFound({ q, people: [] }),
+      )
+    }, 150)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q, search])
+  const searching = q !== '' && found.q !== q
+
   const matches = useMemo(() => {
-    const q = plain(query.trim())
     const taken = new Set(chosen.map((r) => r.value))
-    return everyone
-      .filter((r) => !taken.has(r.value) && (!q || plain(`${r.name} ${r.detail}`).includes(q)))
+    const people = q && found.q === q ? found.people : []
+    return [...people, ...groups.filter((r) => !q || plain(`${r.name} ${r.detail}`).includes(q))]
+      .filter((r) => !taken.has(r.value))
       .slice(0, MAX_RESULTS)
-  }, [everyone, chosen, query])
+  }, [groups, chosen, q, found])
 
   function add(recipient: Recipient) {
     onChange([...chosen, recipient])
@@ -607,7 +631,9 @@ function RecipientPicker({
       {open && !disabled && (
         <ul className="ox-results" id="ox-results" role="listbox">
           {matches.length === 0 ? (
-            <li className="ox-empty">{query ? 'Nimeni cu acest nume.' : 'Toți sunt deja aleși.'}</li>
+            <li className="ox-empty">
+              {searching ? 'Se caută…' : q ? 'Nimeni cu acest nume.' : 'Scrie un nume, un email sau un grup.'}
+            </li>
           ) : (
             matches.map((r, i) => (
               <li

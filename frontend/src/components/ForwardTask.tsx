@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { GroupListItem } from '../api/groups'
 import type { TaskItem, TaskTarget } from '../api/tasks'
-import { usersApi, type UserSummary } from '../api/users'
+import { usersApi } from '../api/users'
+import { knownPerson } from '../lib/people'
 import { describePeriod } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { tasksLabel } from '../lib/text'
@@ -12,7 +13,8 @@ import TargetPicker from './TargetPicker'
 
 interface Props {
   task: TaskItem
-  people: UserSummary[]
+  /** The signed-in user, who is not offered. */
+  currentUserId?: string
   groups: GroupListItem[]
   /** Forwards the task. Resolves to an error message, or null on success. */
   onSubmit: (target: TaskTarget, note: string | null, returnToMe: boolean) => Promise<string | null>
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** Shown when someone passes a task they received on to another person or to a group. */
-export default function ForwardTask({ task, people, groups, onSubmit, onCancel }: Props) {
+export default function ForwardTask({ task, groups, currentUserId, onSubmit, onCancel }: Props) {
   const [target, setTarget] = useState('')
   const [note, setNote] = useState('')
   const [returnToMe, setReturnToMe] = useState(true)
@@ -47,7 +49,7 @@ export default function ForwardTask({ task, people, groups, onSubmit, onCancel }
     }
   }, [userId, task.id, task.startDate, task.dueDate])
 
-  const person = people.find((p) => p.id === userId)
+  const person = userId ? knownPerson(userId) : undefined
   const busyWarning =
     person && task.dueDate && busy && busy.userId === userId && busy.count > 0
       ? `${person.displayName} mai are ${tasksLabel(busy.count)} în ${describePeriod(task.startDate, task.dueDate)}`
@@ -87,7 +89,7 @@ export default function ForwardTask({ task, people, groups, onSubmit, onCancel }
       <div className="forward-target">
         <span>Către</span>
         <TargetPicker
-          people={people}
+          exclude={currentUserId ? [currentUserId] : undefined}
           groups={groups}
           value={target}
           onChange={(next) => {

@@ -3,13 +3,14 @@ import type { GroupKind, GroupListItem } from '../api/groups'
 
 /** Added after "grup" in the search results, to tell where the group comes from. */
 const GROUP_SUFFIX: Record<GroupKind, string> = { app: '', directory: ' AD', keycloak: ' Keycloak' }
-import type { UserSummary } from '../api/users'
+import { fold, knownPerson, usePeopleSearch } from '../lib/people'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { countLabel } from '../lib/text'
 import Icon, { type IconName } from './Icon'
 
 interface Props {
-  people: UserSummary[]
+  /** People not to offer: the user themselves, or those already chosen. */
+  exclude?: readonly string[]
   groups: GroupListItem[]
   /** The choice: '' for nobody, a user id, or a group id with the group prefix. */
   value: string
@@ -35,17 +36,10 @@ interface Option {
 
 const MAX_RESULTS = 8
 
-/** Lower-cased and without diacritics, so "stefan" finds "Ștefan". */
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-
 /**
  * Chooses who a task goes to by searching: type part of a name, an email or a group, then pick
- * from the matches. Nothing is listed until something is typed, so it works the same with ten
- * people or with a thousand.
+ * from the matches. Nothing is listed until something is typed. People are searched on the server
+ * (`lib/people`), groups among those loaded, so it works the same with ten people or with ten thousand.
  */
 /** The field's icon: the chosen group, the search while typing, or a person. */
 function pickerIcon(kind: Option['kind'] | undefined, open: boolean): IconName {
@@ -53,7 +47,7 @@ function pickerIcon(kind: Option['kind'] | undefined, open: boolean): IconName {
   return open ? 'search' : 'user'
 }
 
-export default function TargetPicker({ people, groups, value, onChange, label, placeholder, emptyLabel, autoFocus }: Props) {
+export default function TargetPicker({ exclude, groups, value, onChange, label, placeholder, emptyLabel, autoFocus }: Props) {
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -67,17 +61,18 @@ export default function TargetPicker({ people, groups, value, onChange, label, p
       const group = groups.find((g) => GROUP_PREFIX + g.id === value)
       return group ? { value, label: group.name, detail: 'grup', kind: 'group' } : null
     }
-    const person = people.find((p) => p.id === value)
-    return person ? { value, label: person.displayName, detail: person.email, kind: 'person' } : null
-  }, [value, people, groups])
+    const person = knownPerson(value)
+    return { value, label: person?.displayName ?? 'Persoană', detail: person?.email ?? '', kind: 'person' }
+  }, [value, groups])
 
   const needle = fold(query.trim())
+  const found = usePeopleSearch(query, open)
   const options = useMemo<Option[]>(() => {
     const self: Option[] = emptyLabel ? [{ value: '', label: emptyLabel, detail: '', kind: 'self' }] : []
     if (!needle) return self
     const matches: Option[] = [
-      ...people
-        .filter((p) => fold(p.displayName).includes(needle) || fold(p.email).includes(needle))
+      ...found.results
+        .filter((p) => !exclude?.includes(p.id))
         .map((p): Option => ({ value: p.id, label: p.displayName, detail: p.displayName === p.email ? '' : p.email, kind: 'person' })),
       ...groups
         .filter((g) => fold(g.name).includes(needle))
@@ -92,7 +87,7 @@ export default function TargetPicker({ people, groups, value, onChange, label, p
     matches.sort((a, b) => Number(fold(b.label).startsWith(needle)) - Number(fold(a.label).startsWith(needle)))
     const selfMatches = self.filter((o) => fold(o.label).includes(needle))
     return [...selfMatches, ...matches].slice(0, MAX_RESULTS)
-  }, [needle, people, groups, emptyLabel])
+  }, [needle, found.results, exclude, groups, emptyLabel])
 
   // The suggestions can open below the visible part of a dialog or of the list: bring them into view.
   useEffect(() => {
@@ -124,7 +119,7 @@ export default function TargetPicker({ people, groups, value, onChange, label, p
   }
 
   const shown = open ? query : (selected?.label ?? '')
-  const empty = open && needle.length > 0 && options.length === 0
+  const empty = open && needle.length > 0 && options.length === 0 && !found.searching
 
   return (
     <div className={open ? 'target-picker open' : 'target-picker'}>
@@ -197,7 +192,12 @@ export default function TargetPicker({ people, groups, value, onChange, label, p
               </li>
             ))}
           </ul>
-          {empty && <p className="target-hint">Nicio persoană și niciun grup nu se potrivește.</p>}
+          {found.searching && options.length === 0 && <p className="target-hint">Se caută…</p>}
+          {empty && (
+            <p className="target-hint">
+              {found.failed ? 'Căutarea persoanelor nu a mers. Încearcă din nou.' : 'Nicio persoană și niciun grup nu se potrivește.'}
+            </p>
+          )}
           {!needle && <p className="target-hint">Scrie câteva litere din nume, email sau grup.</p>}
         </div>
       )}

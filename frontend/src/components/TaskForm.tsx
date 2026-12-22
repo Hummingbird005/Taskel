@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkFiles, type AttachmentLimits } from '../api/attachments'
 import type { GroupListItem } from '../api/groups'
 import type { TaskDraft, TaskPriority } from '../api/tasks'
-import { usersApi, type UserSummary } from '../api/users'
+import { usersApi } from '../api/users'
+import { knownPerson } from '../lib/people'
 import { describePeriod } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { formatBytes, tasksLabel } from '../lib/text'
@@ -45,10 +46,10 @@ interface Props {
   /** Called when the user gives up: closes the dialog. */
   onCancel?: () => void
   /**
-   * The other users the task can be assigned to. Leave out (or pass an empty list) to hide the
-   * assignee field, e.g. when the person editing is not the task's creator.
+   * Whether the form offers to give the task to someone else or to a group (people are searched as
+   * the user types). Left out to hide the field, e.g. when the person editing is not the task's creator.
    */
-  people?: UserSummary[]
+  canAssign?: boolean
   /** The groups the task can be given to, offered next to the people. */
   groups?: GroupListItem[]
   /**
@@ -82,7 +83,7 @@ export default function TaskForm({
   submitLabel,
   onSubmit,
   onCancel,
-  people = [],
+  canAssign = false,
   groups = [],
   currentUser,
   taskId,
@@ -134,7 +135,7 @@ export default function TaskForm({
 
   // Only an answer to the current question counts; an older one is ignored.
   const busyCount = workload && workload.key === workloadKey ? workload.count : 0
-  const busyPerson = people.find((person) => person.id === assigneeId)
+  const busyPerson = assigneeId ? knownPerson(assigneeId) : undefined
   // The period ends in an abbreviated month ("nov."), which already closes the sentence.
   const busyWho = busyPerson ? busyPerson.displayName + ' mai are' : 'Mai ai'
   const busyWarning =
@@ -176,7 +177,7 @@ export default function TaskForm({
       tags: parsedTags,
       description: description.trim() || null,
       // Only sent when the form offers the choice.
-      ...(people.length > 0 ? { assigneeId: assigneeId || null, groupId } : {}),
+      ...(canAssign ? { assigneeId: assigneeId || null, groupId } : {}),
     }
     const saved = await onSubmit(draft, files)
     setSubmitting(false)
@@ -267,9 +268,9 @@ export default function TaskForm({
       aria-label="Etichete, separate prin virgulă"
     />
   )
-  const targetField = people.length > 0 && (
+  const targetField = canAssign && (
     <TargetPicker
-      people={people}
+      exclude={currentUser ? [currentUser.id] : undefined}
       groups={groups}
       value={target}
       onChange={(next) => change(setTarget, next)}

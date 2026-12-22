@@ -7,20 +7,50 @@ using Taskel.Api.Models;
 
 namespace Taskel.Api.Controllers;
 
-/// <summary>The people a task can be assigned to: every account, by name and email only.</summary>
+/// <summary>The people a task can be assigned to, by name and email only: searched, or every account.</summary>
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
 public class UsersController(TaskelDbContext db) : ControllerBase
 {
+    /// <summary>
+    /// With <paramref name="search"/>: up to <see cref="SearchLimit"/> people whose name or email contains the
+    /// text, ignoring case and diacritics, those whose name starts with it first. This is what pickers use, so
+    /// a sign-in does not download every account. Without it: every account, as before.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<UserSummary>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<UserSummary>>> GetAll(
+        [FromQuery, StringLength(MaxSearchLength)] string? search, CancellationToken ct)
     {
+        // An empty or blank search finds nobody; it does not fall back to every account.
+        if (search is not null || Request.Query.ContainsKey(nameof(search))) return Ok(await SearchAsync(search ?? "", ct));
+
         var users = await db.Users.AsNoTracking().ToListAsync(ct);
         return Ok(users.Select(UserSummary.From)
             .OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(u => u.Email, StringComparer.Ordinal));
     }
+
+    private async Task<IEnumerable<UserSummary>> SearchAsync(string search, CancellationToken ct)
+    {
+        var text = Like.Exactly(Like.Fold(search.Trim()).ToLowerInvariant());
+        if (text.Length == 0) return [];
+        var contains = $"%{text}%";
+        var startsWith = $"{text}%";
+
+        var users = await db.Users.AsNoTracking()
+            .Where(u => EF.Functions.Like(u.SearchText, contains, @"\"))
+            .OrderByDescending(u => EF.Functions.Like(u.SearchText, startsWith, @"\"))
+            .ThenBy(u => u.DisplayName ?? u.Email)
+            .ThenBy(u => u.Email)
+            .Take(SearchLimit)
+            .ToListAsync(ct);
+        return users.Select(UserSummary.From);
+    }
+
+    /// <summary>How many people a search returns at most.</summary>
+    public const int SearchLimit = 20;
+    private const int MaxSearchLength = 100;
 
     /// <summary>
     /// How many open tasks a user already has in a period, so whoever is about to give them

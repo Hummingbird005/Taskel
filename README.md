@@ -204,7 +204,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/dashboard`     | ✓    | Save your dashboard preferences               |
 | GET    | `/api/notifications` | ✓    | Your email notification preference            |
 | PUT    | `/api/notifications` | ✓    | Turn emails for received tasks on or off      |
-| GET    | `/api/users`         | ✓    | People a task can be assigned to              |
+| GET    | `/api/users?search=` | ✓    | Up to 20 people whose name or email contains the text (without `search`: every account) |
 | GET    | `/api/users/{id}/workload` | ✓ | How many open tasks a user has in a period  |
 | GET    | `/api/team`          | manager | Workload of the people in a department     |
 | GET    | `/api/team/calendar` | manager | A department's dated open tasks, per person, for a period |
@@ -386,7 +386,7 @@ removed).
 A task belongs to the user who created it and can be assigned to one other user.
 
 - Assign on create with `assigneeId`, or later with `PUT /api/tasks/{id}/assignee` and
-  `{ "assigneeId": "…" }` (`null` takes the task back). `GET /api/users` lists the people to choose from.
+  `{ "assigneeId": "…" }` (`null` takes the task back). `GET /api/users?search=` finds the people to choose from.
 - The creator and the assignee both see the task, edit it and complete it (with the emailed reply, for
   tasks from emails). Only the creator can delete or reassign it; the assignee gets `403`.
 - Other users cannot see the task at all (`404`).
@@ -395,8 +395,11 @@ A task belongs to the user who created it and can be assigned to one other user.
   and of every task list. The person or group is chosen by **searching**: type part of a name, an email or a
   group name (case and diacritics do not matter) and pick from the matches. Nothing is listed before typing.
 
-`GET /api/users` shows every account's name and email to every signed-in user, which suits a team
-installation. The search runs in the browser over that list, which is fine for hundreds of accounts.
+The search runs on the server: `GET /api/users?search=text` returns up to 20 people whose name or email
+contains the text, ignoring case and diacritics ("stefan" finds "Ștefan"), those whose name starts with it first.
+The app no longer downloads every account when it opens (with 10,000 accounts that was 1.1 MB each time).
+`GET /api/users` without `search` still returns every account's name and email, to any signed-in user, which suits
+a team installation.
 
 ### Older completed tasks: the archive
 

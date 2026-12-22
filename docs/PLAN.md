@@ -139,6 +139,14 @@ Asked on 2026-11-23, after PR 3.
 - EF Core command logging at Warning in `appsettings.json`.
 - Rerun with 10,000 tasks a day (3.65 million tasks): the list in ~20 ms, no failures at 80 actions a second.
 
+## PR 14 · People searched on the server (branch feature/users-search)
+
+- `GET /api/users?search=` returns up to 20 people, ignoring case and diacritics, over a stored `SearchText`
+  column; the app and the Outlook pane search as the user types instead of loading every account (1.1 MB with
+  10,000 accounts) when they open.
+- Stress test on the same machine, 80 actions a second, a year of 10,000 tasks a day: with the full list the
+  server fell behind (task list p95 8 s); with the search it kept up (p95 0.9 s, nothing dropped).
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its
