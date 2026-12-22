@@ -1,4 +1,5 @@
 import { request } from './client'
+import type { ProjectSummary } from './projects'
 import type { Attachment } from './attachments'
 import type { GroupSummary } from './groups'
 import type { UserSummary } from './users'
@@ -103,6 +104,8 @@ export interface TaskItem {
   assignee: UserSummary | null
   /** The group the task was given to. Without an assignee it is waiting for a member to take it. */
   group: GroupSummary | null
+  /** The project the task is part of. Its people read it; only they and its groups get it. */
+  project?: ProjectSummary | null
   /** Each time the task was forwarded, oldest first. */
   forwards: TaskForward[]
   /** Files attached to the task, oldest first. */
@@ -158,6 +161,10 @@ export type TaskDraft = Pick<TaskItem, 'title' | 'startDate' | 'dueDate' | 'prio
   assigneeId?: string | null
   /** Group to give the task to instead of a user. */
   groupId?: string | null
+  /** The project the task is part of; null for none. Left out when not being changed. */
+  projectId?: string | null
+  /** The name of the task's current project, for showing it while the user may not choose it any more. */
+  projectName?: string
 }
 
 /** A page of completed tasks older than the task list's, newest first, and where the next page starts. */
@@ -194,6 +201,11 @@ export const tasksApi = {
         tags: task.tags,
       }),
     }),
+  /** Puts the task in a project or takes it out (null). Only the creator may do this. */
+  setProject: (id: string, projectId: string | null) =>
+    request<TaskItem>(`/tasks/${id}/project`, { method: 'PUT', body: JSON.stringify({ projectId }) }),
+  /** Every task of a project the user may list: all of them for its people. */
+  ofProject: (projectId: string) => request<TaskItem[]>(`/projects/${projectId}/tasks`),
   /** Assigns a task to a user or a group, or back to its creator. Only the creator may do this. */
   assign: (id: string, target: TaskTarget) =>
     request<TaskItem>(`/tasks/${id}/assignee`, { method: 'PUT', body: JSON.stringify(target) }),

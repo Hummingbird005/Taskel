@@ -50,6 +50,7 @@ public static partial class EmailTaskFactory
         return new TaskItem
         {
             UserId = userId,
+            ProjectId = email.ProjectId,
             Title = Truncate(title.Length > 0 ? title : NoSubjectTitle, MaxTitleLength),
             Description = description.Length > 0 ? Truncate(description, MaxDescriptionLength) : null,
             DueDate = email.DueDate,

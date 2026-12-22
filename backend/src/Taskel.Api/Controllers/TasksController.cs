@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Taskel.Api.Attachments;
+using Taskel.Api.Data;
 using Taskel.Api.Email;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -19,7 +20,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/[controller]")]
 public class TasksController(
     ITaskRepository repository, IEmailSender emailSender, TaskNotifier notifier, AttachmentStore attachments, Distributions distributions,
-    PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings)
+    PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings, ProjectPeople projects, CurrentUser currentUser)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the task list; older ones are in the archive.</summary>
@@ -50,6 +51,22 @@ public class TasksController(
         var tasks = await repository.GetArchiveAsync(userId, limit, search, ArchivePageSize, ct);
         var next = tasks.Count == ArchivePageSize ? tasks[^1].CompletedAt ?? tasks[^1].CreatedAt : (DateTime?)null;
         return Ok(new TaskArchivePage(await RespondAsync(userId, tasks, ct), next));
+    }
+
+    /// <summary>
+    /// A project's tasks, for its people (who read every one), whoever created it and administrators; a manager who
+    /// sees the project through people of their department gets that department's tasks. Open ones and those
+    /// completed in the last <see cref="RecentDays"/> days.
+    /// </summary>
+    [HttpGet("~/api/projects/{projectId:guid}/tasks")]
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> GetProjectTasks(Guid projectId, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return Unauthorized();
+        var scope = await projects.TaskScopeAsync(projectId, me.Value.User, me.Value.Role, ct);
+        if (scope is null) return NotFound();
+        var tasks = await repository.GetProjectTasksAsync(projectId, scope.Department, DateTime.UtcNow.AddDays(-RecentDays), ct);
+        return Ok(await RespondAsync(me.Value.User.Id, tasks, ct));
     }
 
     private async Task<List<TaskResponse>> RespondAsync(Guid userId, IReadOnlyList<TaskItem> tasks, CancellationToken ct)
@@ -87,11 +104,13 @@ public class TasksController(
     {
         var userId = User.GetUserId();
         var target = await ResolveTargetAsync(userId, request.AssigneeId, request.GroupId, ct);
+        if (request.ProjectId is { } projectId && ModelState.IsValid) await CheckProjectAsync(projectId, userId, [target], ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var task = new TaskItem
         {
             UserId = userId,
+            ProjectId = request.ProjectId,
             AssigneeId = target.AssigneeId,
             GroupId = target.GroupId,
             Title = request.Title.Trim(),
@@ -116,6 +135,11 @@ public class TasksController(
         {
             ModelState.AddModelError(nameof(request.Recipients), "To give the email to other people, use from-email/distribute.");
             return ValidationProblem(ModelState);
+        }
+        if (request.ProjectId is { } projectId)
+        {
+            await CheckProjectAsync(projectId, User.GetUserId(), [(null, null)], ct);
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
         }
         var task = EmailTaskFactory.Create(User.GetUserId(), request);
         task.Instructions = InstructionsOf(request);
@@ -145,6 +169,11 @@ public class TasksController(
         }
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (targets.Count == 0) targets.Add((null, null));
+        if (request.ProjectId is { } projectId)
+        {
+            await CheckProjectAsync(projectId, userId, targets, ct);
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        }
 
         var instructions = InstructionsOf(request);
         var ids = new List<Guid>();
@@ -239,6 +268,7 @@ public class TasksController(
         if (access != TaskAccess.Creator) return CreatorOnly("reassign");
 
         var target = await ResolveTargetAsync(task.UserId, request.AssigneeId, request.GroupId, ct);
+        await CheckProjectTargetAsync(task, target, ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var changed = task.AssigneeId != target.AssigneeId || task.GroupId != target.GroupId;
@@ -254,6 +284,31 @@ public class TasksController(
         await repository.SaveAsync(task, ct);
         // Saving it again with the same person is not news to them.
         if (changed) await notifier.TaskReceivedAsync(task, task.UserId, TaskNotificationReason.Assigned, ct: ct);
+        return Ok(TaskResponse.From(task, access));
+    }
+
+    /// <summary>
+    /// Puts the task in a project, moves it to another or takes it out (null). Only its creator may, and only while
+    /// whoever has it is in the new project. A distributed task, or a copy of one, keeps its project.
+    /// </summary>
+    [HttpPut("{id:guid}/project")]
+    public async Task<ActionResult<TaskResponse>> SetProject(Guid id, SetTaskProjectRequest request, CancellationToken ct)
+    {
+        var found = await LoadAsync(id, ct);
+        if (found is null) return NotFound();
+        var (task, access) = found.Value;
+        if (access != TaskAccess.Creator) return CreatorOnly("move to a project");
+        if (task.ProjectId == request.ProjectId) return Ok(TaskResponse.From(task, access));
+        if (task.ParentTaskId is not null || task.Distributions.Count > 0)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "A distributed task keeps its project.");
+        if (request.ProjectId is { } projectId)
+        {
+            await CheckProjectAsync(projectId, task.UserId, [(task.AssigneeId, task.GroupId)], ct);
+            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        }
+
+        task.ProjectId = request.ProjectId;
+        await repository.SaveAsync(task, ct);
         return Ok(TaskResponse.From(task, access));
     }
 
@@ -280,6 +335,7 @@ public class TasksController(
         else if (request.AssigneeId == userId)
             ModelState.AddModelError(nameof(request.AssigneeId), "The task is already yours.");
         var target = await ResolveTargetAsync(task.UserId, request.AssigneeId, request.GroupId, ct);
+        await CheckProjectTargetAsync(task, target, ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         task.Forwards.Add(new TaskForward
@@ -651,6 +707,36 @@ public class TasksController(
         if (!await repository.UserExistsAsync(assigneeId.Value, ct))
             ModelState.AddModelError(nameof(AssignTaskRequest.AssigneeId), "The user to assign the task to does not exist.");
         return (assigneeId, null);
+    }
+
+    /// <summary>
+    /// Adds a model error when a task cannot go into this project for this person, or when one of its targets is not
+    /// in the project.
+    /// </summary>
+    private async Task CheckProjectAsync(Guid projectId, Guid userId, IEnumerable<(Guid? AssigneeId, Guid? GroupId)> targets,
+        CancellationToken ct)
+    {
+        if (await projects.CannotJoinAsync(projectId, userId, ct) is { } reason)
+        {
+            ModelState.AddModelError(nameof(CreateTaskRequest.ProjectId), reason);
+            return;
+        }
+        foreach (var (assigneeId, groupId) in targets)
+        {
+            if (await projects.CannotReceiveAsync(projectId, assigneeId, groupId, ct) is { } refused)
+            {
+                ModelState.AddModelError(groupId is null ? nameof(CreateTaskRequest.AssigneeId) : nameof(CreateTaskRequest.GroupId), refused);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Adds a model error when a project's task would go to someone outside the project.</summary>
+    private async Task CheckProjectTargetAsync(TaskItem task, (Guid? AssigneeId, Guid? GroupId) target, CancellationToken ct)
+    {
+        if (task.ProjectId is not { } projectId || !ModelState.IsValid) return;
+        if (await projects.CannotReceiveAsync(projectId, target.AssigneeId, target.GroupId, ct) is { } refused)
+            ModelState.AddModelError(target.GroupId is null ? nameof(AssignTaskRequest.AssigneeId) : nameof(AssignTaskRequest.GroupId), refused);
     }
 
     /// <summary>The level asked for would push a task on that day past the last level.</summary>

@@ -94,16 +94,23 @@ function currentTarget(task: TaskItem): TaskTarget {
 }
 
 /**
- * Saves the task's fields, then who it goes to, only when that changed: reassigning is its own
- * request, which only the creator may make.
+ * Saves the task's fields, then who it goes to and its project, only when they changed: each is its own request,
+ * which only the creator may make. A task leaves its old project before it goes to someone else and joins the new
+ * one after, so the person is checked against the project they end up in.
  */
 async function saveTask(task: TaskItem, draft: TaskDraft): Promise<TaskItem> {
-  const updated = await tasksApi.update({ ...task, ...draft })
-  if (draft.assigneeId === undefined) return updated
-  const next: TaskTarget = { assigneeId: draft.assigneeId, groupId: draft.groupId ?? null }
-  const current = currentTarget(task)
-  const changed = next.assigneeId !== current.assigneeId || next.groupId !== current.groupId
-  return changed ? tasksApi.assign(task.id, next) : updated
+  let updated = await tasksApi.update({ ...task, ...draft })
+  const currentProject = task.project?.id ?? null
+  const nextProject = draft.projectId === undefined ? currentProject : draft.projectId
+  const projectChanged = nextProject !== currentProject
+  if (projectChanged && currentProject) updated = await tasksApi.setProject(task.id, null)
+  if (draft.assigneeId !== undefined) {
+    const next: TaskTarget = { assigneeId: draft.assigneeId, groupId: draft.groupId ?? null }
+    const current = currentTarget(task)
+    if (next.assigneeId !== current.assigneeId || next.groupId !== current.groupId) updated = await tasksApi.assign(task.id, next)
+  }
+  if (projectChanged && nextProject) updated = await tasksApi.setProject(task.id, nextProject)
+  return updated
 }
 
 async function completeTask(

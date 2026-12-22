@@ -49,6 +49,13 @@ public class TaskItem
     /// <summary>The tasks distributed from this one, one per person or group it was given to.</summary>
     [JsonIgnore]
     public List<TaskItem> Distributions { get; set; } = [];
+    /// <summary>
+    /// The project the task is part of, or null. Only the project's people and groups get it; all of them may read it.
+    /// </summary>
+    [JsonIgnore]
+    public Guid? ProjectId { get; set; }
+    [JsonIgnore]
+    public Project? Project { get; set; }
     /// <summary>Files attached to the task.</summary>
     [JsonIgnore]
     public List<TaskAttachment> Attachments { get; set; } = [];
@@ -172,11 +179,16 @@ public record CreateTaskRequest(
     /// <summary>First day of the task's interval. Needs a due date on or after it.</summary>
     [DueDateRange] DateOnly? StartDate = null,
     /// <summary>Order within the day, 1 to 20; a level already taken that day pushes the others down.</summary>
-    [Range(1, PriorityLevels.Max)] int? PriorityLevel = null) : IValidatableObject
+    [Range(1, PriorityLevels.Max)] int? PriorityLevel = null,
+    /// <summary>The project the task is part of: one you are in, still active. Its people and groups get it.</summary>
+    Guid? ProjectId = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
         TaskInterval.Validate(StartDate, DueDate);
 }
+
+/// <summary>Puts a task in a project, or takes it out of the one it is in (null).</summary>
+public record SetTaskProjectRequest(Guid? ProjectId = null);
 
 /// <summary>Full replacement of a task: omitted optional fields are reset (no due date, medium priority, no tags).</summary>
 public record UpdateTaskRequest(
@@ -307,7 +319,8 @@ public record TaskResponse(
     IReadOnlyList<DistributionResponse>? Distributions = null,
     UserSummary? AnswersTo = null,
     int? PriorityLevel = null,
-    InboxStateResponse? Inbox = null)
+    InboxStateResponse? Inbox = null,
+    ProjectSummary? Project = null)
 {
     /// <summary>The task's people, group and forwards must be loaded.</summary>
     /// <remarks>
@@ -354,5 +367,6 @@ public record TaskResponse(
         access == TaskAccess.Assignee && task.ParentTaskId is not null && !task.IsCompleted && task.Owner is not null
             ? UserSummary.From(task.Owner)
             : null,
-        task.PriorityLevel);
+        task.PriorityLevel,
+        Project: task.Project is null ? null : ProjectSummary.From(task.Project));
 }

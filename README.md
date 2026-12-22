@@ -246,7 +246,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/groups/{id}`   | manager | Rename a group and set its members         |
 | DELETE | `/api/groups/{id}`   | manager | Delete an application group                |
 | GET    | `/api/projects?status=active\|closed\|all` | ✓ | Projects you may see (see [Projects](#projects)) |
-| GET    | `/api/projects/{id}` | ✓    | A project with its lead, members and groups   |
+| GET    | `/api/projects/{id}` | ✓    | A project with its lead, members, groups and everyone in it (`people`) |
+| GET    | `/api/projects/{id}/tasks` | ✓ | The project's tasks: all for its people; a manager's department's otherwise |
 | POST   | `/api/projects`      | Proiecte role | Create a project (`name`, `description`, `leadId`, `startDate`, `endDate`, `memberIds`, `groupIds`) |
 | PUT    | `/api/projects/{id}` | lead | Change a project and its people               |
 | POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
@@ -261,6 +262,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/outlook/manifest.xml` | – | The Outlook add-in's manifest, pointing at this Taskel |
 | PUT    | `/api/tasks/{id}`    | ✓    | Update a task                                 |
 | PUT    | `/api/tasks/{id}/assignee` | ✓ | Assign a task to a user or a group (creator only) |
+| PUT    | `/api/tasks/{id}/project` | ✓ | Put a task in a project or take it out (`projectId`, creator only) |
 | POST   | `/api/tasks/{id}/forward` | ✓ | Pass a received task on to a user or a group (assignee only) |
 | POST   | `/api/tasks/{id}/distribute` | ✓ | Give a copy of the task to several people or groups; the task waits for their answers |
 | POST   | `/api/tasks/{id}/distributions/{copyId}/send-back` | ✓ | Reopen one answered copy, with a message |
@@ -502,7 +504,25 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   closing and reopening, deleting.
 - **Leaving.** Someone who leaves the organization leaves their projects; a project they led waits for a new lead.
 
-Tasks join projects in the next steps of the plan (`docs/PLAN.md`, PRs 21–27).
+### Tasks in projects
+
+- **Putting a task in a project.** `projectId` on `POST /api/tasks`, `POST /api/tasks/from-email` and
+  `/from-email/distribute` (the Outlook add-in offers it), or `PUT /api/tasks/{id}/project` later (creator only). The
+  project must be active and the creator one of its people (or whoever created the project).
+- **Only its people get it.** Assigning, forwarding, distributing and a manager's reassigning or choosing a new creator
+  accept only the project's people and its own groups (400 otherwise). Copies of a distributed task stay in its
+  project; a distributed task, or a copy, cannot change project (409). Moving a task into a project needs whoever has it
+  to be in that project.
+- **Its people read all of it.** `GET /api/tasks/{id}` opens any task of a project the caller is in, read only
+  (`access: viewer`). They stay out of `GET /api/tasks`, which lists the caller's own work: the project's list is
+  `GET /api/projects/{id}/tasks` (open tasks and those completed in the last 30 days). Someone who leaves a project, or
+  its group, no longer sees them.
+- **On the task.** `project` (`id`, `name`, `status`) on every task. A deleted project leaves its tasks without one;
+  a closed one takes no new tasks and keeps those it has.
+- **Sidebar.** Under **Proiecte**, the active projects the user is in, with their own open tasks in each; each opens the
+  project's list. The Outlook macro does not offer projects; the add-in does.
+
+Managing members who leave and per-project workload follow in PRs 22–27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

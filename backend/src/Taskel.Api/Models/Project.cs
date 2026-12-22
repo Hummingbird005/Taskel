@@ -77,7 +77,9 @@ public record ProjectListItem(
 public record ProjectDetail(
     Guid Id, string Name, string? Description, ProjectStatus Status, UserSummary? Lead, DateOnly? StartDate, DateOnly? EndDate,
     IReadOnlyList<UserSummary> Members, IReadOnlyList<GroupSummary> Groups, int PeopleCount,
-    UserSummary? CreatedBy, DateTime CreatedAt, DateTime? ClosedAt, bool IsMember, bool CanManage);
+    UserSummary? CreatedBy, DateTime CreatedAt, DateTime? ClosedAt, bool IsMember, bool CanManage,
+    /// <summary>Everyone in it as it is now, by name: the people its tasks can be given to.</summary>
+    IReadOnlyList<UserSummary>? People = null);
 
 public record SaveProjectRequest(
     [Required, StringLength(Project.MaxNameLength, MinimumLength = 1), SafeText] string Name,
@@ -93,6 +95,12 @@ public record SaveProjectRequest(
         if (StartDate is { } start && EndDate is { } end && end < start)
             yield return new ValidationResult("The end date cannot be before the start date.", [nameof(EndDate)]);
     }
+}
+
+/// <summary>A project as shown on a task.</summary>
+public record ProjectSummary(Guid Id, string Name, ProjectStatus Status)
+{
+    public static ProjectSummary From(Project project) => new(project.Id, project.Name, project.Status);
 }
 
 /// <summary>Which projects to list.</summary>

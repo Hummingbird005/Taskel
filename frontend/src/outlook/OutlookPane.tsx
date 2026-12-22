@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Icon from '../components/Icon'
-import { paneApi, PaneError, savedToken, saveToken, type Group, type Me, type Person } from './api'
+import { paneApi, PaneError, savedToken, saveToken, type Group, type Me, type PaneProject, type PaneProjectPeople, type Person } from './api'
 import {
   attachmentFile,
   markAsSent,
@@ -123,6 +123,10 @@ export default function OutlookPane() {
   const [instructions, setInstructions] = useState('')
   const [withFiles, setWithFiles] = useState(true)
   const [due, setDue] = useState('')
+  // The active projects the user is in, and the one the email's tasks go in, with its people and groups.
+  const [projects, setProjects] = useState<PaneProject[]>([])
+  const [projectId, setProjectId] = useState('')
+  const [project, setProject] = useState<PaneProjectPeople | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const loadEmail = useCallback(async () => {
@@ -140,8 +144,14 @@ export default function OutlookPane() {
     async (candidate: string) => {
       try {
         // People are searched as the user types (searchPeople); only the groups are loaded here.
-        const [who, groups] = await Promise.all([paneApi.me(candidate), paneApi.groups(candidate)])
+        const [who, groups, visible] = await Promise.all([
+          paneApi.me(candidate),
+          paneApi.groups(candidate),
+          // Without them the email simply goes in no project.
+          paneApi.projects(candidate).catch(() => [] as PaneProject[]),
+        ])
         setMe(who)
+        setProjects(visible.filter((p) => p.isMember).sort((a, b) => a.name.localeCompare(b.name, 'ro')))
         setGroupRecipients(
           groups
             .map<Recipient>((g: Group) => ({
@@ -186,10 +196,43 @@ export default function OutlookPane() {
     }
   }, [connect, loadEmail])
 
+  /** Chooses the project the tasks go in: from then on only its people and groups are offered. */
+  async function chooseProject(id: string) {
+    setProjectId(id)
+    setProject(null)
+    setError(null)
+    if (!id || !token) return
+    try {
+      const detail = await paneApi.project(token, id)
+      setProject(detail)
+      // Someone already chosen who is not in the project cannot get its task.
+      setChosen((prev) =>
+        prev.filter((r) =>
+          r.kind === 'group'
+            ? detail.groups.some((g) => `group:${g.id}` === r.value)
+            : detail.people.some((p) => p.id === r.value),
+        ),
+      )
+    } catch (err) {
+      setError(err instanceof PaneError ? err.message : 'Nu am putut citi oamenii proiectului.')
+    }
+  }
+
+  const projectChosen = project !== null && project.id === projectId
+  const offeredGroups = useMemo(
+    () =>
+      projectChosen ? groupRecipients.filter((r) => project.groups.some((g) => `group:${g.id}` === r.value)) : groupRecipients,
+    [projectChosen, project, groupRecipients],
+  )
+
   const searchPeople = useCallback(
     async (text: string): Promise<Recipient[]> => {
       if (!token) return []
-      const people = await paneApi.searchPeople(token, text)
+      // A project's people are searched among themselves.
+      const people =
+        project && project.id === projectId
+          ? project.people.filter((p) => plain(`${p.displayName} ${p.email}`).includes(text)).slice(0, MAX_RESULTS)
+          : await paneApi.searchPeople(token, text)
       return people.map((p: Person) => ({
         value: p.id,
         name: p.displayName || p.email,
@@ -197,7 +240,7 @@ export default function OutlookPane() {
         kind: 'person',
       }))
     },
-    [token, me],
+    [token, me, project, projectId],
   )
 
   function signOut() {
@@ -218,7 +261,7 @@ export default function OutlookPane() {
     let taskIds: string[]
     try {
       taskIds = (
-        await paneApi.distribute(token, email, chosen.map((r) => r.value), instructions.trim(), due || null)
+        await paneApi.distribute(token, email, chosen.map((r) => r.value), instructions.trim(), due || null, projectId || null)
       ).taskIds
     } catch (err) {
       if (err instanceof PaneError && err.status === 401) {
@@ -333,9 +376,32 @@ export default function OutlookPane() {
         >
           <EmailCard email={email} />
 
+          {projects.length > 0 && (
+            <section className="ox-section">
+              <label className="ox-label" htmlFor="ox-project">
+                Proiect <span className="ox-optional">(opțional)</span>
+              </label>
+              <select
+                id="ox-project"
+                className="ox-input"
+                value={projectId}
+                onChange={(e) => void chooseProject(e.target.value)}
+                disabled={stage.name === 'sending'}
+              >
+                <option value="">Fără proiect</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {projectChosen && <p className="ox-hint">Îl pot primi doar oamenii și grupurile proiectului.</p>}
+            </section>
+          )}
+
           <section className="ox-section">
             <h2 className="ox-label">Cui trimiți</h2>
-            <RecipientPicker groups={groupRecipients} search={searchPeople} chosen={chosen} onChange={setChosen} disabled={stage.name === 'sending'} />
+            <RecipientPicker groups={offeredGroups} search={searchPeople} chosen={chosen} onChange={setChosen} disabled={stage.name === 'sending'} />
             <p className="ox-hint">
               {chosen.length === 0
                 ? 'Fără destinatari, task-ul rămâne la tine.'

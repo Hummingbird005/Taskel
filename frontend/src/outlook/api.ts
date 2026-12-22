@@ -76,14 +76,37 @@ export interface Group {
   memberCount: number
 }
 
+/** An active project the user can see; those they are in can take the email's tasks. */
+export interface PaneProject {
+  id: string
+  name: string
+  isMember: boolean
+}
+
+/** A project's people and groups: the only ones its tasks go to. */
+export interface PaneProjectPeople {
+  id: string
+  people: Person[]
+  groups: { id: string }[]
+}
+
 export const paneApi = {
   me: (token: string) => call<Me>(token, '/auth/me'),
   /** Up to 20 people whose name or email contains the text. */
   searchPeople: (token: string, text: string) => call<Person[]>(token, `/users?search=${encodeURIComponent(text)}`),
   groups: (token: string) => call<Group[]>(token, '/groups'),
+  projects: (token: string) => call<PaneProject[]>(token, '/projects?status=active'),
+  project: (token: string, id: string) => call<PaneProjectPeople>(token, `/projects/${id}`),
   limits: (token: string) =>
     call<{ maxFileSizeBytes: number; maxFilesPerTask: number }>(token, '/attachments/limits').catch(() => null),
-  distribute: (token: string, email: OutlookEmail, recipients: string[], instructions: string, dueDate: string | null) =>
+  distribute: (
+    token: string,
+    email: OutlookEmail,
+    recipients: string[],
+    instructions: string,
+    dueDate: string | null,
+    projectId: string | null,
+  ) =>
     call<{ taskIds: string[] }>(token, '/tasks/from-email/distribute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -98,6 +121,7 @@ export const paneApi = {
         recipients,
         instructions: instructions || null,
         dueDate,
+        projectId,
       }),
     }),
   upload: (token: string, taskId: string, file: File) => {

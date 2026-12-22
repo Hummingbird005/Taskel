@@ -34,6 +34,7 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier)
                 AssigneeId = assigneeId,
                 GroupId = groupId,
                 ParentTaskId = task.Id,
+                ProjectId = task.ProjectId,
                 Title = task.Title,
                 Description = task.Description,
                 Instructions = message,

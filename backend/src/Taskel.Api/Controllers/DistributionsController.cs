@@ -12,7 +12,7 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/tasks")]
-public class DistributionsController(ITaskRepository repository, Distributions distributions) : ControllerBase
+public class DistributionsController(ITaskRepository repository, Distributions distributions, ProjectPeople projects) : ControllerBase
 {
     /// <summary>
     /// Gives a copy of the task to each recipient. Only the person responsible for the task may: its assignee, or
@@ -50,6 +50,9 @@ public class DistributionsController(ITaskRepository repository, Distributions d
                 ModelState.AddModelError(nameof(request.Recipients), "A recipient does not exist.");
             if (groupId is { } group && !await repository.GroupExistsAsync(group, ct))
                 ModelState.AddModelError(nameof(request.Recipients), "A group does not exist.");
+            if (task.ProjectId is { } projectId && ModelState.IsValid
+                && await projects.CannotReceiveAsync(projectId, assigneeId, groupId, ct) is { } refused)
+                ModelState.AddModelError(nameof(request.Recipients), refused);
             if (task.Distributions.Any(c => !c.IsCompleted && c.AssigneeId == assigneeId && c.GroupId == groupId))
             {
                 ModelState.AddModelError(nameof(request.Recipients),

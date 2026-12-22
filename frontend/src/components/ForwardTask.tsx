@@ -3,6 +3,7 @@ import type { GroupListItem } from '../api/groups'
 import type { TaskItem, TaskTarget } from '../api/tasks'
 import { usersApi } from '../api/users'
 import { knownPerson } from '../lib/people'
+import { groupsOfProject, useProject } from '../lib/projectPeople'
 import { describePeriod } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { tasksLabel } from '../lib/text'
@@ -23,6 +24,8 @@ interface Props {
 
 /** Shown when someone passes a task they received on to another person or to a group. */
 export default function ForwardTask({ task, groups, currentUserId, onSubmit, onCancel }: Props) {
+  // A project's task goes only to the project's people and groups.
+  const project = useProject(task.project?.id)
   const [target, setTarget] = useState('')
   const [note, setNote] = useState('')
   const [returnToMe, setReturnToMe] = useState(true)
@@ -90,7 +93,8 @@ export default function ForwardTask({ task, groups, currentUserId, onSubmit, onC
         <span>Către</span>
         <TargetPicker
           exclude={currentUserId ? [currentUserId] : undefined}
-          groups={groups}
+          groups={groupsOfProject(groups, project)}
+          people={project?.people}
           value={target}
           onChange={(next) => {
             setError(null)

@@ -4,6 +4,13 @@ import type { UserSummary } from './users'
 
 export type ProjectStatus = 'active' | 'closed'
 
+/** A project as shown on a task. */
+export interface ProjectSummary {
+  id: string
+  name: string
+  status: ProjectStatus
+}
+
 /** A project in the list. */
 export interface ProjectListItem {
   id: string
@@ -31,6 +38,8 @@ export interface ProjectDetail extends Omit<ProjectListItem, 'memberCount' | 'gr
   createdBy: UserSummary | null
   createdAt: string
   closedAt: string | null
+  /** Everyone in it as it is now, by name: the people its tasks can be given to. */
+  people: UserSummary[]
 }
 
 export interface SaveProject {

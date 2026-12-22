@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Controllers;
 
@@ -14,7 +15,7 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
-public class ProjectsController(TaskelDbContext db, CurrentUser currentUser, ILogger<ProjectsController> logger) : ControllerBase
+public class ProjectsController(TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, ILogger<ProjectsController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ProjectListItem>>> GetAll([FromQuery] ProjectFilter status, CancellationToken ct)
@@ -145,31 +146,10 @@ public class ProjectsController(TaskelDbContext db, CurrentUser currentUser, ILo
         return Ok(await DetailAsync(project.Id, me.Value, ct));
     }
 
-    /// <summary>
-    /// The projects the caller may see: all for an administrator; otherwise those they lead or are in (by name or
-    /// through a group), and for a manager those with people of their department.
-    /// </summary>
-    private IQueryable<Project> Visible((User User, UserRole Role) me)
-    {
-        if (me.Role == UserRole.Admin) return db.Projects;
-        var myId = me.User.Id;
-        var department = me.Role == UserRole.Manager && !string.IsNullOrWhiteSpace(me.User.Department) ? me.User.Department.Trim() : null;
-        return db.Projects.Where(p =>
-            p.LeadId == myId
-            || p.CreatedById == myId
-            || p.Members.Any(m => m.UserId == myId)
-            || p.Groups.Any(g => db.GroupMembers.Any(m => m.GroupId == g.GroupId && m.UserId == myId))
-            || (department != null
-                && (db.Users.Any(u => u.Id == p.LeadId && Like.Lower(u.Department) == Like.Lower(department))
-                    || p.Members.Any(m => db.Users.Any(u => u.Id == m.UserId && Like.Lower(u.Department) == Like.Lower(department)))
-                    || p.Groups.Any(g => db.GroupMembers.Any(m => m.GroupId == g.GroupId
-                        && db.Users.Any(u => u.Id == m.UserId && Like.Lower(u.Department) == Like.Lower(department)))))));
-    }
+    private IQueryable<Project> Visible((User User, UserRole Role) me) => people.Visible(me.User, me.Role);
 
     private static bool CanManage(Project project, (User User, UserRole Role) me) =>
-        me.Role == UserRole.Admin
-        || project.LeadId == me.User.Id
-        || (project.CreatedById == me.User.Id && ProjectRoles.CanCreate(me.User, me.Role));
+        ProjectPeople.CanManage(project, me.User, me.Role);
 
     private static void Apply(Project project, SaveProjectRequest request, Guid? defaultLead)
     {
@@ -220,6 +200,7 @@ public class ProjectsController(TaskelDbContext db, CurrentUser currentUser, ILo
         var people = fromGroups.Concat(project.Members.Where(m => m.User!.LeftAt == null).Select(m => m.UserId)).ToHashSet();
         if (project.Lead is { LeftAt: null }) people.Add(project.Lead.Id);
         var myId = me.User.Id;
+        var everyone = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToListAsync(ct);
 
         return new ProjectDetail(
             project.Id, project.Name, project.Description, project.Status,
@@ -230,7 +211,8 @@ public class ProjectsController(TaskelDbContext db, CurrentUser currentUser, ILo
                 .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
             people.Count,
             project.CreatedBy is null ? null : UserSummary.From(project.CreatedBy), project.CreatedAt, project.ClosedAt,
-            people.Contains(myId), CanManage(project, me));
+            people.Contains(myId), CanManage(project, me),
+            everyone.Select(UserSummary.From).OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList());
     }
 
     private ObjectResult CannotManage() =>

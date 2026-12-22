@@ -51,6 +51,7 @@ builder.Services.AddScoped<TaskNotifier>();
 builder.Services.AddSingleton<DepartmentMoveNotifier>();
 builder.Services.AddSingleton<AccountStatus>();
 builder.Services.AddScoped<Distributions>();
+builder.Services.AddScoped<ProjectPeople>();
 builder.Services.AddScoped<PriorityLevels>();
 builder.Services.AddScoped<TaskInbox>();
 builder.Services.Configure<DirectoryOptions>(builder.Configuration.GetSection(DirectoryOptions.Section));

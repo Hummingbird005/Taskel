@@ -235,7 +235,7 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 - Departments, the archive and the directory sync stay as they are: a task's department is still that of the person
   responsible for it.
 
-## PR 20 · Projects and the Proiecte role (branch feature/projects)
+## PR 20 · Projects and the Proiecte role (done: #53)
 
 - `projects`, `project_members`, `project_groups`; `users.CanManageProjects` (**Proiecte** on Utilizatori, implied for
   managers and administrators).
@@ -243,7 +243,7 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
   see all. A new project, editing, members, closing and reopening, deleting while it has no tasks.
 - Leaving the organization takes the person out of their projects.
 
-## PR 21 · Tasks in projects
+## PR 21 · Tasks in projects (branch feature/project-tasks)
 
 - `tasks.ProjectId`; the project chosen when creating or editing a task, from email and in Outlook too.
 - Assigning, distributing, forwarding and reassigning a project task offer and accept only its members and groups.
