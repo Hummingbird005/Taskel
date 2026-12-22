@@ -30,7 +30,8 @@ public class ApiTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    TaskelDbContext db) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    TaskelDbContext db,
+    AccountStatus accounts) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
 
@@ -48,6 +49,8 @@ public class ApiTokenAuthenticationHandler(
             .FirstOrDefaultAsync(t => t.TokenHash == hash, Context.RequestAborted);
         if (token is null)
             return AuthenticateResult.Fail("Unknown or revoked API token.");
+        if (!await accounts.IsActiveAsync(db, token.UserId, Context.RequestAborted))
+            return AuthenticateResult.Fail("The account of this API token has been deactivated.");
 
         // Record usage, but not more than once a minute per token.
         var now = DateTime.UtcNow;

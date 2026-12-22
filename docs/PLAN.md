@@ -184,10 +184,15 @@ What a manager needs when someone moves to another department or leaves the orga
   the new holder; a **Realocat** step in the task's history. The Utilizatori screen asks before a move.
 - A first department or a case-only change is not a move.
 
-## PR 17 · Leaving the organization (planned)
+## PR 17 · Leaving the organization (branch feature/leaving)
 
-- An inactive account: sign-in refused (password, AD, Keycloak, API tokens revoked), hidden from people search,
-  shown as "(plecat)" in history; can be reactivated. Its open tasks go to the same queue.
+- `users.LeftAt`; **Marchează plecat** / **Reactivează** on Utilizatori (`/api/admin/users/{id}/leave`, `/reactivate`).
+- Sign-in refused on every path with its own message; open sessions and API tokens stop at the next request; tokens
+  deleted. AD and Keycloak sign-in leave the account untouched.
+- Hidden from people search, team members, group candidates and new assignments; "(plecat)" after the name.
+- Everything they had stays behind, as for a move; open tasks go to the department's De realocat list, or to the
+  administrators' list when they had no department (shown under Echipă). Email to the managers.
+- Also fixes the workload count of PR 16 for assigned tasks with a due date.
 
 ## PR 18 · Periodic Active Directory sync (planned)
 

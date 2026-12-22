@@ -25,7 +25,7 @@ public class UsersController(TaskelDbContext db) : ControllerBase
         // An empty or blank search finds nobody; it does not fall back to every account.
         if (search is not null || Request.Query.ContainsKey(nameof(search))) return Ok(await SearchAsync(search ?? "", ct));
 
-        var users = await db.Users.AsNoTracking().ToListAsync(ct);
+        var users = await db.Users.AsNoTracking().Where(u => u.LeftAt == null).ToListAsync(ct);
         return Ok(users.Select(UserSummary.From)
             .OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(u => u.Email, StringComparer.Ordinal));
@@ -39,7 +39,7 @@ public class UsersController(TaskelDbContext db) : ControllerBase
         var startsWith = $"{text}%";
 
         var users = await db.Users.AsNoTracking()
-            .Where(u => EF.Functions.Like(u.SearchText, contains, @"\"))
+            .Where(u => u.LeftAt == null && EF.Functions.Like(u.SearchText, contains, @"\"))
             .OrderByDescending(u => EF.Functions.Like(u.SearchText, startsWith, @"\"))
             .ThenBy(u => u.DisplayName ?? u.Email)
             .ThenBy(u => u.Email)
@@ -75,7 +75,7 @@ public class UsersController(TaskelDbContext db) : ControllerBase
 
         var count = await db.Tasks.AsNoTracking()
             .Where(t => !t.IsCompleted && t.DueDate != null && t.Id != excludeTaskId)
-            .Where(t => t.AssigneeId == id || (t.AssigneeId == null && t.GroupId == null && t.UserId == id) && t.ReassignFromId == null)
+            .Where(t => (t.AssigneeId == id || (t.AssigneeId == null && t.GroupId == null && t.UserId == id)) && t.ReassignFromId == null)
             .CountAsync(t => t.DueDate >= from && (t.StartDate ?? t.DueDate) <= to, ct);
         return Ok(new UserWorkloadResponse(count));
     }

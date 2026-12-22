@@ -5,6 +5,8 @@ export interface UserSummary {
   id: string
   email: string
   displayName: string
+  /** The person left the organization; their name then ends in "(plecat)". */
+  hasLeft?: boolean
 }
 
 export const usersApi = {

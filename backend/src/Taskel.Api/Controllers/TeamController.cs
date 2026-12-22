@@ -115,20 +115,36 @@ public class TeamController(
     /// </summary>
     /// <param name="department">The department to show. Managers may only name their own.</param>
     [HttpGet("reassign")]
+    /// <param name="withoutDepartment">Administrators only: the tasks of people who had no department.</param>
     public async Task<ActionResult<IEnumerable<ReassignEntry>>> GetToReassign(
-        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department, CancellationToken ct)
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
+        [FromQuery] bool withoutDepartment,
+        CancellationToken ct)
     {
-        var (error, shown) = await DepartmentToShowAsync(department, ct);
-        if (error is not null) return error;
-        if (shown is null) return Ok(Array.Empty<ReassignEntry>());
+        IQueryable<TaskItem> waiting;
+        if (withoutDepartment)
+        {
+            var me = await currentUser.GetAsync(User, ct);
+            if (me is null) return Unauthorized();
+            if (me.Value.Role != UserRole.Admin) return OtherDepartment();
+            waiting = WaitingWithoutDepartment();
+        }
+        else
+        {
+            var (error, shown) = await DepartmentToShowAsync(department, ct);
+            if (error is not null) return error;
+            if (shown is null) return Ok(Array.Empty<ReassignEntry>());
+            waiting = WaitingIn(shown);
+        }
 
-        var ids = await WaitingIn(shown).Select(t => t.Id).ToListAsync(ct);
+        var ids = await waiting.Select(t => t.Id).ToListAsync(ct);
         var tasks = await WithDetails(db.Tasks.AsNoTracking().Include(t => t.ReassignFrom))
             .Where(t => ids.Contains(t.Id))
             .OrderBy(t => t.ReassignSince).ThenBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.CreatedAt)
             .ToListAsync(ct);
         return Ok(tasks.Select(t => new ReassignEntry(
-            TaskResponse.From(t, TaskAccess.Viewer), UserSummary.From(t.ReassignFrom!), t.ReassignFrom!.Department, t.ReassignSince!.Value)));
+            TaskResponse.From(t, TaskAccess.Viewer), UserSummary.From(t.ReassignFrom!),
+            t.ReassignFrom!.LeftAt is null ? t.ReassignFrom.Department : null, t.ReassignSince!.Value)));
     }
 
     /// <summary>
@@ -152,15 +168,15 @@ public class TeamController(
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 title: "Some of these tasks are no longer waiting to be reassigned: reload the list.");
 
-        var assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId, ct);
+        var assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId && u.LeftAt == null, ct);
         if (assignee is null)
         {
             ModelState.AddModelError(nameof(request.AssigneeId), "The user does not exist.");
             return ValidationProblem(ModelState);
         }
         // A manager gives work within the department: to someone in it, as it is now.
-        var department = tasks[0].Department;
-        if (tasks.Any(t => !SameDepartment(t.Department, department))
+        // All from one department, or all from people who had none.
+        if (tasks.Select(t => t.Department?.Trim().ToLowerInvariant()).Distinct().Count() > 1
             || (role != UserRole.Admin && !SameDepartment(assignee.Department, user.Department)))
         {
             ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
@@ -198,6 +214,10 @@ public class TeamController(
     /// <summary>The open tasks of a department waiting to be reassigned.</summary>
     private IQueryable<TaskItem> WaitingIn(string department) =>
         db.Tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && Like.Lower(t.Department) == Like.Lower(department));
+
+    /// <summary>The waiting tasks of people who had no department: the administrators' to reassign.</summary>
+    private IQueryable<TaskItem> WaitingWithoutDepartment() =>
+        db.Tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && t.Department == null);
 
     private static string LevelText(int? level) => level is { } l ? l.ToString(System.Globalization.CultureInfo.InvariantCulture) : "fără nivel";
 
@@ -237,11 +257,13 @@ public class TeamController(
         List<string> departments;
         if (role == UserRole.Admin) departments = await AllDepartmentsAsync(ct);
         else departments = user.Department is null ? [] : [user.Department];
-        if (requested is null) return Ok(new TeamResponse(null, departments, [], TeamStats.Empty));
+        var withoutDepartment = role == UserRole.Admin ? await WaitingWithoutDepartment().CountAsync(ct) : 0;
+        if (requested is null)
+            return Ok(new TeamResponse(null, departments, [], TeamStats.Empty, 0, withoutDepartment));
         var toReassign = await WaitingIn(requested).CountAsync(ct);
 
         var people = await db.Users.AsNoTracking()
-            .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
+            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
             .ToListAsync(ct);
         // Open tasks, and those completed in the period the figures cover; the rest is the archive's.
         var now = DateTime.UtcNow;
@@ -261,7 +283,7 @@ public class TeamController(
         // Show the department as it is written on the accounts, not as it was typed in the query.
         var name = people.Select(p => p.Department).FirstOrDefault() ?? requested;
         // The totals count every task of the department, also what people who have since moved completed here.
-        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now), toReassign));
+        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now), toReassign, withoutDepartment));
     }
 
     /// <summary>
@@ -292,7 +314,7 @@ public class TeamController(
         if (requested is null) return Ok(new TeamCalendarResponse(null, from.Value, to.Value, []));
 
         var people = await db.Users.AsNoTracking()
-            .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
+            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
             .ToListAsync(ct);
         var open = await HeldIn(requested).AsNoTracking()
             .Where(t => !t.IsCompleted)
@@ -424,9 +446,9 @@ public class TeamController(
             .Where(u => responsible.Contains(u.Id) || Like.Lower(u.Department) == Like.Lower(requested))
             .ToListAsync(ct);
         return Ok(people
-            .Select(u => SameDepartment(u.Department, requested)
+            .Select(u => u.LeftAt is null && SameDepartment(u.Department, requested)
                 ? new ArchivePerson(UserSummary.From(u), true, null)
-                : new ArchivePerson(UserSummary.From(u), false, u.Department))
+                : new ArchivePerson(UserSummary.From(u), false, u.LeftAt is null ? u.Department : null))
             .OrderByDescending(p => p.IsMember)
             .ThenBy(p => p.User.DisplayName, StringComparer.CurrentCultureIgnoreCase));
     }

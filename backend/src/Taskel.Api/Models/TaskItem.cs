@@ -260,9 +260,12 @@ public enum TaskAccess
 }
 
 /// <summary>A user as shown to other users: for pickers and "assigned to" labels.</summary>
-public record UserSummary(Guid Id, string Email, string DisplayName)
+/// <param name="HasLeft">Whether the person left the organization; their name then ends in "(plecat)".</param>
+public record UserSummary(Guid Id, string Email, string DisplayName, bool HasLeft = false)
 {
-    public static UserSummary From(User user) => new(user.Id, user.Email, user.DisplayName ?? user.Email);
+    public static UserSummary From(User user) => user.LeftAt is null
+        ? new(user.Id, user.Email, user.DisplayName ?? user.Email)
+        : new(user.Id, user.Email, $"{user.DisplayName ?? user.Email} (plecat)", true);
 }
 
 /// <summary>A task as returned by the API.</summary>

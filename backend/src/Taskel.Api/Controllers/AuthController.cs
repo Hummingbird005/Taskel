@@ -93,6 +93,7 @@ public class AuthController(
             : passwordHasher.VerifyHashedPassword(DummyUser, DummyHash, request.Password);
         if (!hasLocalPassword || result == PasswordVerificationResult.Failed)
             return InvalidCredentials("Invalid email or password.");
+        if (user!.LeftAt is not null) return Deactivated();
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {
@@ -133,6 +134,7 @@ public class AuthController(
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 title: "Another directory account already uses this email address in Taskel.");
         }
+        if (user.LeftAt is not null) return Deactivated();
 
         await SignInAsync(user);
         return Ok(ToResponse(user));
@@ -161,14 +163,19 @@ public class AuthController(
     {
         var userId = User.GetUserId();
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
-        if (user is null)
+        if (user is null || user.LeftAt is not null)
         {
-            // The account no longer exists; drop the stale session.
+            // The account no longer exists, or its person left; drop the stale session.
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Unauthorized();
         }
         return Ok(ToResponse(user));
     }
+
+    /// <summary>The person left the organization: the right password is not enough.</summary>
+    private ObjectResult Deactivated() =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, type: "account-deactivated",
+            title: "This account has been deactivated. Ask an administrator if you think it is a mistake.");
 
     private UserResponse ToResponse(User user) => UserResponse.From(user, authOptions.Value.EffectiveRole(user));
 

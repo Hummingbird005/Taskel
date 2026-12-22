@@ -133,11 +133,12 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
 
     private IQueryable<User> AllowedMembers((User User, UserRole Role) me)
     {
-        if (me.Role == UserRole.Admin) return db.Users;
+        var active = db.Users.Where(u => u.LeftAt == null);
+        if (me.Role == UserRole.Admin) return active;
         var department = me.User.Department;
         return department is null
-            ? db.Users.Where(u => u.Id == me.User.Id)
-            : db.Users.Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(department)));
+            ? active.Where(u => u.Id == me.User.Id)
+            : active.Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(department)));
     }
 
     /// <summary>

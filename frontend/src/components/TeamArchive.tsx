@@ -123,7 +123,9 @@ export default function TeamArchive({ department, today, onSessionExpired }: Pro
               <optgroup label="Au plecat din departament">
                 {former.map((p) => (
                   <option key={p.user.id} value={p.user.id}>
-                    {p.user.displayName} ({p.department ? `acum în ${p.department}` : 'fără departament'})
+                    {p.user.hasLeft
+                      ? p.user.displayName
+                      : `${p.user.displayName} (${p.department ? `acum în ${p.department}` : 'fără departament'})`}
                   </option>
                 ))}
               </optgroup>

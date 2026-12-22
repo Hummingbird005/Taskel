@@ -45,9 +45,12 @@ public record TeamMember(UserSummary User, UserRole Role, TeamStats Stats);
 /// <summary>A department's people and their workload, as a manager sees it.</summary>
 /// <param name="Department">The department shown; null when the manager has none set.</param>
 /// <param name="Departments">The departments the caller may look at: their own, or all of them for an administrator.</param>
-/// <param name="ToReassign">Open tasks left by people who moved to another department, waiting for the manager.</param>
+/// <param name="ToReassign">Open tasks left by people who moved or left, waiting for the manager.</param>
+/// <param name="ToReassignWithoutDepartment">
+/// For administrators: open tasks left by people who had no department, which only an administrator can give out.
+/// </param>
 public record TeamResponse(string? Department, IReadOnlyList<string> Departments, IReadOnlyList<TeamMember> Members, TeamStats Totals,
-    int ToReassign = 0);
+    int ToReassign = 0, int ToReassignWithoutDepartment = 0);
 
 /// <summary>Someone whose completed tasks are in a department's archive.</summary>
 /// <param name="IsMember">Whether they are in the department now.</param>

@@ -217,6 +217,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/team/tasks/{taskId}/schedule` | manager | Move a team member's task to another day or level, with a reason |
 | GET    | `/api/admin/users`   | admin | Accounts with their role and department      |
 | PUT    | `/api/admin/users/{id}` | admin | Set an account's role and department      |
+| POST   | `/api/admin/users/{id}/leave` | admin | The person left the organization: no more sign-in, tasks left to the manager |
+| POST   | `/api/admin/users/{id}/reactivate` | admin | Brings back someone who left              |
 | GET    | `/api/attachments/limits` | ✓ | Largest file accepted and files per task     |
 | POST   | `/api/tasks/{id}/attachments` | ✓ | Attach a file (multipart/form-data, part `file`) |
 | GET    | `/api/tasks/{id}/attachments/{fileId}` | ✓ | Download a file; with `?view=true`, show a PDF or a picture |
@@ -624,6 +626,13 @@ The manager gives the tasks to someone in the department, one or several at a ti
 (`POST /api/team/reassign`; administrators may give them to anyone). The task's history records who gave it, from
 whom and to whom, and the new holder is emailed. A first department, or the same one written differently, is not a
 move: the open tasks simply go with the person.
+
+**Leaving the organization.** On the **Utilizatori** screen, **Marchează plecat** (`POST /api/admin/users/{id}/leave`)
+deactivates an account: it can no longer sign in (password, Active Directory or Keycloak), its API tokens are
+revoked and an open session ends at its next request. The person is no longer offered when choosing people and
+is shown as "(plecat)" in tasks and history. As for a move, they lose every task they had and leave every group;
+their open tasks wait in their department's **De realocat** list (that of the administrators, under **Echipă**, when
+they had no department), and the managers are emailed. **Reactivează** brings them back with a fresh start.
 
 **The department's archive** (**Echipă → Arhivă**, `GET /api/team/archive`) lists everything completed in the
 department, newest first, 50 at a time (`next`, passed back as `before`), also by people who have moved to another

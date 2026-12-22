@@ -46,6 +46,8 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   const [openMember, setOpenMember] = useState<string | null>(null)
   const [memberTasks, setMemberTasks] = useState<MemberTasks>({ status: 'loading' })
   const [tab, setTab] = useState<TeamTab>(initialTab)
+  // An administrator's list of the tasks left by people who had no department.
+  const [showUnplaced, setShowUnplaced] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -114,10 +116,37 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
     </label>
   )
 
+  const unplaced = team.toReassignWithoutDepartment > 0 && (
+    <div className="reassign-unplaced">
+      <div className="reassign-notice" role="status">
+        <Icon name="forward" />
+        <span>
+          {team.toReassignWithoutDepartment === 1
+            ? 'Un task al cuiva fără departament, mutat sau plecat, așteaptă să-l dai cuiva.'
+            : `${tasksLabel(team.toReassignWithoutDepartment)} ale unor oameni fără departament, mutați sau plecați, așteaptă să le dai cuiva.`}
+        </span>
+        <button type="button" className="link" onClick={() => setShowUnplaced((v) => !v)} aria-expanded={showUnplaced}>
+          {showUnplaced ? 'Ascunde lista' : 'Vezi lista'}
+        </button>
+      </div>
+      {showUnplaced && (
+        <TeamReassign
+          department={null}
+          members={[]}
+          anyone
+          today={today}
+          onSessionExpired={onSessionExpired}
+          onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassignWithoutDepartment: count } : prev))}
+        />
+      )}
+    </div>
+  )
+
   if (!team.department) {
     return (
       <div className="team">
         {departmentPicker}
+        {unplaced}
         <EmptyState icon="users" title="Nicio echipă de afișat">
           {noTeamText(user.role === 'admin', team.departments.length > 0)}
         </EmptyState>
@@ -150,6 +179,8 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
         </div>
         {departmentPicker}
       </div>
+
+      {unplaced}
 
       <div className="tabs" role="tablist" aria-label="Vederea echipei">
         <button type="button" role="tab" aria-selected={tab === 'load'} onClick={() => setTab('load')}>
@@ -184,6 +215,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
           key={team.department}
           department={team.department}
           members={members}
+          anyone={user.role === 'admin'}
           today={today}
           onSessionExpired={onSessionExpired}
           onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassign: count } : prev))}
@@ -197,8 +229,8 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
               <Icon name="forward" />
               <span>
                 {team.toReassign === 1
-                  ? 'Un task al unui coleg mutat în alt departament așteaptă să-l dai cuiva.'
-                  : `${tasksLabel(team.toReassign)} ale colegilor mutați în alt departament așteaptă să le dai cuiva.`}
+                  ? 'Un task al unui coleg mutat sau plecat așteaptă să-l dai cuiva.'
+                  : `${tasksLabel(team.toReassign)} ale colegilor mutați sau plecați așteaptă să le dai cuiva.`}
               </span>
               <button type="button" className="link" onClick={() => setTab('reassign')}>
                 Vezi lista

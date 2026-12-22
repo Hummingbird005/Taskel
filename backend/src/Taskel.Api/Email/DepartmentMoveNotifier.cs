@@ -45,14 +45,15 @@ public class DepartmentMoveNotifier(
     public async Task<List<User>> RecipientsAsync(TaskelDbContext db, DepartmentMove move, CancellationToken ct)
     {
         var managers = await db.Users.AsNoTracking()
-            .Where(u => u.Id != move.UserId && u.Role == UserRole.Manager && Like.Lower(u.Department) == Like.Lower(move.From))
+            .Where(u => u.Id != move.UserId && u.LeftAt == null && u.Role == UserRole.Manager && move.From != ""
+                        && Like.Lower(u.Department) == Like.Lower(move.From))
             .ToListAsync(ct);
         var auth = authOptions.Value;
         if (managers.Count == 0)
         {
             var emails = auth.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim().ToLowerInvariant()).ToList();
             managers = await db.Users.AsNoTracking()
-                .Where(u => u.Id != move.UserId && (u.Role == UserRole.Admin || emails.Contains(u.Email.ToLower())))
+                .Where(u => u.Id != move.UserId && u.LeftAt == null && (u.Role == UserRole.Admin || emails.Contains(u.Email.ToLower())))
                 .ToListAsync(ct);
         }
         return [.. managers.Where(u => u.EmailNotifications && (u.Role == UserRole.Manager || auth.EffectiveRole(u) == UserRole.Admin))];
@@ -61,7 +62,10 @@ public class DepartmentMoveNotifier(
     public static EmailMessage Compose(User person, User recipient, DepartmentMove move, string? publicUrl)
     {
         var name = person.DisplayName ?? person.Email;
-        var where = move.To is null ? "a plecat din departamentul " + move.From : $"s-a mutat din {move.From} în {move.To}";
+        var where = move.Left ? "a plecat din organizație"
+            : move.To is null ? "a plecat din departamentul " + move.From
+            : $"s-a mutat din {move.From} în {move.To}";
+        var department = move.From.Length > 0 ? move.From : null;
         var count = move.Waiting == 1 ? "Un task deschis al său așteaptă" : $"{move.Waiting} task-uri deschise ale sale așteaptă";
         var what = $"{count} să fie dat altcuiva, în Echipă → De realocat. Până atunci nu le mai lucrează nimeni.";
         var url = publicUrl?.Trim().TrimEnd('/');
@@ -70,7 +74,7 @@ public class DepartmentMoveNotifier(
         var text = new StringBuilder();
         text.Append("Bună, ").Append(recipient.DisplayName ?? recipient.Email).Append(",\n\n");
         text.Append(name).Append(' ').Append(where).Append(".\n").Append(what).Append('\n');
-        text.Append("\nCe a rezolvat în ").Append(move.From).Append(" rămâne în arhiva departamentului.\n");
+        if (department is not null) text.Append("\nCe a rezolvat în ").Append(department).Append(" rămâne în arhiva departamentului.\n");
         if (link is not null) text.Append("\nDeschide în Taskel: ").Append(link).Append('\n');
         text.Append("\n--\nPrimești acest email pentru că ai un cont în Taskel. Poți opri notificările din Taskel, la Integrări → Notificări pe email.\n");
 
@@ -90,8 +94,7 @@ public class DepartmentMoveNotifier(
             .Append(E(recipient.DisplayName ?? recipient.Email)).Append(".</p>")
             .Append("<h1 style=\"margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700\">").Append(E(name)).Append(' ').Append(E(where)).Append("</h1>")
             .Append("<p style=\"margin:0 0 12px;font-size:14px;line-height:1.55\">").Append(E(what)).Append("</p>")
-            .Append("<p style=\"margin:0 0 18px;font-size:13.5px;line-height:1.55;color:").Append(SoftMail.Muted).Append("\">Ce a rezolvat în ")
-            .Append(E(move.From)).Append(" rămâne în arhiva departamentului.</p>");
+            .Append(department is null ? "" : $"<p style=\"margin:0 0 18px;font-size:13.5px;line-height:1.55;color:{SoftMail.Muted}\">Ce a rezolvat în {E(department)} rămâne în arhiva departamentului.</p>");
         if (link is not null)
         {
             html.Append("<p style=\"margin:0 0 24px\"><a href=\"").Append(E(link))

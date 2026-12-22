@@ -12,6 +12,8 @@ export interface AdminUser {
   isKeycloakAccount: boolean
   /** True when the role comes from the server's configuration and cannot be changed here. */
   roleIsFixed: boolean
+  /** When the person left the organization; null while they are in it. */
+  leftAt: string | null
 }
 
 export interface AttachmentSettings {
@@ -30,4 +32,8 @@ export const adminApi = {
   users: () => request<AdminUser[]>('/admin/users'),
   updateUser: (id: string, role: UserRole, department: string | null) =>
     request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ role, department }) }),
+  /** The person left the organization: no more sign-in, their open tasks go to their department's manager. */
+  leave: (id: string) => request<AdminUser>(`/admin/users/${id}/leave`, { method: 'POST' }),
+  /** Brings back someone who left. */
+  reactivate: (id: string) => request<AdminUser>(`/admin/users/${id}/reactivate`, { method: 'POST' }),
 }

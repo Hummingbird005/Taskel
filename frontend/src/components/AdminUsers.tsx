@@ -4,6 +4,8 @@ import { TableSkeleton } from './ui/Skeleton'
 import { useEffect, useState } from 'react'
 import { adminApi, type AdminUser } from '../api/admin'
 import type { User, UserRole } from '../api/auth'
+import Button from './ui/Button'
+import { formatTimestamp } from '../lib/dates'
 import { ApiError } from '../api/client'
 import { validateDepartment } from '../lib/validation'
 
@@ -92,6 +94,26 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
     }
   }
 
+  /** Marks someone as having left the organization, or brings them back, after asking. */
+  async function changeState(account: AdminUser, action: 'leave' | 'reactivate') {
+    const question =
+      action === 'leave'
+        ? `${account.displayName} a plecat din organizație?\n\n` +
+          'Nu se va mai putea conecta (nici cu parola, nici prin Active Directory sau Keycloak), tokenurile lui API se revocă ' +
+          'și nu mai apare când alegi oameni. Task-urile lui deschise ajung la managerul departamentului, în Echipă → De realocat; ' +
+          'ce a rezolvat rămâne în arhiva departamentului. Îl poți reactiva oricând.'
+        : `Reactivezi contul lui ${account.displayName}?\n\nSe va putea conecta din nou. Task-urile de dinainte nu se întorc la el.`
+    if (!window.confirm(question)) return
+    try {
+      const updated = action === 'leave' ? await adminApi.leave(account.id) : await adminApi.reactivate(account.id)
+      setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? null)
+      setError(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onSessionExpired()
+      else setError(`Nu am putut salva modificarea pentru ${account.displayName}.`)
+    }
+  }
+
   if (!users) {
     return error ? (
       <EmptyState error title="Utilizatorii nu au putut fi încărcați">
@@ -130,6 +152,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
               <th scope="col">Cont</th>
               <th scope="col">Rol</th>
               <th scope="col">Departament</th>
+              <th scope="col">Stare</th>
             </tr>
           </thead>
           <tbody>
@@ -137,7 +160,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
               const isSelf = account.id === user.id
               const department = drafts[account.id] ?? account.department ?? ''
               return (
-                <tr key={account.id}>
+                <tr key={account.id} className={account.leftAt ? 'account-left' : undefined}>
                   <th scope="row">
                     <span className="member-name">
                       {account.displayName}
@@ -148,7 +171,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                   <td data-label="Rol">
                     <select
                       value={account.role}
-                      disabled={isSelf || account.roleIsFixed}
+                      disabled={isSelf || account.roleIsFixed || Boolean(account.leftAt)}
                       title={roleLockReason(account, isSelf)}
                       onChange={(e) => save(account, e.target.value as UserRole, department)}
                       aria-label={`Rol: ${account.displayName}`}
@@ -165,6 +188,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                         list="departments"
                         maxLength={100}
                         placeholder="Fără departament"
+                        disabled={Boolean(account.leftAt)}
                         onChange={(e) => {
                           setSavedId(null)
                           setDrafts((prev) => ({ ...prev, [account.id]: e.target.value }))
@@ -181,6 +205,27 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                         <output className="saved">
                           Salvat
                         </output>
+                      )}
+                    </span>
+                  </td>
+                  <td data-label="Stare">
+                    <span className="account-state">
+                      {account.leftAt ? (
+                        <>
+                          <span className="chip">Plecat din {formatTimestamp(account.leftAt)}</span>
+                          <Button small onClick={() => changeState(account, 'reactivate')}>
+                            Reactivează
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="muted">Activ</span>
+                          {!isSelf && !account.roleIsFixed && (
+                            <Button small onClick={() => changeState(account, 'leave')}>
+                              Marchează plecat
+                            </Button>
+                          )}
+                        </>
                       )}
                     </span>
                   </td>

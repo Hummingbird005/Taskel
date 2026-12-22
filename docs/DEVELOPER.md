@@ -143,7 +143,14 @@ gets a row in `task_revocations` (subtracted with `EXCEPT` in `EfTaskRepository.
 `TaskNotifier`), and they leave app groups; `DepartmentMoveNotifier` emails the old department's managers. Before
 each save, `DepartmentMoves.Prepare` takes a task given to someone, or completed, off the list, and a task given to
 a person (or a group they are in) lifts their revocation. A first department, or a case-only change, is not a move:
-the open tasks follow the person. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
+the open tasks follow the person.
+
+**Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
+shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
+open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the
+token handler), which keeps each answer 30 seconds and is cleared by the admin actions. `UserSummary.From` appends
+"(plecat)"; people search, team members, group candidates and new assignments leave them out. Waiting tasks of
+people without a department have `Department` null: administrators list them with `withoutDepartment=true`. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
 `TeamController` filters by it (`HeldIn`), comparing with `Like.Lower` on both sides so PostgreSQL uses the
 `lower("Department")` partial indexes (one for open tasks, one for completed tasks newest first, created in the
 `AddTaskDepartment` migration, which also fills the column from each responsible person's department).

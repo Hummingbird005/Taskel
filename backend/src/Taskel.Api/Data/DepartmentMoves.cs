@@ -71,36 +71,55 @@ public static class DepartmentMoves
                 continue;
             }
 
-            var now = DateTime.UtcNow;
-            // The open tasks they hold wait for the old department's manager. Those waiting on a group still wait there.
-            var waiting = await db.Tasks
-                .Where(t => !t.IsCompleted && t.ReassignFromId == null
-                            && (t.AssigneeId == userId || (t.AssigneeId == null && t.GroupId == null && t.UserId == userId)))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(t => t.ReassignFromId, userId)
-                    .SetProperty(t => t.ReassignSince, now), ct);
-
-            // Everything they could reach until now, by the same rule as their task list.
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO task_revocations ("UserId", "TaskId", "RevokedAt")
-                SELECT {userId}, v.id, {now} FROM (
-                    SELECT "Id" AS id FROM tasks WHERE "UserId" = {userId}
-                    UNION SELECT "Id" FROM tasks WHERE "AssigneeId" = {userId}
-                    UNION SELECT t."Id" FROM tasks t JOIN group_members m ON m."GroupId" = t."GroupId"
-                          WHERE m."UserId" = {userId} AND t."AssigneeId" IS NULL
-                    UNION SELECT "TaskId" FROM task_forwards WHERE "FromUserId" = {userId}
-                ) v
-                ON CONFLICT DO NOTHING
-                """, ct);
-
-            // Groups made in Taskel belong to a department's way of working; directory groups follow the directory.
-            await db.GroupMembers
-                .Where(m => m.UserId == userId && db.Groups.Any(g => g.Id == m.GroupId && g.Kind == GroupKind.App))
-                .ExecuteDeleteAsync(ct);
-
+            var waiting = await LeaveBehindAsync(db, userId, GroupKind.App, ct);
             moves.Add(new DepartmentMove(userId, from.Trim(), to?.Trim(), waiting));
         }
         return moves;
+    }
+
+    /// <summary>
+    /// Someone left the organization: as for a move, everything they had stays behind, they leave every group and
+    /// their API tokens are revoked. Their open tasks wait in their department's list (the administrators', when they
+    /// had none).
+    /// </summary>
+    public static async Task<DepartmentMove> LeaveAsync(TaskelDbContext db, User user, CancellationToken ct)
+    {
+        var waiting = await LeaveBehindAsync(db, user.Id, null, ct);
+        await db.ApiTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
+        return new DepartmentMove(user.Id, user.Department?.Trim() ?? "", null, waiting, Left: true);
+    }
+
+    /// <summary>What a move and a departure share. Returns how many open tasks now wait to be reassigned.</summary>
+    private static async Task<int> LeaveBehindAsync(TaskelDbContext db, Guid userId, GroupKind? onlyKind, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        // The open tasks they hold wait for the old department's manager. Those waiting on a group still wait there.
+        var waiting = await db.Tasks
+            .Where(t => !t.IsCompleted && t.ReassignFromId == null
+                        && (t.AssigneeId == userId || (t.AssigneeId == null && t.GroupId == null && t.UserId == userId)))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.ReassignFromId, userId)
+                .SetProperty(t => t.ReassignSince, now), ct);
+
+        // Everything they could reach until now, by the same rule as their task list.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO task_revocations ("UserId", "TaskId", "RevokedAt")
+            SELECT {userId}, v.id, {now} FROM (
+                SELECT "Id" AS id FROM tasks WHERE "UserId" = {userId}
+                UNION SELECT "Id" FROM tasks WHERE "AssigneeId" = {userId}
+                UNION SELECT t."Id" FROM tasks t JOIN group_members m ON m."GroupId" = t."GroupId"
+                      WHERE m."UserId" = {userId} AND t."AssigneeId" IS NULL
+                UNION SELECT "TaskId" FROM task_forwards WHERE "FromUserId" = {userId}
+            ) v
+            ON CONFLICT DO NOTHING
+            """, ct);
+
+        // Groups made in Taskel belong to a department's way of working; directory groups follow the directory,
+        // except for someone leaving, who leaves them all.
+        await db.GroupMembers
+            .Where(m => m.UserId == userId && db.Groups.Any(g => g.Id == m.GroupId && (onlyKind == null || g.Kind == onlyKind)))
+            .ExecuteDeleteAsync(ct);
+        return waiting;
     }
 
     private static bool Changed<T>(EntityEntry<TaskItem> entry, System.Linq.Expressions.Expression<Func<TaskItem, T>> property)
@@ -110,5 +129,8 @@ public static class DepartmentMoves
     }
 }
 
-/// <summary>Someone who moved from one department to another (none, for <see cref="To"/>), leaving tasks to reassign.</summary>
-public record DepartmentMove(Guid UserId, string From, string? To, int Waiting);
+/// <summary>
+/// Someone who moved from one department to another (none, for <see cref="To"/>), or left the organization
+/// (<see cref="Left"/>; <see cref="From"/> is empty when they had no department), leaving tasks to reassign.
+/// </summary>
+public record DepartmentMove(Guid UserId, string From, string? To, int Waiting, bool Left = false);
