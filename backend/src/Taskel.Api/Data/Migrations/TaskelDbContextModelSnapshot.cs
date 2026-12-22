@@ -450,6 +450,9 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<int?>("PriorityLevel")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ReassignFromId")
                         .HasColumnType("uuid");
 
@@ -502,6 +505,9 @@ namespace Taskel.Api.Data.Migrations
                         .HasFilter("\"OrphanedSince\" IS NOT NULL");
 
                     b.HasIndex("ParentTaskId");
+
+                    b.HasIndex("ProjectId")
+                        .HasFilter("\"ProjectId\" IS NOT NULL");
 
                     b.HasIndex("ReassignFromId")
                         .HasFilter("\"ReassignFromId\" IS NOT NULL");
@@ -846,6 +852,11 @@ namespace Taskel.Api.Data.Migrations
                         .HasForeignKey("ParentTaskId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Taskel.Api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Taskel.Api.Models.User", "ReassignFrom")
                         .WithMany()
                         .HasForeignKey("ReassignFromId")
@@ -864,6 +875,8 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("ParentTask");
+
+                    b.Navigation("Project");
 
                     b.Navigation("ReassignFrom");
                 });

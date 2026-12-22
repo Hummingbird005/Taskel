@@ -11,6 +11,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
+            .Include(t => t.Project)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)
@@ -36,10 +37,23 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             // Less what they left behind when they moved to another department.
             .Except(db.TaskRevocations.Where(r => r.UserId == userId).Select(r => r.TaskId));
 
+    /// <summary>
+    /// One task a user can open: one of their lists' (<see cref="VisibleIds"/>), or a task of a project they are in,
+    /// which they may read. Project tasks stay out of the lists themselves: the project shows them.
+    /// </summary>
     private IQueryable<TaskItem> VisibleTo(Guid userId)
     {
         var ids = VisibleIds(userId);
-        return WithDetails().Where(t => ids.Contains(t.Id));
+        var projects = ProjectPeople.ProjectsOf(db, userId);
+        return WithDetails().Where(t => ids.Contains(t.Id) || (t.ProjectId != null && projects.Contains(t.ProjectId.Value)));
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetProjectTasksAsync(Guid projectId, string? department, DateTime completedSince,
+        CancellationToken ct = default)
+    {
+        var tasks = db.Tasks.Where(t => t.ProjectId == projectId && (!t.IsCompleted || (t.CompletedAt ?? t.CreatedAt) >= completedSince));
+        if (department is not null) tasks = tasks.Where(t => Like.Lower(t.Department) == Like.Lower(department));
+        return await DetailsOfAsync(await tasks.Select(t => t.Id).ToListAsync(ct), ct);
     }
 
     public async Task<IReadOnlyList<TaskItem>> GetAllAsync(Guid userId, DateTime completedSince, CancellationToken ct = default)
@@ -79,6 +93,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
         if (ids.Count == 0) return [];
         var tasks = await db.Tasks.AsNoTracking()
             .Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.ParentTask)
+            .Include(t => t.Project)
             .Where(t => ids.Contains(t.Id)).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         var forwards = (await db.TaskForwards.AsNoTracking()
                 .Include(f => f.From).Include(f => f.ToUser).Include(f => f.ToGroup)
@@ -154,6 +169,8 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             .LoadAsync(ct);
         await entry.Collection(t => t.Attachments).Query().Include(a => a.UploadedBy).LoadAsync(ct);
         if (item.ParentTaskId is not null) await entry.Reference(t => t.ParentTask).LoadAsync(ct);
+        if (item.ProjectId is null) item.Project = null;
+        else await entry.Reference(t => t.Project).LoadAsync(ct);
         await entry.Collection(t => t.Distributions).Query().Include(d => d.Assignee).Include(d => d.Group).LoadAsync(ct);
     }
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { GroupListItem } from '../api/groups'
 import type { TaskItem } from '../api/tasks'
 import { knownPerson } from '../lib/people'
+import { groupsOfProject, useProject } from '../lib/projectPeople'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { LIMITS, validateNotes } from '../lib/validation'
 import Icon from './Icon'
@@ -37,6 +38,8 @@ export default function DistributeTask({ task, groups, currentUserId, onSubmit, 
       .filter((d) => d.state !== 'completed')
       .map((d) => (d.assignee ? d.assignee.id : `${GROUP_PREFIX}${d.group?.id}`)),
   )
+  // A project's task goes only to the project's people and groups.
+  const project = useProject(task.project?.id)
   const notOffered = [...(currentUserId ? [currentUserId] : []), ...taken, ...chosen]
   const offeredGroups = groups.filter((g) => !taken.has(`${GROUP_PREFIX}${g.id}`) && !chosen.includes(`${GROUP_PREFIX}${g.id}`))
 
@@ -90,7 +93,8 @@ export default function DistributeTask({ task, groups, currentUserId, onSubmit, 
           // Always empty: each choice becomes a chip, and the field is ready for the next one.
           key={chosen.length}
           exclude={notOffered}
-          groups={offeredGroups}
+          groups={groupsOfProject(offeredGroups, project)}
+          people={project?.people}
           value=""
           onChange={(value) => {
             if (!value) return

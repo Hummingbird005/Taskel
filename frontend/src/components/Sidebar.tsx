@@ -1,5 +1,5 @@
 import type { User } from '../api/auth'
-import type { TagCount, View } from '../lib/taskViews'
+import type { ProjectCount, TagCount, View } from '../lib/taskViews'
 import Icon, { type IconName } from './Icon'
 import ThemePicker from './ThemePicker'
 
@@ -18,18 +18,20 @@ interface Props {
   view: View
   counts: ViewCounts
   tags: TagCount[]
+  /** The active projects the user is in, with their own open tasks in each. */
+  projects?: ProjectCount[]
   onSelect: (view: View) => void
   onLogout: () => void
 }
 
-const sameView = (a: View, b: View) =>
-  a.kind === b.kind && (a.kind !== 'tag' || (b.kind === 'tag' && a.tag === b.tag))
+/** A key for a view, telling apart the views of different tags and projects. */
+const viewKey = (v: View) => (v.kind === 'tag' ? `tag:${v.tag}` : v.kind === 'project' ? `project:${v.id}` : v.kind)
 
-export default function Sidebar({ user, view, counts, tags, onSelect, onLogout }: Props) {
+export default function Sidebar({ user, view, counts, tags, projects = [], onSelect, onLogout }: Props) {
   function item(target: View, icon: IconName, label: string, count = 0, tone?: 'danger') {
-    const active = sameView(view, target)
+    const active = viewKey(view) === viewKey(target)
     return (
-      <li key={target.kind === 'tag' ? `tag:${target.tag}` : target.kind}>
+      <li key={viewKey(target)}>
         <button
           type="button"
           className={`nav-item${active ? ' active' : ''}`}
@@ -67,7 +69,10 @@ export default function Sidebar({ user, view, counts, tags, onSelect, onLogout }
         </ul>
 
         <h2 className="nav-heading">Proiecte</h2>
-        <ul className="nav-list">{item({ kind: 'projects' }, 'board', 'Toate proiectele')}</ul>
+        <ul className="nav-list">
+          {item({ kind: 'projects' }, 'board', 'Toate proiectele')}
+          {projects.map(({ id, name, open }) => item({ kind: 'project', id, name }, 'folder', name, open))}
+        </ul>
 
         <h2 className="nav-heading">Etichete</h2>
         {tags.length === 0 ? (

@@ -17,6 +17,10 @@ interface Props {
   /** The signed-in account itself was changed (its role or department). */
   onUserChanged: () => void
   onGroupsChanged: () => void
+  /** A project was created, changed, closed or deleted: the sidebar lists them. */
+  onProjectsChanged?: () => void
+  /** Opens a project's list of tasks. */
+  onOpenProject?: (project: { id: string; name: string }) => void
   onAttachmentLimitChanged: () => void
   /** The team page's tab to open with, from a link in an email. */
   teamTab?: TeamTab
@@ -30,6 +34,8 @@ export default function PageView({
   onSessionExpired,
   onUserChanged,
   onGroupsChanged,
+  onProjectsChanged,
+  onOpenProject,
   onAttachmentLimitChanged,
   teamTab,
 }: Props) {
@@ -48,7 +54,9 @@ export default function PageView({
     case 'groups':
       return <Groups user={user} onSessionExpired={onSessionExpired} onChanged={onGroupsChanged} />
     case 'projects':
-      return <Projects user={user} onSessionExpired={onSessionExpired} />
+      return (
+        <Projects user={user} onSessionExpired={onSessionExpired} onChanged={onProjectsChanged} onOpenTasks={onOpenProject} />
+      )
     case 'admin':
       return <AdminUsers user={user} onSessionExpired={onSessionExpired} onOwnAccountChanged={onUserChanged} />
     case 'settings':

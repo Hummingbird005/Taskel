@@ -308,6 +308,10 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
 button.chip.tag, .chip.tag-static { color: var(--text); border-color: transparent; background: var(--hover); }
 button.chip.tag { transition: background-color 0.12s, color 0.12s; }
 button.chip.tag:hover { background: var(--text); color: var(--bg); }
+.chip.project-chip { color: var(--text); border-color: transparent; background: var(--accent-soft); }
+.chip.project-chip svg { color: var(--accent); flex-shrink: 0; }
+button.chip.project-chip { cursor: pointer; }
+button.chip.project-chip:hover { background: var(--hover); }
 
 .task-details { font-size: var(--fs-sm); color: var(--muted); }
 .task-details summary { cursor: pointer; width: fit-content; border-radius: 4px; }
@@ -1252,6 +1256,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .task-form .composer-title { padding: var(--s2) var(--s3); font-size: var(--fs-lg); font-weight: 500; }
 .task-form .composer-notes { padding: var(--s3); resize: vertical; font-size: var(--fs-md); line-height: 1.5; }
 .task-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.task-form-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
 .task-form .composer-files { padding: 0; }
 .task-form-attach { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .task-form .composer-error, .task-form .composer-warning { padding: 0; }
@@ -1276,6 +1281,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
   .task-dialog-head { padding: var(--s3) var(--s4); }
   .task-form { padding: var(--s4); min-height: calc(100dvh - 62px); }
   .task-form-grid { grid-template-columns: 1fr; }
+  .task-form-target { grid-template-columns: 1fr; }
   .task-form-actions { margin: auto calc(var(--s4) * -1) calc(var(--s4) * -1); padding: var(--s3) var(--s4); }
   .task-form-actions .button { flex: 1; }
   .composer-target { flex-basis: 100%; grid-column: 1 / -1; }

@@ -237,6 +237,8 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.HasIndex(t => t.AssigneeId);
             task.HasOne(t => t.Group).WithMany().HasForeignKey(t => t.GroupId).OnDelete(DeleteBehavior.SetNull);
             task.HasIndex(t => t.GroupId);
+            task.HasOne(t => t.Project).WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.SetNull);
+            task.HasIndex(t => t.ProjectId).HasFilter("\"ProjectId\" IS NOT NULL");
             task.HasIndex(t => new { t.UserId, t.CreatedAt });
             // A distributed copy outlives the task it came from; it just stops being linked to it.
             task.HasOne(t => t.ParentTask).WithMany(t => t.Distributions).HasForeignKey(t => t.ParentTaskId)

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { GroupKind, GroupListItem } from '../api/groups'
+import type { UserSummary } from '../api/users'
 
 /** Added after "grup" in the search results, to tell where the group comes from. */
 const GROUP_SUFFIX: Record<GroupKind, string> = { app: '', directory: ' AD', keycloak: ' Keycloak' }
@@ -12,6 +13,11 @@ interface Props {
   /** People not to offer: the user themselves, or those already chosen. */
   exclude?: readonly string[]
   groups: GroupListItem[]
+  /**
+   * The only people to offer, searched among themselves instead of on the server: a project's people, for its tasks.
+   * Left out to search everyone.
+   */
+  people?: UserSummary[]
   /** The choice: '' for nobody, a user id, or a group id with the group prefix. */
   value: string
   onChange: (value: string) => void
@@ -47,7 +53,7 @@ function pickerIcon(kind: Option['kind'] | undefined, open: boolean): IconName {
   return open ? 'search' : 'user'
 }
 
-export default function TargetPicker({ exclude, groups, value, onChange, label, placeholder, emptyLabel, autoFocus }: Props) {
+export default function TargetPicker({ exclude, groups, people, value, onChange, label, placeholder, emptyLabel, autoFocus }: Props) {
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -66,7 +72,14 @@ export default function TargetPicker({ exclude, groups, value, onChange, label, 
   }, [value, groups])
 
   const needle = fold(query.trim())
-  const found = usePeopleSearch(query, open)
+  const searched = usePeopleSearch(query, open && !people)
+  const found = useMemo(
+    () =>
+      people
+        ? { results: people.filter((p) => fold(p.displayName).includes(needle) || fold(p.email).includes(needle)).slice(0, MAX_RESULTS), searching: false, failed: false }
+        : searched,
+    [people, searched, needle],
+  )
   const options = useMemo<Option[]>(() => {
     const self: Option[] = emptyLabel ? [{ value: '', label: emptyLabel, detail: '', kind: 'self' }] : []
     if (!needle) return self

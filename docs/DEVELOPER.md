@@ -157,7 +157,14 @@ belong while they are in the group). `ProjectRoles.CanCreate` is the **Proiecte*
 manager's or administrator's role. `ProjectsController.Visible` is the one place that decides who sees a project
 (lead, creator, member by name or through a group; managers by their department's people; administrators all);
 `CanManage` who changes it. `DepartmentMoves.LeaveAsync` removes the person from `project_members` and clears
-`LeadId` where they led.
+`LeadId` where they led. These rules live in `Services/ProjectPeople`, which the tasks use too: `CannotJoinAsync` (a
+task may go into the project), `CannotReceiveAsync` (a person or group may get its task), `TaskScopeAsync` (who lists
+its tasks) and `ProjectsOf` (the projects a user is in, a union of three indexed lookups). `tasks.ProjectId` (partial
+index) is checked in `TasksController`, `DistributionsController` and `TeamController`. `EfTaskRepository.VisibleTo`
+(one task) adds the tasks of the user's projects; `VisibleIds` (the lists) does not, so a project's tasks of other
+people appear only in its own list (`GET /api/projects/{id}/tasks`). In the frontend, `Workspace` merges that list
+with the user's own tasks (kept up to date) for the `{ kind: 'project' }` view; `lib/projectPeople.useProject` loads a
+project's people for the pickers (`TargetPicker people`).
 
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);

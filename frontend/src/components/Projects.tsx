@@ -6,6 +6,7 @@ import { projectsApi, type ProjectDetail, type ProjectFilter, type ProjectListIt
 import type { UserSummary } from '../api/users'
 import { formatDueDate, formatRange, formatTimestamp } from '../lib/dates'
 import { knownPerson, rememberPeople } from '../lib/people'
+import { forgetProject } from '../lib/projectPeople'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { countLabel } from '../lib/text'
 import Icon from './Icon'
@@ -18,6 +19,10 @@ import { TaskListSkeleton } from './ui/Skeleton'
 interface Props {
   user: User
   onSessionExpired: () => void
+  /** A project was created, changed, closed or deleted. */
+  onChanged?: () => void
+  /** Opens the project's list of tasks. */
+  onOpenTasks?: (project: { id: string; name: string }) => void
 }
 
 /** What the page shows: the list, a project, or the form for a new or existing one. */
@@ -41,7 +46,7 @@ function period(start: string | null, end: string | null): string | null {
  * Projects: larger pieces of work with their own people and groups. Everyone sees the projects they are in, managers
  * also those with people of their department, administrators all. People with the Proiecte role create them.
  */
-export default function Projects({ user, onSessionExpired }: Props) {
+export default function Projects({ user, onSessionExpired, onChanged, onOpenTasks }: Props) {
   const [screen, setScreen] = useState<Screen>({ kind: 'list' })
   const [filter, setFilter] = useState<ProjectFilter>('active')
   const [projects, setProjects] = useState<ProjectListItem[] | null>(null)
@@ -73,6 +78,8 @@ export default function Projects({ user, onSessionExpired }: Props) {
           setScreen({ kind: 'list' })
         }}
         onEdit={(project) => setScreen({ kind: 'form', project })}
+        onChanged={onChanged}
+        onOpenTasks={onOpenTasks}
         onSessionExpired={onSessionExpired}
       />
     )
@@ -82,7 +89,13 @@ export default function Projects({ user, onSessionExpired }: Props) {
       <ProjectForm
         project={screen.project}
         user={user}
-        onDone={(saved) => setScreen(saved ? { kind: 'project', id: saved.id } : screen.project ? { kind: 'project', id: screen.project.id } : { kind: 'list' })}
+        onDone={(saved) => {
+          if (saved) {
+            forgetProject(saved.id)
+            onChanged?.()
+          }
+          setScreen(saved ? { kind: 'project', id: saved.id } : screen.project ? { kind: 'project', id: screen.project.id } : { kind: 'list' })
+        }}
         onSessionExpired={onSessionExpired}
       />
     )
@@ -187,11 +200,13 @@ interface ViewProps {
   id: string
   onBack: (message?: string) => void
   onEdit: (project: ProjectDetail) => void
+  onChanged?: () => void
+  onOpenTasks?: (project: { id: string; name: string }) => void
   onSessionExpired: () => void
 }
 
 /** One project: what it is, who is in it, and for whoever manages it, what can be done with it. */
-function ProjectView({ id, onBack, onEdit, onSessionExpired }: ViewProps) {
+function ProjectView({ id, onBack, onEdit, onChanged, onOpenTasks, onSessionExpired }: ViewProps) {
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -216,6 +231,7 @@ function ProjectView({ id, onBack, onEdit, onSessionExpired }: ViewProps) {
     setError(null)
     try {
       const result = await action()
+      onChanged?.()
       if (result) setProject(result)
       else onBack(after)
     } catch (err) {
@@ -261,8 +277,15 @@ function ProjectView({ id, onBack, onEdit, onSessionExpired }: ViewProps) {
             {when && ` · ${when}`} · {countLabel(project.peopleCount, 'persoană', 'persoane')}
           </p>
         </div>
-        {project.canManage && (
-          <div className="project-actions">
+        <div className="project-actions">
+          {onOpenTasks && (
+            <Button variant="primary" onClick={() => onOpenTasks(project)}>
+              <Icon name="inbox" />
+              Task-urile proiectului
+            </Button>
+          )}
+          {project.canManage && (
+            <>
             <Button onClick={() => onEdit(project)} disabled={busy}>
               <Icon name="edit" />
               Editează
@@ -295,8 +318,9 @@ function ProjectView({ id, onBack, onEdit, onSessionExpired }: ViewProps) {
             >
               <Icon name="trash" />
             </Button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
       {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
 

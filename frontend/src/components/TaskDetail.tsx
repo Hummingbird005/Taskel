@@ -3,6 +3,7 @@ import type { Attachment, AttachmentLimits } from '../api/attachments'
 import { attachmentsApi, checkFiles, DEFAULT_ATTACHMENT_LIMITS, uploadErrorText } from '../api/attachments'
 import { ApiError } from '../api/client'
 import type { GroupListItem } from '../api/groups'
+import type { ProjectListItem, ProjectSummary } from '../api/projects'
 import { tasksApi, type TaskDraft, type TaskItem, type TaskMessage, type TaskPriority, type TaskTarget } from '../api/tasks'
 import type { Reschedule } from '../api/team'
 import { formatDueDate, formatRange } from '../lib/dates'
@@ -62,6 +63,10 @@ interface Props {
   newSince?: string | null
   /** More buttons beside close, e.g. the inbox's mark unread and previous / next. */
   extraTools?: ReactNode
+  /** The projects the creator can move the task to, in the edit form. */
+  projects?: ProjectListItem[]
+  /** Shows the project's tasks: closes the dialog and opens the project's list. */
+  onProjectClick?: (project: ProjectSummary) => void
 }
 
 const PRIORITY_LABEL: Record<TaskPriority, string> = { high: 'Prioritate ridicată', medium: 'Prioritate medie', low: 'Prioritate scăzută' }
@@ -134,6 +139,8 @@ export default function TaskDetail({
   inline = false,
   newSince,
   extraTools,
+  projects,
+  onProjectClick,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const reply = useRef<HTMLTextAreaElement>(null)
@@ -265,7 +272,7 @@ export default function TaskDetail({
       <header className="mail-head">
         <div className="mail-head-text">
           <h2 id="task-detail-title">{task.title}</h2>
-          <MailFacts task={task} today={today} onTagClick={onTagClick} />
+          <MailFacts task={task} today={today} onTagClick={onTagClick} onProjectClick={onProjectClick} />
         </div>
         <div className="detail-tools">
           {mode === 'view' && canWork && (
@@ -315,9 +322,11 @@ export default function TaskDetail({
 
       {mode === 'edit' && actions && (
         <TaskForm
-          initial={{ ...task, ...formTarget(task) }}
+          initial={{ ...task, ...formTarget(task), projectId: task.project?.id ?? null, projectName: task.project?.name }}
           // Only the creator can reassign, so only they are offered the choice.
           canAssign={task.access === 'creator'}
+          projects={projects}
+          projectLocked={!!task.distributedFrom || (task.distributions?.length ?? 0) > 0}
           groups={groups}
           currentUser={currentUser}
           taskId={task.id}
@@ -456,7 +465,17 @@ export default function TaskDetail({
 }
 
 /** One line under the subject: state, due date, level, priority, tags, and who the task is from and with. */
-function MailFacts({ task, today, onTagClick }: { task: TaskItem; today: string; onTagClick?: (tag: string) => void }) {
+function MailFacts({
+  task,
+  today,
+  onTagClick,
+  onProjectClick,
+}: {
+  task: TaskItem
+  today: string
+  onTagClick?: (tag: string) => void
+  onProjectClick?: (project: ProjectSummary) => void
+}) {
   const overdue = isOverdue(task, today)
   const due =
     task.startDate && task.dueDate && task.startDate !== task.dueDate
@@ -496,6 +515,18 @@ function MailFacts({ task, today, onTagClick }: { task: TaskItem; today: string;
         <Icon name="flag" size={14} />
         {PRIORITY_LABEL[task.priority]}
       </span>
+      {task.project &&
+        (onProjectClick ? (
+          <button type="button" className="chip project-chip" onClick={() => onProjectClick(task.project!)} title="Arată task-urile proiectului">
+            <Icon name="folder" size={13} />
+            {task.project.name}
+          </button>
+        ) : (
+          <span className="chip project-chip">
+            <Icon name="folder" size={13} />
+            {task.project.name}
+          </span>
+        ))}
       {task.tags.map((tag) =>
         onTagClick ? (
           <button key={tag} type="button" className="chip tag" onClick={() => onTagClick(tag)} title={`Arată doar #${tag}`}>

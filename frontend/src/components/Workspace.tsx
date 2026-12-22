@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { DEFAULT_DASHBOARD_SETTINGS, dashboardApi, type DashboardSettings } from '../api/dashboard'
 import { attachmentsApi, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from '../api/attachments'
 import { groupsApi, type GroupListItem } from '../api/groups'
+import { projectsApi, type ProjectListItem } from '../api/projects'
 import { tasksApi, type TaskDraft, type TaskItem } from '../api/tasks'
 import { addTask, claimTask, taskActions, type TaskActionContext } from '../lib/taskActions'
 import { rememberPeople } from '../lib/people'
@@ -19,6 +20,7 @@ import {
   isOverdue,
   matchesSearch,
   PAGE_VIEWS,
+  projectCounts,
   sourceOf,
   tagCounts,
   tasksInView,
@@ -125,6 +127,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const paneFits = usePaneFits()
   const [adding, setAdding] = useState(false)
   const [groups, setGroups] = useState<GroupListItem[]>([])
+  // The active projects the user may see; those they are in are offered for new tasks and listed in the sidebar.
+  const [projects, setProjects] = useState<ProjectListItem[]>([])
+  // The open project's tasks, as the server lists them: the user's own and those of the project's other people.
+  const [projectTasks, setProjectTasks] = useState<{ id: string; tasks: TaskItem[] }>({ id: '', tasks: [] })
   const [attachmentLimits, setAttachmentLimits] = useState<AttachmentLimits>(DEFAULT_ATTACHMENT_LIMITS)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [settings, setSettings] = useState<DashboardSettings>(DEFAULT_DASHBOARD_SETTINGS)
@@ -146,10 +152,43 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
       const [loaded, loadedGroups] = await Promise.all([tasksApi.list(), groupsApi.list().catch(() => groups)])
       setTasks(loaded)
       setGroups(loadedGroups)
+      loadProjects()
     } catch (err) {
       handleFailure(err, 'Nu am putut reîncărca task-urile.')
     }
   }
+
+  /** Reads the active projects again, after one was created, changed or closed. */
+  function loadProjects() {
+    projectsApi
+      .list('active')
+      .then(setProjects)
+      .catch(() => {
+        // Without them the sidebar lists no projects and new tasks are offered none; the rest works.
+      })
+  }
+
+  useEffect(loadProjects, [user.id])
+
+  // A project's list asks the server for the tasks of the project's other people, each time it is opened.
+  const openProjectId = view.kind === 'project' ? view.id : ''
+  useEffect(() => {
+    if (!openProjectId) return
+    let cancelled = false
+    tasksApi
+      .ofProject(openProjectId)
+      .then((loaded) => {
+        if (!cancelled) setProjectTasks({ id: openProjectId, tasks: loaded })
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof ApiError && err.status === 401) onSessionExpired()
+        else setError('Nu am putut încărca task-urile proiectului.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [openProjectId, onSessionExpired])
 
   useEffect(() => {
     let cancelled = false
@@ -251,6 +290,17 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   // Tasks waiting on the user's groups, and tasks they passed on and can still read.
   const claimable = useMemo(() => known.filter((t) => t.access === 'group'), [known])
   const forwarded = useMemo(() => known.filter((t) => t.access === 'viewer'), [known])
+  // The open project's tasks: the user's own as kept up to date here, and the others' as the server listed them.
+  const ofProject = useMemo(() => {
+    if (!openProjectId) return []
+    const own = known.filter((t) => t.project?.id === openProjectId)
+    const ownIds = new Set(own.map((t) => t.id))
+    const others = projectTasks.id === openProjectId ? projectTasks.tasks.filter((t) => !ownIds.has(t.id)) : []
+    return [...own, ...others]
+  }, [known, projectTasks, openProjectId])
+  // The projects a task can be put in: the active ones the user is in.
+  const projectChoices = useMemo(() => projects.filter((p) => p.isMember), [projects])
+  const sidebarProjects = useMemo(() => projectCounts(projectChoices, mine), [projectChoices, mine])
 
   const counts = useMemo(() => {
     const open = mine.filter((t) => !t.isCompleted)
@@ -268,10 +318,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const tags = useMemo(() => tagCounts(mine), [mine])
 
   const sections = useMemo(() => {
-    const source = sourceOf(view, { mine, delegated, claimable, forwarded })
+    const source = sourceOf(view, { mine, delegated, claimable, forwarded, project: ofProject })
     const visible = tasksInView(source, view, today).filter((t) => matchesSearch(t, search))
     return groupTasks(visible, sortBy, today)
-  }, [mine, delegated, claimable, forwarded, view, today, search, sortBy])
+  }, [mine, delegated, claimable, forwarded, ofProject, view, today, search, sortBy])
 
   const visibleCount = sections.reduce((sum, group) => sum + group.tasks.length, 0)
   const visibleTasks = useMemo(() => sections.flatMap((group) => group.tasks), [sections])
@@ -279,9 +329,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
   /** Opens a task and marks it read; the thread keeps a line where what is new since the last visit starts. */
   function openTask(id: string) {
-    const task = known.find((t) => t.id === id)
+    const task = known.find((t) => t.id === id) ?? ofProject.find((t) => t.id === id)
     // A task from the archive joins the list while it is worked on, so every action can update it.
-    if (task && !tasks.some((t) => t.id === id)) setTasks((current) => [...current, task])
+    // Another person's project task is only read: it stays out of the user's own lists.
+    if (task && archive.tasks.some((t) => t.id === id) && !tasks.some((t) => t.id === id)) setTasks((current) => [...current, task])
     setOpenId(id)
     setNewSince(task?.inbox?.unread ? task.inbox.readAt : null)
     if (!task) return
@@ -365,6 +416,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     priority: 'medium',
     dueDate: view.kind === 'today' ? today : null,
     tags: view.kind === 'tag' ? [view.tag] : [],
+    projectId: view.kind === 'project' && projectChoices.some((p) => p.id === view.id) ? view.id : null,
   }
   const isDashboard = view.kind === 'dashboard'
   const showsTasks =
@@ -393,6 +445,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
           })
         }
         showHolder={task.access === 'viewer'}
+        showProject={view.kind !== 'project'}
       />
     )
   }
@@ -524,6 +577,8 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         currentUser={user}
         attachmentLimits={attachmentLimits}
         onTagClick={(tag) => selectView({ kind: 'tag', tag })}
+        projects={projectChoices}
+        onProjectClick={(project) => selectView({ kind: 'project', id: project.id, name: project.name })}
         onSessionExpired={onSessionExpired}
         onClose={() => setOpenId(null)}
         inline={inline}
@@ -533,12 +588,22 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     )
   }
 
-  const opened = openId ? (tasks.find((t) => t.id === openId) ?? archive.tasks.find((t) => t.id === openId)) : undefined
+  const opened = openId
+    ? (tasks.find((t) => t.id === openId) ?? archive.tasks.find((t) => t.id === openId) ?? ofProject.find((t) => t.id === openId))
+    : undefined
   const wide = isDashboard || (PAGE_VIEWS.has(view.kind) && view.kind !== 'integrations')
 
   return (
     <div className={sidebarOpen ? 'workspace sidebar-open' : 'workspace'}>
-      <Sidebar user={user} view={view} counts={counts} tags={tags} onSelect={selectView} onLogout={onLogout} />
+      <Sidebar
+        user={user}
+        view={view}
+        counts={counts}
+        tags={tags}
+        projects={sidebarProjects}
+        onSelect={selectView}
+        onLogout={onLogout}
+      />
       <button
         type="button"
         className="sidebar-backdrop"
@@ -641,6 +706,8 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               onGroupsChanged={() => {
                 refresh()
               }}
+              onProjectsChanged={loadProjects}
+              onOpenProject={(project) => selectView({ kind: 'project', id: project.id, name: project.name })}
               onAttachmentLimitChanged={() => {
                 attachmentsApi.limits().then(setAttachmentLimits).catch(() => {})
               }}
@@ -662,6 +729,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         <NewTaskDialog
           initial={composerDefaults}
           groups={groups}
+          projects={projectChoices}
           currentUser={user}
           attachmentLimits={attachmentLimits}
           onSubmit={(draft, files) => addTask(actionContext, draft, files, attachmentLimits)}

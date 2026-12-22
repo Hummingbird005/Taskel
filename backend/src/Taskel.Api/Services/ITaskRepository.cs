@@ -18,6 +18,12 @@ public interface ITaskRepository
     Task<IReadOnlyList<TaskItem>> GetArchiveAsync(Guid userId, DateTime completedBefore, string? search, int limit,
         CancellationToken ct = default);
     /// <summary>The task, tracked for changes, or null when the user cannot reach it.</summary>
+    /// <summary>
+    /// A project's tasks: every open one and those completed since <paramref name="completedSince"/>; with a
+    /// <paramref name="department"/>, only those of that department.
+    /// </summary>
+    Task<IReadOnlyList<TaskItem>> GetProjectTasksAsync(Guid projectId, string? department, DateTime completedSince,
+        CancellationToken ct = default);
     Task<TaskItem?> GetAsync(Guid userId, Guid id, CancellationToken ct = default);
     Task<TaskItem> AddAsync(TaskItem item, CancellationToken ct = default);
     /// <summary>Saves changes made to a task returned by <see cref="GetAsync"/>.</summary>

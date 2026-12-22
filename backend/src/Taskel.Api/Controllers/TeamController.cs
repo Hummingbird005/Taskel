@@ -21,7 +21,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/team")]
 public class TeamController(
     TaskelDbContext db, CurrentUser currentUser, AttachmentStore attachments, TaskNotifier notifier, PriorityLevels levels,
-    ILogger<TeamController> logger)
+    ProjectPeople projects, ILogger<TeamController> logger)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the team's list.</summary>
@@ -199,6 +199,11 @@ public class TeamController(
                 ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
                 return ValidationProblem(ModelState);
             }
+            if (await OutsideProjectAsync(tasks, assignee.Id, ct) is { } refused)
+            {
+                ModelState.AddModelError(nameof(request.AssigneeId), refused);
+                return ValidationProblem(ModelState);
+            }
         }
 
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
@@ -338,6 +343,11 @@ public class TeamController(
             ModelState.AddModelError(nameof(request.CreatorId), "Choose someone in the tasks' department.");
             return ValidationProblem(ModelState);
         }
+        if (await OutsideProjectAsync(tasks, creator.Id, ct) is { } outside)
+        {
+            ModelState.AddModelError(nameof(request.CreatorId), outside);
+            return ValidationProblem(ModelState);
+        }
 
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         await GiveCreatorAsync(db.Tasks.Where(t => ids.Contains(t.Id)), creator.Id, user.Id, note, ct);
@@ -409,11 +419,23 @@ public class TeamController(
 
     private static string DateText(DateOnly? date) => date is { } d ? d.ToString("d MMMM yyyy", Romanian) : "fără termen";
 
+    /// <summary>Why someone cannot take these tasks over, when one of them is in a project they are not in; else null.</summary>
+    private async Task<string?> OutsideProjectAsync(IEnumerable<TaskItem> tasks, Guid userId, CancellationToken ct)
+    {
+        foreach (var projectId in tasks.Where(t => t.ProjectId is not null).Select(t => t.ProjectId!.Value).Distinct())
+        {
+            if (!await projects.IsPersonAsync(projectId, userId, ct))
+                return "Some of these tasks are in a project this person is not in: add them to the project first.";
+        }
+        return null;
+    }
+
     private static IQueryable<TaskItem> WithDetails(IQueryable<TaskItem> tasks) =>
         tasks
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
+            .Include(t => t.Project)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)

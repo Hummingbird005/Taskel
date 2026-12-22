@@ -14,6 +14,8 @@ interface Props {
   onClaim?: () => void
   /** Also say who has the task now, for someone following a task they passed on. */
   showHolder?: boolean
+  /** Shows the task's project; left out in the project's own list, where every task is in it. */
+  showProject?: boolean
   /** Shown in place of the state mark: a checkbox, where tasks are chosen from a list. */
   leading?: ReactNode
 }
@@ -62,7 +64,7 @@ function dueText(task: TaskItem, today: string): string | null {
  * One task in a list: its title, and a line of what matters at a glance. The whole row opens the
  * task; its message and everything else are shown there.
  */
-export default function TaskRow({ task, today, onOpen, onClaim, showHolder = false, leading }: Props) {
+export default function TaskRow({ task, today, onOpen, onClaim, showHolder = false, showProject = true, leading }: Props) {
   const overdue = isOverdue(task, today)
   const dueLabel = dueText(task, today)
   const isCreator = task.access === 'creator'
@@ -89,6 +91,12 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             <span className="chip source-email" title={`Venit pe email de la ${email.name}${email.email && email.email !== email.name ? ` <${email.email}>` : ''}`}>
               <Icon name="mail" size={13} />
               Email · {email.name}
+            </span>
+          )}
+          {showProject && task.project && (
+            <span className="chip project-chip" title={`Proiectul ${task.project.name}`}>
+              <Icon name="folder" size={13} />
+              {task.project.name}
             </span>
           )}
           {task.state === 'waiting' && (

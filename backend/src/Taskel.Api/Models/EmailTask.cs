@@ -29,7 +29,9 @@ public record CreateTaskFromEmailRequest(
     /// <summary>Who to give the email to, for <c>from-email/distribute</c>: user ids, or <c>group:</c> and a group id.</summary>
     [MaxLength(50)] List<string>? Recipients = null,
     /// <summary>Guidance for the people who receive the task.</summary>
-    [StringLength(2000), SafeText(Multiline = true)] string? Instructions = null);
+    [StringLength(2000), SafeText(Multiline = true)] string? Instructions = null,
+    /// <summary>The project the tasks are part of: one you are in, still active. Recipients must be in it.</summary>
+    Guid? ProjectId = null);
 
 /// <param name="TaskIds">The tasks created, one per recipient, in the order given.</param>
 public record DistributedEmailResponse(IReadOnlyList<Guid> TaskIds);

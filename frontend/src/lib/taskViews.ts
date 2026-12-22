@@ -12,6 +12,7 @@ export type View =
   | { kind: 'claimable' }
   | { kind: 'forwarded' }
   | { kind: 'tag'; tag: string }
+  | { kind: 'project'; id: string; name: string }
   | { kind: 'integrations' }
   | { kind: 'team' }
   | { kind: 'teamTasks' }
@@ -60,6 +61,8 @@ export function tasksInView(tasks: TaskItem[], view: View, today: string): TaskI
       return tasks.filter((t) => t.isCompleted)
     case 'tag':
       return tasks.filter((t) => t.tags.includes(view.tag))
+    case 'project':
+      return tasks.filter((t) => t.project?.id === view.id)
     case 'dashboard':
     case 'integrations':
     case 'team':
@@ -152,12 +155,30 @@ export function tagCounts(tasks: TaskItem[]): TagCount[] {
     .sort((a, b) => a.tag.localeCompare(b.tag))
 }
 
-/** The tasks a view draws from: the user's own, or one of the lists of other people's tasks. */
+export interface ProjectCount {
+  id: string
+  name: string
+  open: number
+}
+
+/** The projects the user is in, alphabetically, with their own open tasks in each. */
+export function projectCounts(projects: { id: string; name: string }[], mine: TaskItem[]): ProjectCount[] {
+  return projects
+    .map((p) => ({ id: p.id, name: p.name, open: mine.filter((t) => !t.isCompleted && t.project?.id === p.id).length }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * The tasks a view draws from: the user's own, one of the lists of other people's tasks, or all of a project's
+ * tasks, theirs and those of the project's other people.
+ */
 export function sourceOf(
   view: View,
-  lists: { mine: TaskItem[]; delegated: TaskItem[]; claimable: TaskItem[]; forwarded: TaskItem[] },
+  lists: { mine: TaskItem[]; delegated: TaskItem[]; claimable: TaskItem[]; forwarded: TaskItem[]; project: TaskItem[] },
 ): TaskItem[] {
   switch (view.kind) {
+    case 'project':
+      return lists.project
     case 'delegated':
       return lists.delegated
     case 'claimable':
@@ -198,6 +219,8 @@ export function viewTitle(view: View): string {
       return 'Proiecte'
     case 'tag':
       return view.tag
+    case 'project':
+      return view.name
     case 'integrations':
       return 'Integrări'
     case 'team':
@@ -231,6 +254,8 @@ export function emptyTitle(view: View, searching: boolean): { title: string; ico
       return { title: 'Nimic direcționat', icon: 'forward' }
     case 'tag':
       return { title: 'Etichetă fără task-uri', icon: 'hash' }
+    case 'project':
+      return { title: 'Proiect fără task-uri', icon: 'inbox' }
     default:
       return { title: 'Niciun task', icon: 'inbox' }
   }
@@ -250,6 +275,8 @@ export function viewHint(view: View): string | null {
       return 'Task-uri primite de tine de la altcineva și date mai departe. Nu mai sunt la tine: le poți doar citi, ca să vezi ce s-a întâmplat cu ele.'
     case 'claimable':
       return 'Task-uri date unui grup din care faci parte. Le vede tot grupul, până când unul dintre voi apasă „Preia”.'
+    case 'project':
+      return 'Toate task-urile proiectului, ale tale și ale celorlalți. Pe ale altora le poți doar citi.'
     default:
       return null
   }
@@ -274,6 +301,8 @@ export function emptyMessage(view: View, searching: boolean): string {
       return 'Nu ai dat mai departe niciun task primit de la altcineva.'
     case 'tag':
       return `Niciun task cu eticheta #${view.tag}.`
+    case 'project':
+      return 'Niciun task în acest proiect deocamdată.'
     default:
       return 'Niciun task încă. Adaugă primul mai jos.'
   }

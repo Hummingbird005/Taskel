@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { AttachmentLimits } from '../api/attachments'
 import type { GroupListItem } from '../api/groups'
+import type { ProjectListItem } from '../api/projects'
 import type { TaskDraft } from '../api/tasks'
 import Icon from './Icon'
 import TaskForm from './TaskForm'
@@ -9,6 +10,8 @@ interface Props {
   /** Starting values, e.g. the tag of the view the dialog was opened from. */
   initial: TaskDraft
   groups: GroupListItem[]
+  /** The projects the task can be put in. */
+  projects?: ProjectListItem[]
   currentUser: { id: string }
   attachmentLimits: AttachmentLimits
   /** Creates the task. Resolves to true when it was saved, which closes the dialog. */
@@ -17,7 +20,7 @@ interface Props {
 }
 
 /** The dialog a new task is written in: title, message, dates, priority, tags, who it is for, files. */
-export default function NewTaskDialog({ initial, groups, currentUser, attachmentLimits, onSubmit, onClose }: Props) {
+export default function NewTaskDialog({ initial, groups, projects, currentUser, attachmentLimits, onSubmit, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export default function NewTaskDialog({ initial, groups, currentUser, attachment
         initial={initial}
         canAssign
         groups={groups}
+        projects={projects}
         currentUser={currentUser}
         attachmentLimits={attachmentLimits}
         submitLabel="Adaugă task-ul"

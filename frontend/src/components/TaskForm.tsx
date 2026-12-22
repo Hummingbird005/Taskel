@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkFiles, type AttachmentLimits } from '../api/attachments'
 import type { GroupListItem } from '../api/groups'
+import type { ProjectListItem } from '../api/projects'
 import type { TaskDraft, TaskPriority } from '../api/tasks'
 import { usersApi } from '../api/users'
 import { knownPerson } from '../lib/people'
+import { groupsOfProject, useProject } from '../lib/projectPeople'
 import { describePeriod } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { formatBytes, tasksLabel } from '../lib/text'
@@ -59,6 +61,13 @@ interface Props {
   currentUser?: { id: string }
   /** The task being edited, so it is not counted against itself in that warning. */
   taskId?: string
+  /**
+   * The projects the task can be put in (shown with who it is for). With a project chosen, it can go only to the
+   * project's people and groups.
+   */
+  projects?: ProjectListItem[]
+  /** The task keeps its project, as a distributed task does: shown, not changed. */
+  projectLocked?: boolean
 }
 
 /**
@@ -88,6 +97,8 @@ export default function TaskForm({
   currentUser,
   taskId,
   attachmentLimits,
+  projects = [],
+  projectLocked = false,
 }: Props) {
   const [files, setFiles] = useState<File[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
@@ -100,7 +111,18 @@ export default function TaskForm({
   const [description, setDescription] = useState(initial.description ?? '')
   // Who the task is for: '' for the user themselves, a user id, or a prefixed group id.
   const initialTarget = initial.assigneeId ?? (initial.groupId ? GROUP_PREFIX + initial.groupId : '')
-  const [target, setTarget] = useState(initialTarget)
+  const [chosenTarget, setTarget] = useState(initialTarget)
+  const [projectId, setProjectId] = useState(initial.projectId ?? '')
+  const chosenProject = useProject(projectId)
+  const projectGroups = groupsOfProject(groups, chosenProject)
+  // Someone outside the chosen project cannot get its task: the choice goes back to the creator.
+  const outsideProject =
+    chosenProject !== null &&
+    chosenTarget !== '' &&
+    !(chosenTarget.startsWith(GROUP_PREFIX)
+      ? chosenProject.groups.some((g) => GROUP_PREFIX + g.id === chosenTarget)
+      : chosenProject.people.some((p) => p.id === chosenTarget))
+  const target = outsideProject ? '' : chosenTarget
   const groupId = target.startsWith(GROUP_PREFIX) ? target.slice(GROUP_PREFIX.length) : null
   const assigneeId = groupId ? '' : target
   const [submitting, setSubmitting] = useState(false)
@@ -178,6 +200,7 @@ export default function TaskForm({
       description: description.trim() || null,
       // Only sent when the form offers the choice.
       ...(canAssign ? { assigneeId: assigneeId || null, groupId } : {}),
+      ...(canAssign && !projectLocked ? { projectId: projectId || null } : {}),
     }
     const saved = await onSubmit(draft, files)
     setSubmitting(false)
@@ -193,6 +216,7 @@ export default function TaskForm({
     setLevel(initial.priorityLevel ? String(initial.priorityLevel) : '')
     setTags(initial.tags.join(', '))
     setTarget(initialTarget)
+    setProjectId(initial.projectId ?? '')
     setFiles([])
   }
 
@@ -271,13 +295,35 @@ export default function TaskForm({
   const targetField = canAssign && (
     <TargetPicker
       exclude={currentUser ? [currentUser.id] : undefined}
-      groups={groups}
+      groups={projectGroups}
+      people={chosenProject?.people}
       value={target}
       onChange={(next) => change(setTarget, next)}
       label="Alocat către"
       placeholder="Eu"
       emptyLabel="Eu"
     />
+  )
+  // The projects offered: those the user can put tasks in, and the one the task is already in.
+  const projectOptions: { id: string; name: string }[] = [...projects]
+  if (initial.projectId && !projectOptions.some((p) => p.id === initial.projectId)) {
+    projectOptions.push({ id: initial.projectId, name: initial.projectName ?? 'Proiectul task-ului' })
+  }
+  const projectField = canAssign && (projectOptions.length > 0 || projectLocked) && (
+    <select
+      value={projectId}
+      disabled={projectLocked}
+      title={projectLocked ? 'Un task distribuit își păstrează proiectul.' : undefined}
+      onChange={(e) => change(setProjectId, e.target.value)}
+      aria-label="Proiect"
+    >
+      <option value="">Fără proiect</option>
+      {projectOptions.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   )
   const fileList = files.length > 0 && (
     <ul className="composer-files">
@@ -362,10 +408,21 @@ export default function TaskForm({
           {tagsField}
         </label>
       </div>
-      {targetField && (
-        <div className="field">
-          <span>Alocat către</span>
-          {targetField}
+      {(projectField || targetField) && (
+        <div className={projectField && targetField ? 'task-form-target' : undefined}>
+          {projectField && (
+            <label className="field">
+              <span>Proiect</span>
+              {projectField}
+            </label>
+          )}
+          {targetField && (
+            <div className="field">
+              <span>Alocat către</span>
+              {targetField}
+              {chosenProject && <small className="muted">Doar oamenii și grupurile proiectului.</small>}
+            </div>
+          )}
         </div>
       )}
       {messages}
