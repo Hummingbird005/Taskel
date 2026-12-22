@@ -65,6 +65,19 @@ function taskFromLink(): string | null {
 }
 
 /**
+ * Whether the address asks for the team's "De realocat" list (`?view=reassign`), as the email about a colleague's move
+ * gives it. Read once, like `?task=`.
+ */
+function reassignFromLink(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('view') !== 'reassign') return false
+  params.delete('view')
+  const rest = params.toString()
+  window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
+  return true
+}
+
+/**
  * Completed tasks older than the list's, loaded on demand at the end of Finalizate, a page at a time. `query` is the
  * search they were loaded for; `next` is where the next page starts, null when there is none.
  */
@@ -98,7 +111,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [archive, setArchive] = useState<Archive>(EMPTY_ARCHIVE)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState<View>({ kind: 'dashboard' })
+  const [reassignLinked] = useState(reassignFromLink)
+  const [view, setView] = useState<View>(() =>
+    reassignLinked && user.role !== 'user' ? { kind: 'team' } : { kind: 'dashboard' },
+  )
   const [sortBy, setSortBy] = useState<SortBy>('dueDate')
   const [search, setSearch] = useState('')
   // The task opened in its dialog. Looked up in `tasks` on each render, so the dialog shows every change.
@@ -628,6 +644,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               onAttachmentLimitChanged={() => {
                 attachmentsApi.limits().then(setAttachmentLimits).catch(() => {})
               }}
+              teamTab={reassignLinked ? 'reassign' : undefined}
             />
           ) : (
             <>

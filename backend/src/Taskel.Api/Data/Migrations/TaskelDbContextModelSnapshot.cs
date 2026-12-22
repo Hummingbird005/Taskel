@@ -311,6 +311,12 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<int?>("PriorityLevel")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ReassignFromId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReassignSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SourceEmailAddress")
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
@@ -354,6 +360,9 @@ namespace Taskel.Api.Data.Migrations
                     b.HasIndex("GroupId");
 
                     b.HasIndex("ParentTaskId");
+
+                    b.HasIndex("ReassignFromId")
+                        .HasFilter("\"ReassignFromId\" IS NOT NULL");
 
                     b.HasIndex("UserId", "CreatedAt");
 
@@ -419,6 +428,24 @@ namespace Taskel.Api.Data.Migrations
                     b.HasIndex("TaskId");
 
                     b.ToTable("task_reads", (string)null);
+                });
+
+            modelBuilder.Entity("Taskel.Api.Models.TaskRevocation", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "TaskId");
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("task_revocations", (string)null);
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.User", b =>
@@ -609,6 +636,11 @@ namespace Taskel.Api.Data.Migrations
                         .HasForeignKey("ParentTaskId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Taskel.Api.Models.User", "ReassignFrom")
+                        .WithMany()
+                        .HasForeignKey("ReassignFromId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Taskel.Api.Models.User", "Owner")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -622,6 +654,8 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("ParentTask");
+
+                    b.Navigation("ReassignFrom");
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.TaskMessage", b =>
@@ -648,6 +682,21 @@ namespace Taskel.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.TaskRead", b =>
+                {
+                    b.HasOne("Taskel.Api.Models.TaskItem", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Taskel.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Taskel.Api.Models.TaskRevocation", b =>
                 {
                     b.HasOne("Taskel.Api.Models.TaskItem", null)
                         .WithMany()

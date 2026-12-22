@@ -109,6 +109,96 @@ public class TeamController(
         return Ok(TaskResponse.From(task, TaskAccess.Viewer));
     }
 
+    /// <summary>
+    /// The department's <b>De realocat</b> list: the open tasks people held when they moved to another department,
+    /// oldest first. Nobody works on them until a manager gives them to someone (<see cref="Reassign"/>).
+    /// </summary>
+    /// <param name="department">The department to show. Managers may only name their own.</param>
+    [HttpGet("reassign")]
+    public async Task<ActionResult<IEnumerable<ReassignEntry>>> GetToReassign(
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department, CancellationToken ct)
+    {
+        var (error, shown) = await DepartmentToShowAsync(department, ct);
+        if (error is not null) return error;
+        if (shown is null) return Ok(Array.Empty<ReassignEntry>());
+
+        var ids = await WaitingIn(shown).Select(t => t.Id).ToListAsync(ct);
+        var tasks = await WithDetails(db.Tasks.AsNoTracking().Include(t => t.ReassignFrom))
+            .Where(t => ids.Contains(t.Id))
+            .OrderBy(t => t.ReassignSince).ThenBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.CreatedAt)
+            .ToListAsync(ct);
+        return Ok(tasks.Select(t => new ReassignEntry(
+            TaskResponse.From(t, TaskAccess.Viewer), UserSummary.From(t.ReassignFrom!), t.ReassignFrom!.Department, t.ReassignSince!.Value)));
+    }
+
+    /// <summary>
+    /// Gives tasks from the <b>De realocat</b> list to one person of the department (an administrator: anyone). Each
+    /// task's history records who gave it, from whom and to whom; the person is told by email. All or nothing: a task
+    /// no longer waiting, or of another department, stops the whole request.
+    /// </summary>
+    [HttpPost("reassign")]
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> Reassign(ReassignRequest request, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return Unauthorized();
+        var (user, role) = me.Value;
+        if (role == UserRole.User) return NotAManager();
+
+        var ids = request.TaskIds.Distinct().ToList();
+        var tasks = await WithDetails(db.Tasks.Include(t => t.ReassignFrom)).Where(t => ids.Contains(t.Id)).ToListAsync(ct);
+        if (tasks.Count != ids.Count) return NotFound();
+        if (role != UserRole.Admin && tasks.Any(t => !SameDepartment(t.Department, user.Department))) return OtherDepartment();
+        if (tasks.Any(t => t.ReassignFromId is null || t.IsCompleted))
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Some of these tasks are no longer waiting to be reassigned: reload the list.");
+
+        var assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId, ct);
+        if (assignee is null)
+        {
+            ModelState.AddModelError(nameof(request.AssigneeId), "The user does not exist.");
+            return ValidationProblem(ModelState);
+        }
+        // A manager gives work within the department: to someone in it, as it is now.
+        var department = tasks[0].Department;
+        if (tasks.Any(t => !SameDepartment(t.Department, department))
+            || (role != UserRole.Admin && !SameDepartment(assignee.Department, user.Department)))
+        {
+            ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
+            return ValidationProblem(ModelState);
+        }
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        var assigneeName = assignee.DisplayName ?? assignee.Email;
+        foreach (var task in tasks)
+        {
+            var fromName = task.ReassignFrom!.DisplayName ?? task.ReassignFrom.Email;
+            task.AssigneeId = assignee.Id;
+            task.GroupId = null;
+            task.WaitingReason = null;
+            task.WaitingSince = null;
+            var text = $"De la {fromName}, care s-a mutat în alt departament, la {assigneeName}";
+            db.TaskMessages.Add(new TaskMessage
+            {
+                TaskId = task.Id, AuthorId = user.Id, Kind = TaskMessageKind.Reassigned,
+                Text = note is null ? text : $"{text}\nMesaj: {note}"
+            });
+            await levels.FitOrDropAsync(task, ct);
+        }
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("{Manager} reassigned {Count} tasks to {Assignee}", user.Id, tasks.Count, assignee.Id);
+
+        foreach (var task in tasks)
+        {
+            await db.Entry(task).Reference(t => t.Assignee).LoadAsync(ct);
+            await notifier.TaskReceivedAsync(task, user.Id, TaskNotificationReason.Reassigned, note, ct);
+        }
+        return Ok(tasks.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
+    }
+
+    /// <summary>The open tasks of a department waiting to be reassigned.</summary>
+    private IQueryable<TaskItem> WaitingIn(string department) =>
+        db.Tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && Like.Lower(t.Department) == Like.Lower(department));
+
     private static string LevelText(int? level) => level is { } l ? l.ToString(System.Globalization.CultureInfo.InvariantCulture) : "fără nivel";
 
     private static readonly System.Globalization.CultureInfo Romanian = System.Globalization.CultureInfo.GetCultureInfo("ro-RO");
@@ -148,6 +238,7 @@ public class TeamController(
         if (role == UserRole.Admin) departments = await AllDepartmentsAsync(ct);
         else departments = user.Department is null ? [] : [user.Department];
         if (requested is null) return Ok(new TeamResponse(null, departments, [], TeamStats.Empty));
+        var toReassign = await WaitingIn(requested).CountAsync(ct);
 
         var people = await db.Users.AsNoTracking()
             .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
@@ -170,7 +261,7 @@ public class TeamController(
         // Show the department as it is written on the accounts, not as it was typed in the query.
         var name = people.Select(p => p.Department).FirstOrDefault() ?? requested;
         // The totals count every task of the department, also what people who have since moved completed here.
-        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now)));
+        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now), toReassign));
     }
 
     /// <summary>

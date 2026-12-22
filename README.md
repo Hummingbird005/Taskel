@@ -211,6 +211,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/team/members/{id}/tasks` | manager | A person's tasks in the department, read only: open, and completed in the last 30 days |
 | GET    | `/api/team/archive`  | manager | The department's completed tasks, 50 at a time, newest first (`person`, `before`, `search`) |
 | GET    | `/api/team/archive/people` | manager | Whose work the archive holds: the department's people and those who moved |
+| GET    | `/api/team/reassign` | manager | **De realocat**: open tasks left by people who moved to another department |
+| POST   | `/api/team/reassign` | manager | Gives waiting tasks (`taskIds`) to one person of the department (`assigneeId`), with an optional `note` |
 | GET    | `/api/team/tasks`    | manager | Every task of the department's people: open, and completed in the last 14 days |
 | PUT    | `/api/team/tasks/{taskId}/schedule` | manager | Move a team member's task to another day or level, with a reason |
 | GET    | `/api/admin/users`   | admin | Accounts with their role and department      |
@@ -607,9 +609,21 @@ date; a value more than a day away from the server's is ignored.
 for reading: the open ones and those completed in the last 30 days.
 
 **Which department a task belongs to.** Each task belongs to the department of the person responsible for it (its
-assignee, else its creator). While it is open it follows that person, also when they move to another department;
-once completed it stays in the department it was completed in. The team screens count by it, so the work done in a
+assignee, else its creator). Once completed it stays in the department it was completed in. The team screens count by it, so the work done in a
 department stays there when people move. The totals include what people who have since moved completed there.
+
+**Moving to another department.** When a person's department changes from one to another (on the **Utilizatori**
+screen, which asks first, or at a sign-in through Active Directory or Keycloak), everything they had stays behind:
+
+- they no longer see any task they had, completed ones included, and are no longer emailed about them;
+- the open tasks they held wait in the old department's **Echipă → De realocat** list, and its managers (the
+  administrators, when it has none) are emailed;
+- they leave the groups made in Taskel (directory groups follow the directory).
+
+The manager gives the tasks to someone in the department, one or several at a time, with an optional message
+(`POST /api/team/reassign`; administrators may give them to anyone). The task's history records who gave it, from
+whom and to whom, and the new holder is emailed. A first department, or the same one written differently, is not a
+move: the open tasks simply go with the person.
 
 **The department's archive** (**Echipă → Arhivă**, `GET /api/team/archive`) lists everything completed in the
 department, newest first, 50 at a time (`next`, passed back as `before`), also by people who have moved to another

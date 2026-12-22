@@ -14,11 +14,16 @@ import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
 import TeamArchive from './TeamArchive'
 import TeamCalendar from './TeamCalendar'
+import TeamReassign from './TeamReassign'
+
+export type TeamTab = 'load' | 'calendar' | 'archive' | 'reassign'
 
 interface Props {
   user: User
   today: string
   onSessionExpired: () => void
+  /** The tab to open with: "De realocat" from the link in the email about a colleague's move. */
+  initialTab?: TeamTab
 }
 
 type MemberTasks = { status: 'loading' } | { status: 'error' } | { status: 'ready'; tasks: TaskItem[] }
@@ -34,13 +39,13 @@ function noTeamText(isAdmin: boolean, hasDepartments: boolean): string {
     : 'Niciun utilizator nu are încă un departament. Setează departamentele din „Utilizatori”.'
 }
 
-export default function Team({ user, today, onSessionExpired }: Props) {
+export default function Team({ user, today, onSessionExpired, initialTab = 'load' }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
   const [department, setDepartment] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openMember, setOpenMember] = useState<string | null>(null)
   const [memberTasks, setMemberTasks] = useState<MemberTasks>({ status: 'loading' })
-  const [tab, setTab] = useState<'load' | 'calendar' | 'archive'>('load')
+  const [tab, setTab] = useState<TeamTab>(initialTab)
 
   useEffect(() => {
     let cancelled = false
@@ -159,14 +164,47 @@ export default function Team({ user, today, onSessionExpired }: Props) {
           <Icon name="checkCircle" />
           Arhivă
         </button>
+        {(team.toReassign > 0 || tab === 'reassign') && (
+          <button type="button" role="tab" aria-selected={tab === 'reassign'} onClick={() => setTab('reassign')}>
+            <Icon name="forward" />
+            De realocat
+            {team.toReassign > 0 && (
+              <span className="tab-count" aria-label={`, ${tasksLabel(team.toReassign)}`}>
+                {team.toReassign}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {tab === 'calendar' ? (
         <TeamCalendar department={team.department} today={today} onSessionExpired={onSessionExpired} />
+      ) : tab === 'reassign' ? (
+        <TeamReassign
+          key={team.department}
+          department={team.department}
+          members={members}
+          today={today}
+          onSessionExpired={onSessionExpired}
+          onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassign: count } : prev))}
+        />
       ) : tab === 'archive' ? (
         <TeamArchive key={team.department} department={team.department} today={today} onSessionExpired={onSessionExpired} />
       ) : (
         <>
+          {team.toReassign > 0 && (
+            <div className="reassign-notice" role="status">
+              <Icon name="forward" />
+              <span>
+                {team.toReassign === 1
+                  ? 'Un task al unui coleg mutat în alt departament așteaptă să-l dai cuiva.'
+                  : `${tasksLabel(team.toReassign)} ale colegilor mutați în alt departament așteaptă să le dai cuiva.`}
+              </span>
+              <button type="button" className="link" onClick={() => setTab('reassign')}>
+                Vezi lista
+              </button>
+            </div>
+          )}
           <div className="stats">
             {tile('Deschise', totals.open, 'inbox')}
             {tile('Întârziate', totals.overdue, 'alert', totals.overdue > 0 ? 'danger' : undefined)}

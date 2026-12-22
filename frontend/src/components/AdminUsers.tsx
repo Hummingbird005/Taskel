@@ -55,6 +55,25 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       setError(invalid)
       return
     }
+    // Another department is a move: the person loses what they had, and their open tasks wait for the old manager.
+    const from = account.department?.trim()
+    const to = department.trim()
+    if (from && from.toLocaleLowerCase('ro') !== to.toLocaleLowerCase('ro')) {
+      const where = to ? `în ${to}` : 'fără departament'
+      const ok = window.confirm(
+        `Muți ${account.displayName} din ${from} ${where}?\n\n` +
+          `Nu va mai vedea task-urile pe care le are acum, nici pe cele finalizate. Cele deschise ajung la managerul din ${from}, ` +
+          `în Echipă → De realocat. Ce a rezolvat rămâne în arhiva departamentului ${from}.`,
+      )
+      if (!ok) {
+        setDrafts((prev) => {
+          const next = { ...prev }
+          delete next[account.id]
+          return next
+        })
+        return
+      }
+    }
     try {
       const updated = await adminApi.updateUser(account.id, role, department.trim() || null)
       setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? null)

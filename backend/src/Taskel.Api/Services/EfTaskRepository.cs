@@ -22,7 +22,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
 
     /// <summary>
     /// The ids of the tasks a user can reach, as a union of four lookups that each use an index: created by them,
-    /// assigned to them, waiting unclaimed on one of their groups, passed on by them. Written as one condition with
+    /// assigned to them, waiting unclaimed on one of their groups, passed on by them; less those revoked by a move. Written as one condition with
     /// OR, the same rule made PostgreSQL read every task in the table on each request.
     /// </summary>
     private IQueryable<Guid> VisibleIds(Guid userId) =>
@@ -32,7 +32,9 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
                    join m in db.GroupMembers on t.GroupId equals (Guid?)m.GroupId
                    where m.UserId == userId && t.AssigneeId == null
                    select t.Id)
-            .Union(db.TaskForwards.Where(f => f.FromUserId == userId).Select(f => f.TaskId));
+            .Union(db.TaskForwards.Where(f => f.FromUserId == userId).Select(f => f.TaskId))
+            // Less what they left behind when they moved to another department.
+            .Except(db.TaskRevocations.Where(r => r.UserId == userId).Select(r => r.TaskId));
 
     private IQueryable<TaskItem> VisibleTo(Guid userId)
     {

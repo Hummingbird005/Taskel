@@ -28,7 +28,12 @@ public enum TaskMessageKind
     /// Someone working on the task sent an answer without completing it: by email (<see cref="TaskMessage.SentTo"/>),
     /// to whoever distributed it, or to whoever gave it to them.
     /// </summary>
-    Replied
+    Replied,
+    /// <summary>
+    /// A manager gave the task to someone else, after the person holding it moved to another department; the text
+    /// says from whom to whom.
+    /// </summary>
+    Reassigned
 }
 
 /// <summary>

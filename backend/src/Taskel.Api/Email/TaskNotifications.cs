@@ -85,7 +85,9 @@ public enum TaskNotificationReason
     /// <summary>A manager moved the due date of a task the person is responsible for.</summary>
     DueDateChanged,
     /// <summary>A manager moved a task the person is responsible for to another day or level.</summary>
-    Rescheduled
+    Rescheduled,
+    /// <summary>A manager gave the person a task left by someone who moved to another department.</summary>
+    Reassigned
 }
 
 /// <summary>Tells people by email that a task reached them, directly or through one of their groups.</summary>
@@ -116,7 +118,9 @@ public class TaskNotifier(
             var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == actorId, ct);
             if (actor is null) return;
 
-            foreach (var recipient in recipients.Where(u => u.Id != actorId && u.EmailNotifications))
+            // Nobody is told about a task they lost when they moved to another department.
+            var revoked = await db.TaskRevocations.Where(r => r.TaskId == task.Id).Select(r => r.UserId).ToListAsync(ct);
+            foreach (var recipient in recipients.Where(u => u.Id != actorId && u.EmailNotifications && !revoked.Contains(u.Id)))
             {
                 var message = Compose(task, recipient, actor, group, reason, note, settings.Notifications.PublicUrl);
                 if (!queue.TryEnqueue(message))
@@ -146,6 +150,7 @@ public class TaskNotifier(
             var recipient = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == recipientId, ct);
             var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == actorId, ct);
             if (recipient is null || actor is null || !recipient.EmailNotifications) return;
+            if (await db.TaskRevocations.AnyAsync(r => r.TaskId == task.Id && r.UserId == recipientId, ct)) return;
             if (!queue.TryEnqueue(Compose(task, recipient, actor, null, reason, note, settings.Notifications.PublicUrl)))
                 logger.LogWarning("The notification queue is full; a task notification was dropped");
         }
@@ -301,6 +306,7 @@ public class TaskNotifier(
         TaskNotificationReason.Closed => "Închis",
         TaskNotificationReason.DueDateChanged => "Termen schimbat",
         TaskNotificationReason.Rescheduled => "Replanificat",
+        TaskNotificationReason.Reassigned => "Realocat",
         _ => "Task nou"
     };
 
@@ -316,6 +322,7 @@ public class TaskNotifier(
             case TaskNotificationReason.Closed: return $"Task închis: {task.Title}";
             case TaskNotificationReason.DueDateChanged: return $"Termen schimbat: {task.Title}";
             case TaskNotificationReason.Rescheduled: return $"Task replanificat: {task.Title}";
+            case TaskNotificationReason.Reassigned: return $"Task realocat ție: {task.Title}";
         }
         return group is not null ? $"Task pentru grupul {group.Name}: {task.Title}" : $"Task nou: {task.Title}";
     }
@@ -340,6 +347,8 @@ public class TaskNotifier(
                 return "ți-a schimbat termenul unui task de care răspunzi.";
             case TaskNotificationReason.Rescheduled:
                 return "ți-a replanificat un task de care răspunzi.";
+            case TaskNotificationReason.Reassigned:
+                return "ți-a dat un task rămas de la un coleg care s-a mutat în alt departament. De acum răspunzi tu de el.";
             case TaskNotificationReason.Distributed:
                 return group is null
                     ? "ți-a distribuit un task în Taskel. Când îl finalizezi, răspunsul tău ajunge înapoi la această persoană."

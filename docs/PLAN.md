@@ -171,14 +171,18 @@ What a manager needs when someone moves to another department or leaves the orga
   those they hold in the manager's department (open, and completed in the last 30 days).
 - **Echipă → Arhivă**: the department's completed tasks, 50 at a time, with search and a filter by person, including
   people who moved (shown with the department they are in now). `GET /api/team/archive`, `/api/team/archive/people`.
-- Until PR 16, open tasks follow a person who changes department.
+- Until PR 16, open tasks follow a person who changes department (PR 16 replaces this).
 
-## PR 16 · Moving to another department (planned)
+## PR 16 · Moving to another department (branch feature/department-moves)
 
-- Access withdrawn: the person no longer sees any task they had before the move; notifications for them stop.
-  Removed from application groups.
-- The **De realocat** queue for the old department's managers, reassignment one by one or all at once, an email to
-  the managers, and a "Realocat de manager" step in the task's history.
+- Done in the database context, so every path that changes a department (Utilizatori, AD and Keycloak sign-in) goes
+  through it: `task_revocations` withdraws access to every task the person had, completed ones included, and their
+  notifications; they leave app groups; their open tasks get `ReassignFromId` and stay in the old department.
+- **Echipă → De realocat** (with a count on the tab and a notice on Încărcare): grouped by person, chosen one by one or
+  all at once, given to someone in the department with an optional message. `GET`/`POST /api/team/reassign`.
+- Email to the old department's managers (administrators when it has none), linking to `/?view=reassign`; email to
+  the new holder; a **Realocat** step in the task's history. The Utilizatori screen asks before a move.
+- A first department or a case-only change is not a move.
 
 ## PR 17 · Leaving the organization (planned)
 

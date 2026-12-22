@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TaskItem } from '../api/tasks'
 import { formatDueDate, formatRange } from '../lib/dates'
 import { emailOrigin, isUnread } from '../lib/inbox'
@@ -13,6 +14,8 @@ interface Props {
   onClaim?: () => void
   /** Also say who has the task now, for someone following a task they passed on. */
   showHolder?: boolean
+  /** Shown in place of the state mark: a checkbox, where tasks are chosen from a list. */
+  leading?: ReactNode
 }
 
 /** The state of a task as a small symbol: an empty circle, a clock for on hold, a green tick for done. */
@@ -59,7 +62,7 @@ function dueText(task: TaskItem, today: string): string | null {
  * One task in a list: its title, and a line of what matters at a glance. The whole row opens the
  * task; its message and everything else are shown there.
  */
-export default function TaskRow({ task, today, onOpen, onClaim, showHolder = false }: Props) {
+export default function TaskRow({ task, today, onOpen, onClaim, showHolder = false, leading }: Props) {
   const overdue = isOverdue(task, today)
   const dueLabel = dueText(task, today)
   const isCreator = task.access === 'creator'
@@ -70,7 +73,7 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
 
   return (
     <li className={`task task-row state-${task.state}${email ? ' from-email' : ''}${unread ? ' unread' : ''}`}>
-      <StateMark task={task} />
+      {leading ?? <StateMark task={task} />}
       <div className="task-body">
         <button type="button" className="task-open" onClick={onOpen}>
           {task.priorityLevel != null && !task.isCompleted && (

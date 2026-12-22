@@ -27,6 +27,19 @@ export interface Team {
   departments: string[]
   members: TeamMember[]
   totals: TeamStats
+  /** Open tasks left by people who moved to another department, waiting for the manager. */
+  toReassign: number
+}
+
+/** A task waiting in the department's "De realocat" list. */
+export interface ReassignEntry {
+  task: TaskItem
+  /** Who held it when they moved. */
+  from: UserSummary
+  /** The department they are in now (null: none). */
+  nowIn: string | null
+  /** When it joined the list. */
+  since: string
 }
 
 /** A task as placed on the team calendar. */
@@ -106,6 +119,15 @@ export const teamApi = {
     if (options.search?.trim()) query.set('search', options.search.trim())
     return request<TaskArchivePage>(`/team/archive?${query}`)
   },
+  /** The open tasks left by people who moved to another department, oldest first. */
+  toReassign: (department: string | null) =>
+    request<ReassignEntry[]>(`/team/reassign${department ? `?${new URLSearchParams({ department })}` : ''}`),
+  /** Gives waiting tasks to one person of the department, with a message for them (optional). */
+  reassign: (taskIds: string[], assigneeId: string, note: string) =>
+    request<TaskItem[]>('/team/reassign', {
+      method: 'POST',
+      body: JSON.stringify({ taskIds, assigneeId, note: note.trim() || null }),
+    }),
   /** Whose work the archive holds: the department's people, and those who have since moved. */
   archivePeople: (department: string | null) =>
     request<ArchivePerson[]>(`/team/archive/people${department ? `?${new URLSearchParams({ department })}` : ''}`),

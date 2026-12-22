@@ -1906,3 +1906,34 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .team-archive-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
 .team-archive .team-archive-search { flex: 1 1 240px; width: auto; max-width: 420px; }
 .team-archive .archive-more, .team-archive .archive-end { margin-top: 0; }
+
+/* ---------- Team: De realocat ---------- */
+.team .tabs { overflow-x: auto; scrollbar-width: none; }
+.team .tabs button { white-space: nowrap; flex-shrink: 0; }
+.tab-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 600;
+}
+.reassign-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--accent-soft); color: var(--text);
+}
+.reassign-notice > .icon-svg { color: var(--accent); flex-shrink: 0; }
+.reassign-notice > span { flex: 1 1 240px; }
+.team-reassign { display: flex; flex-direction: column; gap: var(--s5); }
+.reassign-group { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s2); }
+.reassign-group-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s2) var(--s4); }
+.reassign-group-head h3 { font-size: var(--fs-lg); }
+.reassign-group-head p { margin-top: 2px; font-size: var(--fs-sm); }
+.reassign-check { position: relative; z-index: 1; width: 18px; height: 18px; margin: 2px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+.reassign-bar {
+  position: sticky; bottom: var(--s3); z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+.reassign-bar label { min-width: 0; }
+.reassign-bar .reassign-to { flex: 0 1 280px; }
+.reassign-bar .reassign-note { flex: 1 1 220px; }
+.reassign-bar .reassign-count { align-self: center; font-weight: 600; flex: 1 0 100%; }
+@media (min-width: 900px) { .reassign-bar .reassign-count { flex: 0 0 auto; } }
+@media (max-width: 640px) { .reassign-bar { position: static; } .reassign-bar label { flex: 1 1 100%; } }
