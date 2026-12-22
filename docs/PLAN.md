@@ -194,11 +194,15 @@ What a manager needs when someone moves to another department or leaves the orga
   administrators' list when they had no department (shown under Echipă). Email to the managers.
 - Also fixes the workload count of PR 16 for assigned tasks with a due date.
 
-## PR 18 · Periodic Active Directory sync (planned)
+## PR 18 · Periodic Active Directory sync (branch feature/ad-sync)
 
-- A read-only service account (password kept encrypted), a run every few hours and **Sincronizează acum**; moves
-  and leaves found go through PRs 16 and 17; the safety limit; the last run's result on the settings screen. A
-  department changed at sign-in goes through the same move.
+- A service account that reads the directory (password kept encrypted), a run every N hours and
+  **Sincronizează acum**; all users under the Base DN read a page at a time.
+- Name, email, role, groups and department follow the directory; moves and departures found go through PRs 16
+  and 17. Deleted, disabled or out-of-group accounts leave; those the sync deactivated come back by themselves.
+- The safety limit: above it nothing changes and the run shows what it found, with **Aplică totuși**.
+- The state on the settings screen: last run, next run, the limit, the last 10 runs.
+- Checked against a Samba AD domain controller (1,200 accounts, three pages).
 
 ## For every PR
 

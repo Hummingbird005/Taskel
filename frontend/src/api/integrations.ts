@@ -50,10 +50,56 @@ export interface DirectorySettings {
   syncGroups: boolean
   groupsBaseDn: string | null
   timeoutSeconds: number
+  /** The periodic sync runs on its own, every `syncIntervalHours`. */
+  syncEnabled: boolean
+  /** The service account the sync reads the directory with. */
+  syncUsername: string | null
+  syncIntervalHours: number
+  /** The safety limit: a run that would move or deactivate more than this share of the accounts waits. */
+  syncMaxChangesPercent: number
   status: IntegrationStatus
 }
 
-export type DirectorySettingsForm = Omit<DirectorySettings, 'status'>
+/** The service account's password as the form says: null keeps it, '' drops the saved one. */
+export type DirectorySettingsForm = Omit<DirectorySettings, 'status'> & { syncPassword: string | null }
+
+export type DirectorySyncOutcome = 'running' | 'succeeded' | 'blocked' | 'failed'
+
+/** A move (`to` set) or a departure (`reason`: missing, disabled, not-in-group) a sync found. */
+export interface DirectorySyncChange {
+  userId: string
+  name: string
+  from: string | null
+  to: string | null
+  reason: string | null
+}
+
+export interface DirectorySyncRun {
+  id: string
+  startedAt: string
+  finishedAt: string | null
+  trigger: 'scheduled' | 'manual'
+  startedBy: string | null
+  outcome: DirectorySyncOutcome
+  checked: number
+  updated: number
+  moved: number
+  left: number
+  reactivated: number
+  message: string | null
+  changes: DirectorySyncChange[]
+}
+
+export interface DirectorySyncStatus {
+  /** Sign-in and the service account are set up. */
+  ready: boolean
+  scheduled: boolean
+  nextRunAt: string | null
+  /** How many moves and departures a run applies on its own now. */
+  limit: number
+  /** The last runs, newest first. */
+  runs: DirectorySyncRun[]
+}
 
 export interface DirectoryTestResult {
   signedIn: boolean
@@ -126,6 +172,9 @@ export const integrationsApi = {
   resetDirectory: () => request<DirectorySettings>(`${base}/directory`, json('DELETE')),
   testDirectory: (form: DirectorySettingsForm, username: string, password: string) =>
     request<DirectoryTestResult>(`${base}/directory/test`, json('POST', { settings: form, username, password })),
+  directorySync: () => request<DirectorySyncStatus>(`${base}/directory/sync`),
+  /** Runs the sync now; `force` applies what a blocked run found. */
+  runDirectorySync: (force = false) => request<DirectorySyncRun>(`${base}/directory/sync`, json('POST', { force })),
 
   keycloak: () => request<KeycloakSettings>(`${base}/keycloak`),
   saveKeycloak: (form: KeycloakSettingsForm) => request<KeycloakSettings>(`${base}/keycloak`, json('PUT', form)),

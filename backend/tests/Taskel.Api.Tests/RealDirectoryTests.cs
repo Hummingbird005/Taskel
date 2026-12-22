@@ -15,7 +15,8 @@ namespace Taskel.Api.Tests;
 /// "Ion Popescu", department "Vânzări", member of "Taskel Users" and "Taskel Managers"),
 /// maria.ionescu / Domain-Pass-2 (mail set, department "Vânzări", in neither group),
 /// fara.email / Domain-Pass-3 (no mail or department attribute), dezactivat / Domain-Pass-4
-/// (disabled), and an empty or unrelated group "Taskel Admins".
+/// (disabled), and an empty or unrelated group "Taskel Admins". The sync tests also need a service account:
+/// <c>TASKEL_TEST_AD_SYNC_USER</c> and <c>TASKEL_TEST_AD_SYNC_PASSWORD</c>.
 /// </summary>
 public sealed class DirectoryFactAttribute : FactAttribute
 {
@@ -161,5 +162,45 @@ public class RealDirectoryTests
         });
 
         Assert.NotNull(await authenticator.AuthenticateAsync("ion.popescu", "Domain-Pass-1"));
+    }
+
+    private static LdapWithSettings CreateForSync(Action<DirectoryOptions>? configure = null) => Create(o =>
+    {
+        o.SyncUsername = Env("TASKEL_TEST_AD_SYNC_USER", "svc-taskel");
+        o.SyncPassword = Env("TASKEL_TEST_AD_SYNC_PASSWORD", "");
+        configure?.Invoke(o);
+    });
+
+    [DirectoryFact]
+    public async Task The_Sync_Reads_Every_Account_With_Its_State()
+    {
+        var accounts = await CreateForSync(o =>
+        {
+            o.RequiredGroupDn = $"CN=Taskel Users,CN=Users,{BaseDn}";
+            o.ManagerGroupDn = $"CN=Taskel Managers,CN=Users,{BaseDn}";
+        }).ReadAccountsAsync();
+
+        var ion = Assert.Single(accounts, a => a.User?.Email == $"ion.popescu@{Domain}");
+        Assert.Equal(DirectoryAccountState.Active, ion.State);
+        Assert.Equal("Vânzări", ion.User!.Department);
+        Assert.True(ion.User.IsManager);
+        // The same id as at sign-in, so the sync finds the account Taskel made then.
+        var signedIn = await Create().AuthenticateAsync("ion.popescu", "Domain-Pass-1");
+        Assert.Equal(signedIn!.DirectoryId, ion.DirectoryId);
+
+        Assert.Equal(DirectoryAccountState.NotInRequiredGroup,
+            Assert.Single(accounts, a => a.User?.Email == $"maria.ionescu@{Domain}").State);
+        Assert.Equal(DirectoryAccountState.Disabled,
+            Assert.Single(accounts, a => a.User?.Email == $"dezactivat@{Domain}").State);
+        // No mail and no logon address to fall back on in a listing: left as it is.
+        Assert.Contains(accounts, a => a.State == DirectoryAccountState.Unusable);
+    }
+
+    [DirectoryFact]
+    public async Task The_Sync_Refuses_A_Wrong_Service_Password()
+    {
+        var ex = await Assert.ThrowsAsync<DirectoryUnavailableException>(() =>
+            CreateForSync(o => o.SyncPassword = "wrong-password").ReadAccountsAsync());
+        Assert.Contains("service account", ex.Message);
     }
 }

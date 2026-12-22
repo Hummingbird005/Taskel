@@ -16,7 +16,7 @@ namespace Taskel.Api.Controllers;
 [AdminOnly("Only administrators can manage users.")]
 [Route("api/admin")]
 public class AdminController(
-    TaskelDbContext db, IOptions<AuthOptions> authOptions, AccountStatus accounts, DepartmentMoveNotifier notifier) : ControllerBase
+    TaskelDbContext db, IOptions<AuthOptions> authOptions, AccountLifecycle lifecycle) : ControllerBase
 {
     /// <summary>
     /// Marks a person as having left the organization: they can no longer sign in (password, Active Directory,
@@ -36,11 +36,7 @@ public class AdminController(
                 title: "This administrator is named in the server's configuration (Auth:AdminEmails); remove them there first.");
         if (user.LeftAt is not null) return Ok(ToResponse(user));
 
-        user.LeftAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-        accounts.Forget(user.Id);
-        var move = await DepartmentMoves.LeaveAsync(db, user, ct);
-        await notifier.MovedAsync(db, [move], ct);
+        await lifecycle.LeaveAsync(user, byDirectory: false, notify: true, ct);
         return Ok(ToResponse(user));
     }
 
@@ -53,9 +49,7 @@ public class AdminController(
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
-        user.LeftAt = null;
-        await db.SaveChangesAsync(ct);
-        accounts.Forget(user.Id);
+        await lifecycle.ReactivateAsync(user, save: true, ct);
         return Ok(ToResponse(user));
     }
 

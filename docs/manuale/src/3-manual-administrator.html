@@ -27,7 +27,7 @@
   <li><b>Nu citește și nu modifică orice task.</b> Vede task-urile unui departament prin ecranul Echipă, doar pentru citire, ca un manager.</li>
   <li><b>Nu își poate schimba propriul rol</b>, ca să nu rămână aplicația fără administrator din greșeală.</li>
 </ul>
-<div class="warn"><strong>Limitări actuale ale aplicației</strong>Din interfață <b>nu</b> se pot deocamdată: șterge sau dezactiva conturi, reseta parola unui cont local, crea conturi pentru alții. Conturile apar când omul se înregistrează, se conectează prima dată cu contul de domeniu ori Keycloak, sau prin importul din Keycloak. Pentru a opri accesul cuiva, dezactivează-i contul în Active Directory sau Keycloak; pentru conturile locale este nevoie de o intervenție în baza de date (vezi Ghidul de instalare).</div>
+<div class="warn"><strong>Limitări actuale ale aplicației</strong>Din interfață <b>nu</b> se pot deocamdată: șterge conturi, reseta parola unui cont local, crea conturi pentru alții. Conturile apar când omul se înregistrează, se conectează prima dată cu contul de domeniu ori Keycloak, sau prin importul din Keycloak. Pentru a opri accesul cuiva, marchează-l <b>plecat</b> pe ecranul Utilizatori; la conturile de domeniu, sincronizarea periodică face asta singură când contul e dezactivat în Active Directory.</div>
 <h3>Cele trei roluri</h3>
 <table>
   <tr><th style="width:22%">Rol</th><th>Are în plus față de rolul dinainte</th></tr>
@@ -144,7 +144,7 @@
 <p>Emailurile au aspectul temei Soft: un card crem cu pastile și un buton coral. Outlook pentru Windows nu afișează umbrele și colțurile rotunjite, așa că acolo cardul apare plat, cu o margine subțire; conținutul este același. Fiecare email are și o variantă text simplu, pentru programele care nu afișează HTML. Răspunsurile către clienți arată ca un email obișnuit, fără logo sau link Taskel.</p>
 
 <h2>Active Directory (LDAP)</h2>
-<p>Cu Active Directory configurat, oamenii se conectează cu contul de Windows. Taskel verifică parola direct la controlerul de domeniu, în numele utilizatorului, deci <b>nu are nevoie de un cont de serviciu</b>. Contul Taskel se creează la prima conectare.</p>
+<p>Cu Active Directory configurat, oamenii se conectează cu contul de Windows. Taskel verifică parola direct la controlerul de domeniu, în numele utilizatorului, deci pentru conectare <b>nu are nevoie de un cont de serviciu</b> (doar sincronizarea periodică, mai jos). Contul Taskel se creează la prima conectare.</p>
 <figure class="tall">
   <img src="../../screenshots/settings-directory.png" alt="Panoul Active Directory">
   <figcaption>Panoul <b>Active Directory (LDAP)</b>, cu rezultatul unui test de conectare.</figcaption>
@@ -175,8 +175,32 @@
   <li><b>Certificatul</b> controlerului trebuie să fie de încredere pentru serverul Taskel și să corespundă numelui din „Controler de domeniu”.</li>
   <li><b>Apartenența la grupuri</b> se verifică direct; grupurile imbricate nu sunt urmărite.</li>
   <li><b>Blocarea conturilor:</b> încercările greșite se numără și în domeniu. Taskel limitează încercările pe adresă de rețea (implicit 10 pe minut).</li>
-  <li><b>Plecarea unui angajat:</b> un cont dezactivat în domeniu nu se mai poate conecta, dar o sesiune deja deschisă durează până expiră (cel mult 14 zile). Task-urile lui rămân.</li>
+  <li><b>Plecarea unui angajat:</b> un cont dezactivat în domeniu nu se mai poate conecta. Fără sincronizare, o sesiune deja deschisă durează până expiră (cel mult 14 zile) și task-urile lui rămân la el; cu sincronizarea, e marcat plecat la următoarea rulare.</li>
 </ul>
+<h3>Sincronizarea periodică</h3>
+<p>Fără ea, Taskel află de o schimbare din domeniu doar când omul se conectează. Cu ea, compară singur, la câteva ore, toate conturile de domeniu pe care le are cu Active Directory:</p>
+<ul>
+  <li>numele, emailul, rolul și grupurile se actualizează ca la o conectare;</li>
+  <li>cine are alt departament în domeniu <b>e mutat</b>: task-urile lui deschise ajung la managerul vechiului departament, în <b class="ui">De realocat</b>;</li>
+  <li>cine a fost <b>șters, dezactivat</b> sau scos din grupul obligatoriu e <b>marcat plecat</b>, ca de mână (vezi „Când cineva pleacă din organizație”); dacă domeniul îl reactivează, revine singur la următoarea rulare sau la conectare. Cei marcați plecați de un administrator rămân așa;</li>
+  <li>conturile noi din domeniu nu se creează: apar în continuare la prima conectare.</li>
+</ul>
+<figure>
+  <img src="../../screenshots/directory-sync.png" alt="Secțiunea Sincronizare periodică">
+  <figcaption>Secțiunea <b>Sincronizare periodică</b> din panoul Active Directory.</figcaption>
+</figure>
+<table>
+  <tr><th style="width:32%">Câmp</th><th>Explicație</th></tr>
+  <tr><td>Sincronizează automat</td><td>Pornește rularea la intervalul ales. Debifat, sincronizarea rulează doar când apeși <b class="ui">Sincronizează acum</b>.</td></tr>
+  <tr><td>Cont de serviciu, parola lui</td><td>Un cont de domeniu cu care Taskel citește lista utilizatorilor; un utilizator obișnuit ajunge, nu are nevoie de drepturi de scriere. Parola se păstrează criptat și nu se mai afișează.</td></tr>
+  <tr><td>La fiecare (ore)</td><td>Intervalul dintre rulări, 1–168 de ore (implicit 6).</td></tr>
+  <tr><td>Prag de siguranță</td><td>Procentul maxim de conturi care pot fi mutate sau marcate plecate într-o rulare (implicit 10%, dar mereu cel puțin 3 persoane).</td></tr>
+</table>
+<p><b>Pragul de siguranță</b> te apără de o greșeală de configurare (un Base DN schimbat, un OU mutat), care ar face să pară că jumătate din firmă a plecat. Taskel citește totul înainte să schimbe ceva; dacă ar fi prea multe mutări și plecări, nu schimbă nimic, iar în <b class="ui">Starea sincronizării</b> apare lista lor. Verific-o: dacă e corectă, apasă <b class="ui">Aplică totuși</b>; dacă nu, corectează setările și sincronizează din nou. La fel, dacă domeniul nu răspunde sau nu întoarce niciun cont, nu se schimbă nimic.</p>
+<figure>
+  <img src="../../screenshots/directory-sync-state.png" alt="Starea sincronizării">
+  <figcaption><b>Starea sincronizării</b>: ultima rulare, următoarea, pragul și rulările anterioare.</figcaption>
+</figure>
 
 <h2>Keycloak (autentificare unică)</h2>
 <p>Cu Keycloak, pe ecranul de conectare apare butonul <b class="ui">Conectează-te cu …</b>. Utilizatorul se autentifică pe pagina Keycloak (cu tot ce presupune ea: al doilea factor, politici de parolă) și revine conectat în Taskel.</p>

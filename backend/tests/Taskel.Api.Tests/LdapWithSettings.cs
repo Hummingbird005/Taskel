@@ -10,4 +10,7 @@ public sealed class LdapWithSettings(DirectoryOptions options)
 
     public Task<DirectoryUser?> AuthenticateAsync(string username, string password, CancellationToken ct = default) =>
         _inner.AuthenticateAsync(options, username, password, ct);
+
+    public Task<IReadOnlyList<DirectoryAccount>> ReadAccountsAsync(CancellationToken ct = default) =>
+        _inner.ReadAccountsAsync(options, ct);
 }

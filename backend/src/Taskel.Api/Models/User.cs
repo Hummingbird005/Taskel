@@ -46,6 +46,13 @@ public class User
     /// </summary>
     public DateTime? LeftAt { get; set; }
 
+    /// <summary>
+    /// The directory sync marked them as having left (the account was removed or disabled there, or left the required
+    /// group). Such an account comes back by itself when the directory allows it again; one an administrator marked
+    /// does not.
+    /// </summary>
+    public bool LeftByDirectory { get; set; }
+
     /// <summary>Ids of the dashboard widgets the user shows, in order. Null means the default layout.</summary>
     public List<string>? DashboardWidgets { get; set; }
     /// <summary>Whether Taskel emails this user when a task reaches them.</summary>

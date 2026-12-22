@@ -55,7 +55,12 @@ builder.Services.AddScoped<PriorityLevels>();
 builder.Services.AddScoped<TaskInbox>();
 builder.Services.Configure<DirectoryOptions>(builder.Configuration.GetSection(DirectoryOptions.Section));
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
-builder.Services.AddSingleton<IDirectoryAuthenticator, LdapDirectoryAuthenticator>();
+builder.Services.AddSingleton<LdapDirectoryAuthenticator>();
+builder.Services.AddSingleton<IDirectoryAuthenticator>(sp => sp.GetRequiredService<LdapDirectoryAuthenticator>());
+builder.Services.AddSingleton<IDirectorySource>(sp => sp.GetRequiredService<LdapDirectoryAuthenticator>());
+builder.Services.AddScoped<DirectorySync>();
+builder.Services.AddHostedService<DirectorySyncScheduler>();
+builder.Services.AddScoped<AccountLifecycle>();
 builder.Services.AddScoped<DirectoryAccounts>();
 builder.Services.AddScoped<ExternalAccounts>();
 

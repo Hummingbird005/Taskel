@@ -229,6 +229,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET/PUT/DELETE | `/api/admin/integrations/email` | admin | Mail server and notifications: read, save, back to the server configuration |
 | POST   | `/api/admin/integrations/email/test` | admin | Send a test message, with the settings in the form, to yourself |
 | GET/PUT/DELETE | `/api/admin/integrations/directory` | admin | Active Directory (LDAP) settings     |
+| GET    | `/api/admin/integrations/directory/sync` | admin | The sync's state: next run, limit, last 10 runs |
+| POST   | `/api/admin/integrations/directory/sync` | admin | Run the sync now (`force` applies a blocked run) |
 | POST   | `/api/admin/integrations/directory/test` | admin | Sign in with a domain account using the settings in the form; creates nothing |
 | GET/PUT/DELETE | `/api/admin/integrations/keycloak` | admin | Keycloak settings                     |
 | POST   | `/api/admin/integrations/keycloak/test` | admin | Check the realm and the client secret |
@@ -735,6 +737,11 @@ LDAP as that user, so no service account is needed. Local (email + password) acc
 | `SyncGroups`      | `ActiveDirectory__SyncGroups`        | Default `true`. Users' groups become groups in Taskel    |
 | `GroupsBaseDn`    | `ActiveDirectory__GroupsBaseDn`      | Optional. Only groups under this container are brought in, e.g. `OU=Teams,DC=corp,DC=example,DC=com` |
 | `TimeoutSeconds`  | `ActiveDirectory__TimeoutSeconds`    | Default 10                                               |
+| `SyncEnabled`     | `ActiveDirectory__SyncEnabled`       | Default `false`. Runs the [periodic sync](#periodic-sync) on its own |
+| `SyncUsername`    | `ActiveDirectory__SyncUsername`      | The sync's service account, e.g. `svc-taskel` (read-only is enough) |
+| `SyncPassword`    | `ActiveDirectory__SyncPassword`      | Its password (better set in the interface, where it is kept encrypted) |
+| `SyncIntervalHours` | `ActiveDirectory__SyncIntervalHours` | Default 6 (1–168)                                      |
+| `SyncMaxChangesPercent` | `ActiveDirectory__SyncMaxChangesPercent` | Default 10: the safety limit, see below          |
 
 All of these can also be set by an administrator in **Setări sistem → Active Directory**, which replaces the
 configuration (see [System settings](#system-settings-administrators)).
@@ -761,13 +768,38 @@ Things to know:
   address; behind a reverse proxy configure forwarded headers, or every user shares one address.
 - **Groups.** `RequiredGroupDn`, `ManagerGroupDn` and `AdminGroupDn` check direct membership (`memberOf`), not
   nested groups.
-- **Groups for tasks.** Taskel has no service account, so it cannot list the directory. It learns a group
-  when one of its members signs in, and shows as members only the people who have signed in to Taskel. A
-  change of membership in the directory takes effect at that person's next sign-in. Only direct membership
+- **Groups for tasks.** Taskel learns a group when one of its members signs in, and shows as members only the
+  people who have signed in to Taskel. A change of membership in the directory takes effect at that person's
+  next sign-in, or at the next [sync](#periodic-sync). Only direct membership
   counts, and the primary group (usually Domain Users) is not included. Without `GroupsBaseDn` every group a
   user belongs to is brought in, so set it to keep the list to the groups that make sense for tasks.
-- **Leaving.** An account removed from the directory can no longer sign in, but an open session lasts until
-  its cookie expires, and its Taskel account and tasks remain.
+- **Leaving.** An account removed from the directory can no longer sign in. Without the sync, an open session
+  lasts until its cookie expires and its tasks stay with it; the [sync](#periodic-sync) marks the person as
+  having left.
+
+### Periodic sync
+
+Sign-in needs no service account, but then Taskel only learns about a change when the person signs in. The sync
+compares every directory account Taskel has with the directory, every `SyncIntervalHours` (or on **Setări sistem →
+Active Directory → Sincronizează acum**), binding with a service account (a plain domain user can read the
+directory) and reading all users under `BaseDn` a page at a time:
+
+- name, email (when free), role and groups follow the directory, as at a sign-in;
+- a changed department is a [move to another department](#roles-departments-and-team-workload): the person's open tasks wait
+  in the old department's **De realocat** list;
+- an account deleted or disabled in the directory, or no longer in `RequiredGroupDn`, is
+  [marked as having left](#roles-departments-and-team-workload) (sessions and API tokens end, the managers are emailed); one the
+  sync marked comes back by itself when the directory lets it in again, at the next run or sign-in. An account an
+  administrator marked by hand, and the administrators named in `Auth:AdminEmails`, are left alone;
+- new directory users are not created: their account still appears at their first sign-in.
+
+**Safety limit.** Everything is read before anything changes. If more people would move or leave than
+`SyncMaxChangesPercent` of the active directory accounts (and more than 3), for example after `BaseDn` was
+changed or an OU was moved, the run changes nothing and shows what it found; an administrator can then
+**Aplică totuși** (`force`). A directory that cannot be read, or returns no accounts, changes nothing either.
+Runs never overlap (a PostgreSQL advisory lock, also across servers), and the last 50 are kept.
+
+![The state of the sync: last run, next run, safety limit and the runs before](docs/screenshots/directory-sync-state.png)
 
 ## Keycloak sign-in
 
