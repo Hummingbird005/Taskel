@@ -14,6 +14,9 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<ProjectGroup> ProjectGroups => Set<ProjectGroup>();
     public DbSet<TaskForward> TaskForwards => Set<TaskForward>();
     public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
     public DbSet<TaskRead> TaskReads => Set<TaskRead>();
@@ -90,6 +93,35 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             group.Property(g => g.DirectoryDn).HasMaxLength(1024);
             group.HasIndex(g => g.DirectoryDn).IsUnique();
             group.HasOne<User>().WithMany().HasForeignKey(g => g.CreatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Project>(project =>
+        {
+            project.ToTable("projects");
+            project.HasKey(p => p.Id);
+            project.Property(p => p.Name).HasMaxLength(Project.MaxNameLength).IsRequired();
+            project.Property(p => p.Description).HasMaxLength(Project.MaxDescriptionLength);
+            project.HasIndex(p => p.Status);
+            project.HasOne(p => p.Lead).WithMany().HasForeignKey(p => p.LeadId).OnDelete(DeleteBehavior.SetNull);
+            project.HasOne(p => p.CreatedBy).WithMany().HasForeignKey(p => p.CreatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ProjectMember>(member =>
+        {
+            member.ToTable("project_members");
+            member.HasKey(m => new { m.ProjectId, m.UserId });
+            member.HasIndex(m => m.UserId);
+            member.HasOne<Project>().WithMany(p => p.Members).HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            member.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProjectGroup>(group =>
+        {
+            group.ToTable("project_groups");
+            group.HasKey(g => new { g.ProjectId, g.GroupId });
+            group.HasIndex(g => g.GroupId);
+            group.HasOne<Project>().WithMany(p => p.Groups).HasForeignKey(g => g.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            group.HasOne(g => g.Group).WithMany().HasForeignKey(g => g.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<GroupMember>(member =>

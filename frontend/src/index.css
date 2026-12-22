@@ -1938,6 +1938,39 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 @media (min-width: 900px) { .reassign-bar .reassign-count { flex: 0 0 auto; } }
 @media (max-width: 640px) { .reassign-bar { position: static; } .reassign-bar label { flex: 1 1 100%; } }
 .reassign-unplaced { display: flex; flex-direction: column; gap: var(--s4); }
+.role-extra { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; cursor: pointer; }
+.role-extra input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* ---------- Projects ---------- */
+.projects .back-button { align-self: flex-start; }
+.project-list { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); list-style: none; }
+.project-card {
+  display: flex; flex-direction: column; gap: var(--s2); width: 100%; height: 100%; padding: var(--s4) 20px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); text-align: left; cursor: pointer;
+}
+.project-card:hover { border-color: var(--border-strong); }
+.project-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.project-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.project-name { font-weight: 600; font-size: var(--fs-lg); overflow-wrap: anywhere; margin-right: auto; }
+.project-description { color: var(--muted); font-size: var(--fs-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.project-meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--fs-sm); margin-top: auto; }
+.project-meta > span { display: inline-flex; align-items: center; gap: var(--s1); }
+.project-meta .icon-svg { width: 15px; height: 15px; }
+.project-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.project-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+.project-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s6); }
+.project-people h3 { font-size: var(--fs-md); margin-bottom: var(--s2); }
+.project-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.project-chips .chip { min-height: 28px; font-size: var(--fs-sm); padding: 0 var(--s2); }
+.project-chips .chip button { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: -4px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.project-chips .chip button:hover { color: var(--danger); }
+.project-chips .icon-svg { width: 14px; height: 14px; flex-shrink: 0; }
+.project-form textarea { width: 100%; padding: var(--s3); border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--bg); resize: vertical; line-height: 1.5; }
+.project-form-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+@media (max-width: 720px) { .project-form-row { grid-template-columns: 1fr; } }
+.project-members { display: flex; flex-direction: column; gap: var(--s3); border: 0; padding: 0; }
+.project-members legend { font-weight: 600; margin-bottom: var(--s2); }
+
 .reassign-list { display: flex; flex-direction: column; gap: var(--s3); }
 .reassign-list + .reassign-list { margin-top: var(--s2); padding-top: var(--s8); border-top: 1px solid var(--border); }
 .reassign-list-head h2 { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-lg); }

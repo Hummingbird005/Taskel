@@ -14,6 +14,8 @@ export interface AdminUser {
   roleIsFixed: boolean
   /** When the person left the organization; null while they are in it. */
   leftAt: string | null
+  /** The Proiecte role as given to the account; managers and administrators have it anyway. */
+  canManageProjects: boolean
 }
 
 export interface AttachmentSettings {
@@ -30,8 +32,9 @@ export const adminApi = {
   saveAttachmentSettings: (maxFileSizeMb: number) =>
     request<AttachmentSettings>('/admin/settings/attachments', { method: 'PUT', body: JSON.stringify({ maxFileSizeMb }) }),
   users: () => request<AdminUser[]>('/admin/users'),
-  updateUser: (id: string, role: UserRole, department: string | null) =>
-    request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ role, department }) }),
+  /** `canManageProjects` left out keeps the Proiecte role as it is. */
+  updateUser: (id: string, role: UserRole, department: string | null, canManageProjects?: boolean) =>
+    request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ role, department, canManageProjects }) }),
   /** The person left the organization: no more sign-in, their open tasks go to their department's manager. */
   leave: (id: string) => request<AdminUser>(`/admin/users/${id}/leave`, { method: 'POST' }),
   /** Brings back someone who left. */

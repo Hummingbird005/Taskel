@@ -53,6 +53,12 @@ public class User
     /// </summary>
     public bool LeftByDirectory { get; set; }
 
+    /// <summary>
+    /// The <b>Proiecte</b> role, given on top of the others: the person may create projects. Managers and
+    /// administrators have it anyway (see <see cref="ProjectRoles"/>).
+    /// </summary>
+    public bool CanManageProjects { get; set; }
+
     /// <summary>Ids of the dashboard widgets the user shows, in order. Null means the default layout.</summary>
     public List<string>? DashboardWidgets { get; set; }
     /// <summary>Whether Taskel emails this user when a task reaches them.</summary>
@@ -86,26 +92,30 @@ public record UserResponse(
     bool IsDirectoryAccount = false,
     UserRole Role = UserRole.User,
     string? Department = null,
-    bool IsKeycloakAccount = false)
+    bool IsKeycloakAccount = false,
+    bool CanCreateProjects = false)
 {
     /// <param name="role">The user's effective role, which may come from configuration rather than the account.</param>
     public static UserResponse From(User user, UserRole role) =>
         new(user.Id, user.Email, user.DisplayName ?? user.Email, user.DirectoryId is not null, role, user.Department,
-            user.KeycloakSubject is not null);
+            user.KeycloakSubject is not null, ProjectRoles.CanCreate(user, role));
 }
 
 /// <summary>An account as the administrator sees it.</summary>
 /// <param name="RoleIsFixed">True when the role comes from configuration and cannot be changed here.</param>
+/// <param name="CanManageProjects">The <b>Proiecte</b> role as given to the account (managers and administrators have it anyway).</param>
 public record AdminUserResponse(
     Guid Id, string Email, string DisplayName, UserRole Role, string? Department, bool IsDirectoryAccount, bool RoleIsFixed,
-    bool IsKeycloakAccount = false, DateTime? LeftAt = null);
+    bool IsKeycloakAccount = false, DateTime? LeftAt = null, bool CanManageProjects = false);
 
 /// <remarks>
 /// The role must be sent: left out, it would read as <see cref="UserRole.User"/> and demote the account.
 /// </remarks>
+/// <param name="CanManageProjects">The <b>Proiecte</b> role; left out, it stays as it is.</param>
 public record UpdateUserRequest(
     [property: JsonRequired][EnumDataType(typeof(UserRole))] UserRole Role,
-    [StringLength(User.MaxDepartmentLength), SafeText] string? Department);
+    [StringLength(User.MaxDepartmentLength), SafeText] string? Department,
+    bool? CanManageProjects = null);
 
 /// <summary>What the sign-in screen should offer.</summary>
 /// <param name="Keycloak">Whether the "sign in with Keycloak" button is offered.</param>

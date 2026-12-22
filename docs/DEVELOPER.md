@@ -152,6 +152,13 @@ index: the second list of **De realocat**. `TeamController.ChooseCreator` change
 `AssigneeId`; given to a person, a task the leaver owned changes `UserId` too, and so do its distributed copies.
 `Prepare` treats a new `UserId` as a hand-over (it lifts that person's revocation and clears `OrphanedSince`).
 
+**Projects.** `Models/Project.cs`: `projects`, `project_members` (people), `project_groups` (groups, whose members
+belong while they are in the group). `ProjectRoles.CanCreate` is the **Proiecte** role: `User.CanManageProjects`, or a
+manager's or administrator's role. `ProjectsController.Visible` is the one place that decides who sees a project
+(lead, creator, member by name or through a group; managers by their department's people; administrators all);
+`CanManage` who changes it. `DepartmentMoves.LeaveAsync` removes the person from `project_members` and clears
+`LeadId` where they led.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

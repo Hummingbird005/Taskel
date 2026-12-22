@@ -219,6 +219,66 @@ What a manager needs when someone moves to another department or leaves the orga
 - Checked on the 10,000-user stress database (3.6 million tasks): moving someone with 19 open tasks takes 0.3 s;
   the Echipă count and both lists answer in 40–150 ms once warm; giving 11 tasks a new creator takes 0.5 s.
 
+## Projects (PRs 20–27)
+
+Tasks stay as they are; a task can also belong to a project, and then goes only to the project's people and groups.
+
+- A project has a name, a description, a lead, optional start and end dates, and members: people and groups
+  (application, Active Directory or Keycloak groups). It is **Activ** or **Încheiat**: a closed project takes no new
+  tasks and keeps everything done in it.
+- Creating projects is a role of its own, **Proiecte**, given on top of the others on the Utilizatori screen;
+  managers and administrators have it by default.
+- Members see every task of their projects, read only unless the task is theirs. The lead sees them all; each
+  manager still sees their own department's people, now also by project.
+- Someone removed from a project, or who leaves the organization, leaves their open project tasks in **De
+  realocat**; **Înlocuiește membrul** hands all their project tasks to a new member at once.
+- Departments, the archive and the directory sync stay as they are: a task's department is still that of the person
+  responsible for it.
+
+## PR 20 · Projects and the Proiecte role (branch feature/projects)
+
+- `projects`, `project_members`, `project_groups`; `users.CanManageProjects` (**Proiecte** on Utilizatori, implied for
+  managers and administrators).
+- **Proiecte** screen: the projects the person is in, leads or (managers) has department people in; administrators
+  see all. A new project, editing, members, closing and reopening, deleting while it has no tasks.
+- Leaving the organization takes the person out of their projects.
+
+## PR 21 · Tasks in projects
+
+- `tasks.ProjectId`; the project chosen when creating or editing a task, from email and in Outlook too.
+- Assigning, distributing, forwarding and reassigning a project task offer and accept only its members and groups.
+- Members see all the project's tasks (read only); a project label on the task; a filter by project in the lists;
+  **Proiecte** in the sidebar, with each project's open tasks of the person (idea h).
+
+## PR 22 · Members leaving a project, replacing a member, closing
+
+- Removing a member: their open project tasks go to **De realocat**. **Înlocuiește membrul**: everything they held
+  and created in the project goes to the new member, with a step in each task's history.
+- A closed project refuses new tasks; its open tasks stay where they are.
+
+## PR 23 · Workload by project for managers
+
+- **Echipă → Proiecte**: per project, open, overdue and completed tasks, progress, upcoming due dates, the load of
+  each person of the department in it; a project's tasks by person.
+- A **Proiect** filter on Încărcare, Calendar and Panou. The lead sees the whole project, across departments.
+- **At risk** (idea b): overdue tasks, or the end date close with much still open.
+
+## PR 24 · Milestones (idea a)
+
+- Steps of a project with due dates; tasks linked to a milestone; progress by milestone.
+
+## PR 25 · Project board and export (ideas d, g)
+
+- A Kanban board of a project, like the team's; the project report as Excel and CSV.
+
+## PR 26 · Project files (idea e)
+
+- Documents shared by the whole project, not attached to a task; the same storage and limits as task attachments.
+
+## PR 27 · Project emails (idea f)
+
+- An email when someone is added to a project; a weekly summary for the lead: done, overdue, coming up.
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

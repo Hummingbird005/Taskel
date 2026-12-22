@@ -4,6 +4,7 @@ import AdminUsers from './AdminUsers'
 import EmailNotifications from './EmailNotifications'
 import Groups from './Groups'
 import Integrations from './Integrations'
+import Projects from './Projects'
 import SystemSettings from './SystemSettings'
 import Team, { type TeamTab } from './Team'
 import TeamTasks from './TeamTasks'
@@ -46,6 +47,8 @@ export default function PageView({
       return <TeamTasks user={user} today={today} onSessionExpired={onSessionExpired} />
     case 'groups':
       return <Groups user={user} onSessionExpired={onSessionExpired} onChanged={onGroupsChanged} />
+    case 'projects':
+      return <Projects user={user} onSessionExpired={onSessionExpired} />
     case 'admin':
       return <AdminUsers user={user} onSessionExpired={onSessionExpired} onOwnAccountChanged={onUserChanged} />
     case 'settings':
