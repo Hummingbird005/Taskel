@@ -8,7 +8,8 @@ export interface UserSummary {
 }
 
 export const usersApi = {
-  list: () => request<UserSummary[]>('/users'),
+  /** Up to 20 people whose name or email contains the text, ignoring case and diacritics. */
+  search: (text: string) => request<UserSummary[]>(`/users?search=${encodeURIComponent(text)}`),
   /**
    * How many open tasks a user already has between two dates (inclusive), leaving out one task
    * when checking for the task being edited.

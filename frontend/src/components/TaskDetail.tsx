@@ -5,7 +5,6 @@ import { ApiError } from '../api/client'
 import type { GroupListItem } from '../api/groups'
 import { tasksApi, type TaskDraft, type TaskItem, type TaskMessage, type TaskPriority, type TaskTarget } from '../api/tasks'
 import type { Reschedule } from '../api/team'
-import type { UserSummary } from '../api/users'
 import { formatDueDate, formatRange } from '../lib/dates'
 import { canDistribute, STATE_ICON, STATE_LABEL } from '../lib/taskStates'
 import { buildThread } from '../lib/thread'
@@ -46,7 +45,6 @@ interface Props {
   today: string
   /** Leave out to show the task for reading only, as a manager reads the tasks of their people. */
   actions?: TaskActions
-  people?: UserSummary[]
   groups?: GroupListItem[]
   currentUser?: { id: string }
   attachmentLimits?: AttachmentLimits
@@ -125,7 +123,6 @@ export default function TaskDetail({
   task,
   today,
   actions,
-  people = [],
   groups = [],
   currentUser,
   attachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
@@ -320,7 +317,7 @@ export default function TaskDetail({
         <TaskForm
           initial={{ ...task, ...formTarget(task) }}
           // Only the creator can reassign, so only they are offered the choice.
-          people={task.access === 'creator' ? people : []}
+          canAssign={task.access === 'creator'}
           groups={groups}
           currentUser={currentUser}
           taskId={task.id}
@@ -339,8 +336,8 @@ export default function TaskDetail({
         <div className="detail-body">
           <ForwardTask
             task={task}
-            people={people}
             groups={groups}
+            currentUserId={currentUser?.id}
             onCancel={() => setMode('view')}
             onSubmit={async (target, note, returnToMe) => {
               const failure = await actions.forward(target, note, returnToMe)
@@ -354,7 +351,6 @@ export default function TaskDetail({
         <div className="detail-body">
           <DistributeTask
             task={task}
-            people={people}
             groups={groups}
             currentUserId={currentUser?.id}
             onCancel={() => setMode('view')}

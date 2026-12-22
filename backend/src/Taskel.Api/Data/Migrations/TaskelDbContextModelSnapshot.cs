@@ -467,6 +467,12 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(translate(coalesce(\"DisplayName\", \"Email\") || chr(1) || \"Email\", 'ĂÂÎȘŞȚŢÁÀÄÉÈËÍÏÓÖÚÜÇăâîșşțţáàäéèëíïóöúüç', 'AAISSTTAAAEEEIIOOUUCaaissttaaaeeeiioouuc'))", true);
+
                     b.Property<bool>("ShowDueAlert")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

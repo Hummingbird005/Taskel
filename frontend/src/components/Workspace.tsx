@@ -6,7 +6,7 @@ import { attachmentsApi, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from
 import { groupsApi, type GroupListItem } from '../api/groups'
 import { tasksApi, type TaskDraft, type TaskItem } from '../api/tasks'
 import { addTask, claimTask, taskActions, type TaskActionContext } from '../lib/taskActions'
-import { usersApi, type UserSummary } from '../api/users'
+import { rememberPeople } from '../lib/people'
 import { todayIso } from '../lib/dates'
 import { isUnread, loadViewMode, saveViewMode, type TaskViewMode } from '../lib/inbox'
 import { tasksLabel } from '../lib/text'
@@ -114,7 +114,6 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [settings, setSettings] = useState<DashboardSettings>(DEFAULT_DASHBOARD_SETTINGS)
   const [customizing, setCustomizing] = useState(false)
   const [alertOpen, setAlertOpen] = useState(false)
-  const [people, setPeople] = useState<UserSummary[]>([])
   const [notice, setNotice] = useState<string | null>(null)
 
   const today = todayIso()
@@ -156,19 +155,16 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
     // First load: tasks and dashboard preferences together, so the reminder can be decided once.
     // Preferences that fail to load fall back to the defaults rather than blocking the app.
-    // The list of people is only needed for assigning, so the app still opens without it.
     Promise.all([
       tasksApi.list(),
       dashboardApi.get().catch(() => DEFAULT_DASHBOARD_SETTINGS),
-      usersApi.list().catch(() => [] as UserSummary[]),
       groupsApi.list().catch(() => [] as GroupListItem[]),
       attachmentsApi.limits().catch(() => DEFAULT_ATTACHMENT_LIMITS),
     ])
-      .then(([loaded, loadedSettings, loadedPeople, loadedGroups, loadedLimits]) => {
+      .then(([loaded, loadedSettings, loadedGroups, loadedLimits]) => {
         if (cancelled) return
         setTasks(loaded)
         setSettings(loadedSettings)
-        setPeople(loadedPeople.filter((person) => person.id !== user.id))
         setGroups(loadedGroups)
         setAttachmentLimits(loadedLimits)
         const now = todayIso()
@@ -224,6 +220,16 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     const listed = new Set(tasks.map((t) => t.id))
     return [...tasks, ...archive.tasks.filter((t) => !listed.has(t.id))]
   }, [tasks, archive.tasks])
+  // People are searched, not all loaded: those on the tasks are kept so a picker can name the current assignee.
+  useEffect(() => {
+    rememberPeople(
+      known.flatMap((t) => [
+        t.assignee,
+        ...(t.forwards ?? []).flatMap((f) => [f.from, f.toUser]),
+        ...(t.distributions ?? []).map((d) => d.assignee),
+      ]),
+    )
+  }, [known])
   const mine = useMemo(() => known.filter(isMine), [known])
   const delegated = useMemo(() => known.filter(isDelegated), [known])
   // Tasks waiting on the user's groups, and tasks they passed on and can still read.
@@ -498,7 +504,6 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
         task={task}
         today={today}
         actions={task.access === 'viewer' ? undefined : taskActions(actionContext, task)}
-        people={people}
         groups={groups}
         currentUser={user}
         attachmentLimits={attachmentLimits}
@@ -639,7 +644,6 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
       {adding && (
         <NewTaskDialog
           initial={composerDefaults}
-          people={people}
           groups={groups}
           currentUser={user}
           attachmentLimits={attachmentLimits}

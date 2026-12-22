@@ -323,9 +323,16 @@ The **Task nou** button in the header opens `NewTaskDialog`, a native `<dialog>`
 `addTask` creates the task, then uploads the picked files one by one. The same `TaskForm` edits a task from its
 dialog (the pencil button).
 
-Who a task goes to is chosen with `TargetPicker`: a search box (an ARIA combobox) over the people from
-`GET /api/users` and the groups from `GET /api/groups`, matched without regard to case or diacritics. It lists
-nothing until something is typed and shows at most eight matches. Its value is a user id, a group id with the
+Who a task goes to is chosen with `TargetPicker`: a search box (an ARIA combobox). People are searched on the server as
+the user types (`lib/people.ts`: `GET /api/users?search=`, after a short pause; a search whose shorter prefix already
+returned fewer than 20 people is filtered from that answer instead). Groups come from `GET /api/groups` and are
+matched in the browser. Case and diacritics do not matter. It lists nothing until something is typed and shows at
+most eight matches. `lib/people.ts` also keeps every person seen (search results, the people on loaded tasks), so a
+chosen id can be named; `Workspace` adds the people of its tasks. The Outlook pane searches the same way.
+
+On the server, `users."SearchText"` is a stored generated column: the name, `chr(1)` and the email, lower-cased
+and with diacritics replaced (`Like.Accented` / `Like.Plain`). `UsersController` matches it with `LIKE '%text%'`,
+so a search over 10,000 accounts takes a few milliseconds without computing anything per row. Its value is a user id, a group id with the
 `group:` prefix, or empty for "Eu".
 
 ### Styles and themes

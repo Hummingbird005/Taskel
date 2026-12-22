@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { GroupListItem } from '../api/groups'
 import type { TaskItem } from '../api/tasks'
-import type { UserSummary } from '../api/users'
+import { knownPerson } from '../lib/people'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { LIMITS, validateNotes } from '../lib/validation'
 import Icon from './Icon'
@@ -10,7 +10,6 @@ import TargetPicker from './TargetPicker'
 
 interface Props {
   task: TaskItem
-  people: UserSummary[]
   groups: GroupListItem[]
   /** The signed-in user, who cannot distribute to themselves. */
   currentUserId?: string
@@ -25,7 +24,7 @@ const MAX_RECIPIENTS = 50
  * Gives a copy of the task to several people or groups. The task stays with the person who distributes it, on
  * hold until everyone has answered; the answers come back into its conversation.
  */
-export default function DistributeTask({ task, people, groups, currentUserId, onSubmit, onCancel }: Props) {
+export default function DistributeTask({ task, groups, currentUserId, onSubmit, onCancel }: Props) {
   const [chosen, setChosen] = useState<string[]>([])
   const [message, setMessage] = useState('')
   const [dueDate, setDueDate] = useState(task.dueDate ?? '')
@@ -38,12 +37,12 @@ export default function DistributeTask({ task, people, groups, currentUserId, on
       .filter((d) => d.state !== 'completed')
       .map((d) => (d.assignee ? d.assignee.id : `${GROUP_PREFIX}${d.group?.id}`)),
   )
-  const offeredPeople = people.filter((p) => p.id !== currentUserId && !taken.has(p.id) && !chosen.includes(p.id))
+  const notOffered = [...(currentUserId ? [currentUserId] : []), ...taken, ...chosen]
   const offeredGroups = groups.filter((g) => !taken.has(`${GROUP_PREFIX}${g.id}`) && !chosen.includes(`${GROUP_PREFIX}${g.id}`))
 
   function nameOf(value: string): string {
     if (value.startsWith(GROUP_PREFIX)) return groups.find((g) => `${GROUP_PREFIX}${g.id}` === value)?.name ?? 'Grup'
-    return people.find((p) => p.id === value)?.displayName ?? 'Persoană'
+    return knownPerson(value)?.displayName ?? 'Persoană'
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -90,7 +89,7 @@ export default function DistributeTask({ task, people, groups, currentUserId, on
         <TargetPicker
           // Always empty: each choice becomes a chip, and the field is ready for the next one.
           key={chosen.length}
-          people={offeredPeople}
+          exclude={notOffered}
           groups={offeredGroups}
           value=""
           onChange={(value) => {

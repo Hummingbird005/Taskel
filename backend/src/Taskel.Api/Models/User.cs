@@ -24,6 +24,11 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
     /// <summary>Name shown to other users; taken from the directory. Falls back to the email.</summary>
     public string? DisplayName { get; set; }
+    /// <summary>
+    /// The name and the email, lower-cased and without diacritics, for searching people. Computed and stored by
+    /// PostgreSQL (see <c>TaskelDbContext</c>); never set in code.
+    /// </summary>
+    public string SearchText { get; private set; } = string.Empty;
     /// <summary>The account's objectGUID in Active Directory. Null for local accounts.</summary>
     public string? DirectoryId { get; set; }
     /// <summary>The account's id (<c>sub</c>) in Keycloak. Null for local and directory accounts.</summary>

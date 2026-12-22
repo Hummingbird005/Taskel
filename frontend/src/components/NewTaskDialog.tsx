@@ -2,14 +2,12 @@ import { useEffect, useRef } from 'react'
 import type { AttachmentLimits } from '../api/attachments'
 import type { GroupListItem } from '../api/groups'
 import type { TaskDraft } from '../api/tasks'
-import type { UserSummary } from '../api/users'
 import Icon from './Icon'
 import TaskForm from './TaskForm'
 
 interface Props {
   /** Starting values, e.g. the tag of the view the dialog was opened from. */
   initial: TaskDraft
-  people: UserSummary[]
   groups: GroupListItem[]
   currentUser: { id: string }
   attachmentLimits: AttachmentLimits
@@ -19,7 +17,7 @@ interface Props {
 }
 
 /** The dialog a new task is written in: title, message, dates, priority, tags, who it is for, files. */
-export default function NewTaskDialog({ initial, people, groups, currentUser, attachmentLimits, onSubmit, onClose }: Props) {
+export default function NewTaskDialog({ initial, groups, currentUser, attachmentLimits, onSubmit, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -41,7 +39,7 @@ export default function NewTaskDialog({ initial, people, groups, currentUser, at
       </header>
       <TaskForm
         initial={initial}
-        people={people}
+        canAssign
         groups={groups}
         currentUser={currentUser}
         attachmentLimits={attachmentLimits}

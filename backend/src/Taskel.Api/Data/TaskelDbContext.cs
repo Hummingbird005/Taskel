@@ -31,6 +31,11 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             user.Property(u => u.PasswordHash).IsRequired();
             user.HasIndex(u => u.Email).IsUnique();
             user.Property(u => u.DisplayName).HasMaxLength(256);
+            // Name, then a separator nobody types, then the email: a search cannot match across the two, and a
+            // name that starts with the text is found with "LIKE 'text%'".
+            user.Property(u => u.SearchText).HasComputedColumnSql(
+                $"lower(translate(coalesce(\"DisplayName\", \"Email\") || chr(1) || \"Email\", '{Like.Accented}', '{Like.Plain}'))",
+                stored: true);
             user.Property(u => u.DirectoryId).HasMaxLength(64);
             user.HasIndex(u => u.DirectoryId).IsUnique();
             user.Property(u => u.KeycloakSubject).HasMaxLength(255);
