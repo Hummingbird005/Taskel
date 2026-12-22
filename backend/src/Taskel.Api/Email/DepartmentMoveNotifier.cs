@@ -21,7 +21,7 @@ public class DepartmentMoveNotifier(
         try
         {
             if (!settings.Notifications.Enabled || !settings.Smtp.IsConfigured) return;
-            foreach (var move in moves.Where(m => m.Waiting > 0))
+            foreach (var move in moves.Where(m => m.Waiting + m.Created > 0))
             {
                 var person = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == move.UserId, ct);
                 if (person is null) continue;
@@ -66,8 +66,14 @@ public class DepartmentMoveNotifier(
             : move.To is null ? "a plecat din departamentul " + move.From
             : $"s-a mutat din {move.From} în {move.To}";
         var department = move.From.Length > 0 ? move.From : null;
-        var count = move.Waiting == 1 ? "Un task deschis al său așteaptă" : $"{move.Waiting} task-uri deschise ale sale așteaptă";
-        var what = $"{count} să fie dat altcuiva, în Echipă → De realocat. Până atunci nu le mai lucrează nimeni.";
+        var parts = new List<string>();
+        if (move.Waiting > 0)
+            parts.Add((move.Waiting == 1 ? "Un task deschis al său așteaptă" : $"{move.Waiting} task-uri deschise ale sale așteaptă")
+                      + " să fie dat altcuiva; până atunci nu le mai lucrează nimeni.");
+        if (move.Created > 0)
+            parts.Add((move.Created == 1 ? "Un task creat de el și lucrat de altcineva are" : $"{move.Created} task-uri create de el și lucrate de alții au")
+                      + " nevoie de un nou creator, care să primească răspunsul.");
+        var what = string.Join(" ", parts) + " Le găsești în Echipă → De realocat.";
         var url = publicUrl?.Trim().TrimEnd('/');
         var link = string.IsNullOrEmpty(url) ? null : $"{url}/?view=reassign";
 

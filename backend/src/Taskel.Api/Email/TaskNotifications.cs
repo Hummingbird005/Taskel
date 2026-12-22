@@ -86,8 +86,10 @@ public enum TaskNotificationReason
     DueDateChanged,
     /// <summary>A manager moved a task the person is responsible for to another day or level.</summary>
     Rescheduled,
-    /// <summary>A manager gave the person a task left by someone who moved to another department.</summary>
-    Reassigned
+    /// <summary>A manager gave the person (or their group) a task left by someone who moved or left.</summary>
+    Reassigned,
+    /// <summary>A manager made the person the creator of a task whose creator moved or left.</summary>
+    CreatorChanged
 }
 
 /// <summary>Tells people by email that a task reached them, directly or through one of their groups.</summary>
@@ -180,8 +182,8 @@ public class TaskNotifier(
             return (members, group);
         }
 
-        // Forwarded or sent back to the person who created it.
-        return reason is TaskNotificationReason.Forwarded or TaskNotificationReason.Returned
+        // Forwarded or sent back to the person who created it, or reassigned to them as theirs.
+        return reason is TaskNotificationReason.Forwarded or TaskNotificationReason.Returned or TaskNotificationReason.Reassigned
             ? (await db.Users.AsNoTracking().Where(u => u.Id == task.UserId).ToListAsync(ct), null)
             : ([], null);
     }
@@ -307,6 +309,7 @@ public class TaskNotifier(
         TaskNotificationReason.DueDateChanged => "Termen schimbat",
         TaskNotificationReason.Rescheduled => "Replanificat",
         TaskNotificationReason.Reassigned => "Realocat",
+        TaskNotificationReason.CreatorChanged => "Creator nou",
         _ => "Task nou"
     };
 
@@ -322,7 +325,9 @@ public class TaskNotifier(
             case TaskNotificationReason.Closed: return $"Task închis: {task.Title}";
             case TaskNotificationReason.DueDateChanged: return $"Termen schimbat: {task.Title}";
             case TaskNotificationReason.Rescheduled: return $"Task replanificat: {task.Title}";
-            case TaskNotificationReason.Reassigned: return $"Task realocat ție: {task.Title}";
+            case TaskNotificationReason.Reassigned:
+                return group is null ? $"Task realocat ție: {task.Title}" : $"Task înapoi în grupul {group.Name}: {task.Title}";
+            case TaskNotificationReason.CreatorChanged: return $"Ești creatorul task-ului: {task.Title}";
         }
         return group is not null ? $"Task pentru grupul {group.Name}: {task.Title}" : $"Task nou: {task.Title}";
     }
@@ -348,7 +353,11 @@ public class TaskNotifier(
             case TaskNotificationReason.Rescheduled:
                 return "ți-a replanificat un task de care răspunzi.";
             case TaskNotificationReason.Reassigned:
-                return "ți-a dat un task rămas de la un coleg care s-a mutat în alt departament. De acum răspunzi tu de el.";
+                return group is null
+                    ? "ți-a dat un task rămas de la un coleg care s-a mutat sau a plecat. De acum răspunzi tu de el."
+                    : $"a pus înapoi în grupul {group.Name} un task rămas de la un coleg care s-a mutat sau a plecat. Îl poate prelua oricine din grup.";
+            case TaskNotificationReason.CreatorChanged:
+                return "te-a făcut creatorul unui task al unui coleg care s-a mutat sau a plecat. Răspunsul, când task-ul e finalizat, vine la tine.";
             case TaskNotificationReason.Distributed:
                 return group is null
                     ? "ți-a distribuit un task în Taskel. Când îl finalizezi, răspunsul tău ajunge înapoi la această persoană."

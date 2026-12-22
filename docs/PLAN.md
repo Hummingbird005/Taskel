@@ -52,14 +52,14 @@ Asked on 2026-11-23, after PR 3.
 - Whoever answers can attach files to the answer; on a copy they reach the distributor's task and the conversation,
   and they go with the email reply (up to 20 MB; larger ones are named and stay in Taskel).
 
-## PR 4 · Managers: their team's tasks and due dates (branch feature/team-tasks)
+## PR 4 · Managers: their team's tasks and due dates (done: #31)
 
 - New view **Task-urile echipei** for managers: every task of the people in their department (administrators:
   any department), grouped by day, with a filter by person.
 - A manager can **change the due date** of those tasks, from that view and from **Echipă**. Nothing else becomes
   editable. The person responsible is emailed, and the change is kept in the task's history.
 
-## PR 5 · Priority level 1–20 (branch feature/priority-level)
+## PR 5 · Priority level 1–20 (done: #32)
 
 - An optional **level** (1 = first) next to the existing priority (low / medium / high).
 - **Within one day, one person cannot have two tasks with the same level**: the rule applies per person
@@ -69,7 +69,7 @@ Asked on 2026-11-23, after PR 3.
 - Lists order each day by level (1, 2, 3, …), then tasks without a level, by priority as today. Existing tasks
   need no level.
 
-## PR 6 · Kanban board for managers, with a required reason (branch feature/team-board)
+## PR 6 · Kanban board for managers, with a required reason (done: #33)
 
 - A level stays optional: tasks without one come after those with one, in each day.
 - **Task-urile echipei → Kanban**: the manager picks one person and sees their open tasks as cards, in a column per
@@ -77,7 +77,7 @@ Asked on 2026-11-23, after PR 3.
 - **Every such move needs a reason**: it stays in the task's history with what changed, and the person is emailed the
   details. The same applies to moving a task from its details (the former "move the due date").
 
-## PR 7 · The task as a mail thread (branch feature/mail-thread)
+## PR 7 · The task as a mail thread (done: #34)
 
 - The task dialog reads like a modern mail app instead of a chat:
   - the subject with a line of facts;
@@ -88,7 +88,7 @@ Asked on 2026-11-23, after PR 3.
 - **Doar trimite**: an answer sent without completing the task (`POST /api/tasks/{id}/reply`), by email, to the
   distributor, or to whoever gave the task.
 
-## PR 8 · Emails like a mail program (branch feature/mail-emails)
+## PR 8 · Emails like a mail program (done: #35)
 
 - Replies are written as a mail program writes them: the answer on top, then the earlier messages quoted newest
   first ("Pe …, X a scris:"), down to the original email, with the date Outlook gave.
@@ -97,7 +97,7 @@ Asked on 2026-11-23, after PR 3.
 - Notifications are an HTML card with a **Deschide în Taskel** button that opens the task (`?task=<id>`).
 - The inbox-like task list (step 2 of the proposal) followed in PR 10.
 
-## PR 9 · Soft themes (branch feature/soft-theme)
+## PR 9 · Soft themes (done: #39)
 
 - **Soft** and **Soft Noapte**: a soft neumorphic design (warm cream / warm dark brown, raised and pressed-in
   surfaces, pill controls, sparing coral), in `frontend/src/theme-soft.css`; Soft is the default for a browser that has not picked a theme, the
@@ -105,7 +105,7 @@ Asked on 2026-11-23, after PR 3.
 - A light/dark switch in the top right corner of the app and of the sign-in screen, kept in sync with the picker.
 - Microsoft.Bcl.Cryptography pinned to 10.0.16 (advisory on 10.0.2).
 
-## PR 10 · Inbox view (branch feature/inbox-view)
+## PR 10 · Inbox view (done: #41)
 
 - Step 2 of the proposal, next to the list rather than instead of it: a **Listă / Inbox** switch in the header,
   remembered in the browser.
@@ -115,13 +115,13 @@ Asked on 2026-11-23, after PR 3.
   read beside the list on wide screens, **Nou de la ultima vizită** in the thread, ↑ ↓ U R shortcuts.
 - Email tasks are marked in both views (envelope avatar and Email chip; blue stripe and "Email · sender" chip).
 
-## PR 11 · Overdue first in the inbox (branch feature/inbox-overdue)
+## PR 11 · Overdue first in the inbox (done: #42)
 
 - The inbox starts with the overdue tasks, most overdue first, under an **Întârziate** heading, then **Recente**.
 - An **Întârziate** filter with a red count; **Cu răspuns de dat** is now **De răspuns**, so four filters fit.
 - Screenshots of Delegate, De preluat, Direcționate and the empty state retaken with the Listă / Inbox switch.
 
-## PR 12 · Emails in the Soft style (branch feature/soft-emails)
+## PR 12 · Emails in the Soft style (done: #43)
 
 - Step 3's emails restyled to match the default Soft theme, same texts: the notification as a raised cream card with
   a reason label, facts as pills, the message in an inset box and a coral button.
@@ -129,7 +129,7 @@ Asked on 2026-11-23, after PR 3.
   role labels. The reply to the client stays an ordinary reply (file pills, quote on cream, nothing about Taskel).
 - Plain text versions unchanged; README screenshots of the three emails retaken.
 
-## PR 13 · Fast task list (branch feature/fast-task-list)
+## PR 13 · Fast task list (done: #45)
 
 - A stress test (10,000 users, a year of 5,000 tasks a day) showed the task list taking 2–6 s and failing past
   4 actions a second; every other endpoint answered in 10–100 ms.
@@ -139,7 +139,7 @@ Asked on 2026-11-23, after PR 3.
 - EF Core command logging at Warning in `appsettings.json`.
 - Rerun with 10,000 tasks a day (3.65 million tasks): the list in ~20 ms, no failures at 80 actions a second.
 
-## PR 14 · People searched on the server (branch feature/users-search)
+## PR 14 · People searched on the server (done: #46)
 
 - `GET /api/users?search=` returns up to 20 people, ignoring case and diacritics, over a stored `SearchText`
   column; the app and the Outlook pane search as the user types instead of loading every account (1.1 MB with
@@ -147,7 +147,7 @@ Asked on 2026-11-23, after PR 3.
 - Stress test on the same machine, 80 actions a second, a year of 10,000 tasks a day: with the full list the
   server fell behind (task list p95 8 s); with the search it kept up (p95 0.9 s, nothing dropped).
 
-## Moves between departments and leaving (PRs 15–18)
+## Moves between departments and leaving (PRs 15–19)
 
 What a manager needs when someone moves to another department or leaves the organization:
 
@@ -163,7 +163,7 @@ What a manager needs when someone moves to another department or leaves the orga
   and warns the administrator instead.
 - The archive is kept without a time limit for now.
 
-## PR 15 · Task department and department archive (branch feature/department-archive)
+## PR 15 · Task department and department archive (done: #47)
 
 - `tasks.Department`, kept by the database context on every save, filled for existing tasks by the migration, with
   partial indexes on `lower("Department")`.
@@ -173,7 +173,7 @@ What a manager needs when someone moves to another department or leaves the orga
   people who moved (shown with the department they are in now). `GET /api/team/archive`, `/api/team/archive/people`.
 - Until PR 16, open tasks follow a person who changes department (PR 16 replaces this).
 
-## PR 16 · Moving to another department (branch feature/department-moves)
+## PR 16 · Moving to another department (done: #48)
 
 - Done in the database context, so every path that changes a department (Utilizatori, AD and Keycloak sign-in) goes
   through it: `task_revocations` withdraws access to every task the person had, completed ones included, and their
@@ -184,7 +184,7 @@ What a manager needs when someone moves to another department or leaves the orga
   the new holder; a **Realocat** step in the task's history. The Utilizatori screen asks before a move.
 - A first department or a case-only change is not a move.
 
-## PR 17 · Leaving the organization (branch feature/leaving)
+## PR 17 · Leaving the organization (done: #49)
 
 - `users.LeftAt`; **Marchează plecat** / **Reactivează** on Utilizatori (`/api/admin/users/{id}/leave`, `/reactivate`).
 - Sign-in refused on every path with its own message; open sessions and API tokens stop at the next request; tokens
@@ -194,7 +194,7 @@ What a manager needs when someone moves to another department or leaves the orga
   administrators' list when they had no department (shown under Echipă). Email to the managers.
 - Also fixes the workload count of PR 16 for assigned tasks with a due date.
 
-## PR 18 · Periodic Active Directory sync (branch feature/ad-sync)
+## PR 18 · Periodic Active Directory sync (done: #50)
 
 - A service account that reads the directory (password kept encrypted), a run every N hours and
   **Sincronizează acum**; all users under the Base DN read a page at a time.
@@ -203,6 +203,19 @@ What a manager needs when someone moves to another department or leaves the orga
 - The safety limit: above it nothing changes and the run shows what it found, with **Aplică totuși**.
 - The state on the settings screen: last run, next run, the limit, the last 10 runs.
 - Checked against a Samba AD domain controller (1,200 accounts, three pages).
+
+## PR 19 · Reassigning: back to the group and a new creator (branch feature/reassign-creator)
+
+- **Înapoi în grup**: tasks the person had taken from a group go back to the group's pool (`toGroup` on
+  `POST /api/team/reassign`), and the group's members are told.
+- A task that was the leaver's own, given to someone, becomes theirs entirely: they are its creator too, and so of
+  the copies distributed from it.
+- Tasks the person created and others hold (assigned, given to a group, distributed copies) get `OrphanedSince` and
+  wait in a second list, **Au nevoie de un nou creator**; the manager picks someone of the department, who gets the
+  answer on completion. `GET /api/team/reassign/creators`, `POST /api/team/reassign/creator`. The migration fills it
+  for moves made before.
+- A **Creator nou** step in the task's history; email to the new creator; the managers' email and the tab count
+  include these tasks.
 
 ## For every PR
 

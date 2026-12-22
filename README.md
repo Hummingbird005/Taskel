@@ -211,8 +211,10 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/team/members/{id}/tasks` | manager | A person's tasks in the department, read only: open, and completed in the last 30 days |
 | GET    | `/api/team/archive`  | manager | The department's completed tasks, 50 at a time, newest first (`person`, `before`, `search`) |
 | GET    | `/api/team/archive/people` | manager | Whose work the archive holds: the department's people and those who moved |
-| GET    | `/api/team/reassign` | manager | **De realocat**: open tasks left by people who moved to another department |
-| POST   | `/api/team/reassign` | manager | Gives waiting tasks (`taskIds`) to one person of the department (`assigneeId`), with an optional `note` |
+| GET    | `/api/team/reassign` | manager | **De realocat**: open tasks held by people who moved or left |
+| POST   | `/api/team/reassign` | manager | Gives waiting tasks (`taskIds`) to one person of the department (`assigneeId`), or back to their groups (`toGroup: true`), with an optional `note` |
+| GET    | `/api/team/reassign/creators` | manager | Open tasks whose creator moved or left while others held them: they wait for a new creator |
+| POST   | `/api/team/reassign/creator` | manager | Makes one person of the department (`creatorId`) the creator of such tasks (`taskIds`), with an optional `note` |
 | GET    | `/api/team/tasks`    | manager | Every task of the department's people: open, and completed in the last 14 days |
 | PUT    | `/api/team/tasks/{taskId}/schedule` | manager | Move a team member's task to another day or level, with a reason |
 | GET    | `/api/admin/users`   | admin | Accounts with their role and department      |
@@ -625,8 +627,16 @@ screen, which asks first, or at a sign-in through Active Directory or Keycloak),
 - they leave the groups made in Taskel (directory groups follow the directory).
 
 The manager gives the tasks to someone in the department, one or several at a time, with an optional message
-(`POST /api/team/reassign`; administrators may give them to anyone). The task's history records who gave it, from
-whom and to whom, and the new holder is emailed. A first department, or the same one written differently, is not a
+(`POST /api/team/reassign`; administrators may give them to anyone), or puts those taken from a group back in the
+group (**Înapoi în grup**). A task that was the person's own becomes the new holder's entirely: they are its creator
+too, and so of the copies distributed from it. The task's history records who gave it, from whom and to whom, and
+the new holder (or the group) is emailed.
+
+What the person created and others hold (tasks assigned to someone, given to a group, distributed copies) stays with
+those people, but the answer would reach nobody: these tasks wait in the same tab, under **Au nevoie de un nou
+creator**, and the manager picks someone of the department to become their creator (`POST /api/team/reassign/creator`).
+The new creator gets the answer when the task is completed, the history shows a **Creator nou** step, and they are
+emailed. A first department, or the same one written differently, is not a
 move: the open tasks simply go with the person.
 
 **Leaving the organization.** On the **Utilizatori** screen, **Marchează plecat** (`POST /api/admin/users/{id}/leave`)

@@ -33,7 +33,9 @@ public enum TaskMessageKind
     /// A manager gave the task to someone else, after the person holding it moved to another department; the text
     /// says from whom to whom.
     /// </summary>
-    Reassigned
+    Reassigned,
+    /// <summary>A manager chose a new creator for the task, after its creator moved or left; the text says who.</summary>
+    CreatorChanged
 }
 
 /// <summary>

@@ -74,6 +74,15 @@ public class TaskItem
     [JsonIgnore]
     public DateTime? ReassignSince { get; set; }
     /// <summary>
+    /// When its creator moved or left while someone else held it: it waits in <see cref="OrphanedDepartment"/>'s
+    /// <b>De realocat</b> list for a new creator, who gets the answer when it is completed. Null otherwise.
+    /// </summary>
+    [JsonIgnore]
+    public DateTime? OrphanedSince { get; set; }
+    /// <summary>The department its creator left, whose managers choose the new creator (null: the administrators).</summary>
+    [JsonIgnore]
+    public string? OrphanedDepartment { get; set; }
+    /// <summary>
     /// First day of the period the task is worked on. Optional: together with <see cref="DueDate"/>
     /// it gives the task an interval; without it the task falls on its due date alone.
     /// </summary>

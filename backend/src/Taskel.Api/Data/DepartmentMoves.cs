@@ -17,38 +17,45 @@ public static class DepartmentMoves
     /// Before a save: a task given to someone, or completed, leaves the <b>De realocat</b> list. Returns the tasks
     /// being given to a person or a group, whose revocations <see cref="RestoreAsync"/> lifts after the save.
     /// </summary>
-    public static List<(Guid TaskId, Guid? AssigneeId, Guid? GroupId)> Prepare(TaskelDbContext db)
+    public static List<GivenTask> Prepare(TaskelDbContext db)
     {
-        var given = new List<(Guid, Guid?, Guid?)>();
+        var given = new List<GivenTask>();
         foreach (var entry in db.ChangeTracker.Entries<TaskItem>())
         {
             var task = entry.Entity;
             if (entry.State == EntityState.Added)
             {
-                if (task.AssigneeId is not null || task.GroupId is not null) given.Add((task.Id, task.AssigneeId, task.GroupId));
+                if (task.AssigneeId is not null || task.GroupId is not null) given.Add(new(task.Id, task.AssigneeId, task.GroupId, null));
                 continue;
             }
             if (entry.State != EntityState.Modified) continue;
-            var handed = Changed(entry, t => t.AssigneeId) || Changed(entry, t => t.GroupId);
-            if (handed && (task.AssigneeId is not null || task.GroupId is not null)) given.Add((task.Id, task.AssigneeId, task.GroupId));
+            var newOwner = Changed(entry, t => t.UserId);
+            var handed = Changed(entry, t => t.AssigneeId) || Changed(entry, t => t.GroupId) || newOwner;
+            if (handed && (task.AssigneeId is not null || task.GroupId is not null || newOwner))
+                given.Add(new(task.Id, task.AssigneeId, task.GroupId, newOwner ? task.UserId : null));
             if (task.ReassignFromId is not null && (handed || task.IsCompleted))
             {
                 task.ReassignFromId = null;
                 task.ReassignSince = null;
+            }
+            // A new creator, or done: it no longer waits for one.
+            if (task.OrphanedSince is not null && (newOwner || task.IsCompleted))
+            {
+                task.OrphanedSince = null;
+                task.OrphanedDepartment = null;
             }
         }
         return given;
     }
 
     /// <summary>A task given (again) to someone who had lost it with a move: they see it again.</summary>
-    public static async Task RestoreAsync(TaskelDbContext db, List<(Guid TaskId, Guid? AssigneeId, Guid? GroupId)> given,
-        CancellationToken ct)
+    public static async Task RestoreAsync(TaskelDbContext db, List<GivenTask> given, CancellationToken ct)
     {
-        foreach (var (taskId, assigneeId, groupId) in given)
+        foreach (var (taskId, assigneeId, groupId, ownerId) in given)
         {
             await db.TaskRevocations
                 .Where(r => r.TaskId == taskId
-                            && (r.UserId == assigneeId
+                            && (r.UserId == assigneeId || r.UserId == ownerId
                                 || (groupId != null && db.GroupMembers.Any(m => m.GroupId == groupId && m.UserId == r.UserId))))
                 .ExecuteDeleteAsync(ct);
         }
@@ -71,8 +78,8 @@ public static class DepartmentMoves
                 continue;
             }
 
-            var waiting = await LeaveBehindAsync(db, userId, GroupKind.App, ct);
-            moves.Add(new DepartmentMove(userId, from.Trim(), to?.Trim(), waiting));
+            var (waiting, created) = await LeaveBehindAsync(db, userId, from.Trim(), GroupKind.App, ct);
+            moves.Add(new DepartmentMove(userId, from.Trim(), to?.Trim(), waiting, Created: created));
         }
         return moves;
     }
@@ -84,13 +91,19 @@ public static class DepartmentMoves
     /// </summary>
     public static async Task<DepartmentMove> LeaveAsync(TaskelDbContext db, User user, CancellationToken ct)
     {
-        var waiting = await LeaveBehindAsync(db, user.Id, null, ct);
+        var department = string.IsNullOrWhiteSpace(user.Department) ? null : user.Department.Trim();
+        var (waiting, created) = await LeaveBehindAsync(db, user.Id, department, null, ct);
         await db.ApiTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
-        return new DepartmentMove(user.Id, user.Department?.Trim() ?? "", null, waiting, Left: true);
+        return new DepartmentMove(user.Id, department ?? "", null, waiting, Left: true, Created: created);
     }
 
-    /// <summary>What a move and a departure share. Returns how many open tasks now wait to be reassigned.</summary>
-    private static async Task<int> LeaveBehindAsync(TaskelDbContext db, Guid userId, GroupKind? onlyKind, CancellationToken ct)
+    /// <summary>
+    /// What a move and a departure share. Returns how many open tasks now wait to be reassigned, and how many of those
+    /// they created and gave to others now wait for a new creator.
+    /// </summary>
+    /// <param name="from">The department they leave, whose managers handle both lists (null: the administrators).</param>
+    private static async Task<(int Waiting, int Created)> LeaveBehindAsync(
+        TaskelDbContext db, Guid userId, string? from, GroupKind? onlyKind, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         // The open tasks they hold wait for the old department's manager. Those waiting on a group still wait there.
@@ -100,6 +113,13 @@ public static class DepartmentMoves
             .ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.ReassignFromId, userId)
                 .SetProperty(t => t.ReassignSince, now), ct);
+
+        // What they created and someone else holds, or a group waits on, needs a new creator to get the answer.
+        var created = await db.Tasks
+            .Where(t => !t.IsCompleted && t.UserId == userId && t.ReassignFromId == null && t.OrphanedSince == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.OrphanedSince, now)
+                .SetProperty(t => t.OrphanedDepartment, from), ct);
 
         // Everything they could reach until now, by the same rule as their task list.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -119,7 +139,7 @@ public static class DepartmentMoves
         await db.GroupMembers
             .Where(m => m.UserId == userId && db.Groups.Any(g => g.Id == m.GroupId && (onlyKind == null || g.Kind == onlyKind)))
             .ExecuteDeleteAsync(ct);
-        return waiting;
+        return (waiting, created);
     }
 
     private static bool Changed<T>(EntityEntry<TaskItem> entry, System.Linq.Expressions.Expression<Func<TaskItem, T>> property)
@@ -133,4 +153,8 @@ public static class DepartmentMoves
 /// Someone who moved from one department to another (none, for <see cref="To"/>), or left the organization
 /// (<see cref="Left"/>; <see cref="From"/> is empty when they had no department), leaving tasks to reassign.
 /// </summary>
-public record DepartmentMove(Guid UserId, string From, string? To, int Waiting, bool Left = false);
+/// <param name="Created">Open tasks they created and someone else holds, now waiting for a new creator.</param>
+public record DepartmentMove(Guid UserId, string From, string? To, int Waiting, bool Left = false, int Created = 0);
+
+/// <summary>A task given to a person, a group or a new creator in a save: their access to it comes back.</summary>
+public record GivenTask(Guid TaskId, Guid? AssigneeId, Guid? GroupId, Guid? OwnerId);

@@ -145,6 +145,13 @@ each save, `DepartmentMoves.Prepare` takes a task given to someone, or completed
 a person (or a group they are in) lifts their revocation. A first department, or a case-only change, is not a move:
 the open tasks follow the person.
 
+Open tasks the person created and someone else holds (assigned, in a group's pool, distributed copies) get
+`OrphanedSince` and `OrphanedDepartment` (the department they left; null for the administrators), with a partial
+index: the second list of **De realocat**. `TeamController.ChooseCreator` changes `UserId`, which clears both, adds a
+`CreatorChanged` message and lifts the new creator's revocation. `Reassign` with `toGroup` keeps `GroupId` and clears
+`AssigneeId`; given to a person, a task the leaver owned changes `UserId` too, and so do its distributed copies.
+`Prepare` treats a new `UserId` as a hand-over (it lifts that person's revocation and clears `OrphanedSince`).
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the
