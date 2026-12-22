@@ -204,7 +204,7 @@ What a manager needs when someone moves to another department or leaves the orga
 - The state on the settings screen: last run, next run, the limit, the last 10 runs.
 - Checked against a Samba AD domain controller (1,200 accounts, three pages).
 
-## PR 19 · Reassigning: back to the group and a new creator (branch feature/reassign-creator)
+## PR 19 · Reassigning: back to the group and a new creator (done: #51)
 
 - **Înapoi în grup**: tasks the person had taken from a group go back to the group's pool (`toGroup` on
   `POST /api/team/reassign`), and the group's members are told.
@@ -216,6 +216,8 @@ What a manager needs when someone moves to another department or leaves the orga
   for moves made before.
 - A **Creator nou** step in the task's history; email to the new creator; the managers' email and the tab count
   include these tasks.
+- Checked on the 10,000-user stress database (3.6 million tasks): moving someone with 19 open tasks takes 0.3 s;
+  the Echipă count and both lists answer in 40–150 ms once warm; giving 11 tasks a new creator takes 0.5 s.
 
 ## For every PR
 
