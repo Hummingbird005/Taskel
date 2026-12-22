@@ -245,6 +245,12 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/groups`        | manager | Create an application group                |
 | PUT    | `/api/groups/{id}`   | manager | Rename a group and set its members         |
 | DELETE | `/api/groups/{id}`   | manager | Delete an application group                |
+| GET    | `/api/projects?status=active\|closed\|all` | ✓ | Projects you may see (see [Projects](#projects)) |
+| GET    | `/api/projects/{id}` | ✓    | A project with its lead, members and groups   |
+| POST   | `/api/projects`      | Proiecte role | Create a project (`name`, `description`, `leadId`, `startDate`, `endDate`, `memberIds`, `groupIds`) |
+| PUT    | `/api/projects/{id}` | lead | Change a project and its people               |
+| POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
+| DELETE | `/api/projects/{id}` | lead | Delete a project                              |
 | GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
 | GET    | `/api/tasks/archive` | ✓    | Older completed tasks, 50 at a time, newest first (`before`, `search`) |
 | GET    | `/api/tasks/{id}`    | ✓    | Get a task                                    |
@@ -480,6 +486,23 @@ Both lists hold tasks that are with someone else now. The difference is whose th
 
 Your own work (tasks assigned to you, and yours that nobody else has) fills the other views, the dashboard and
 the reminder. Tasks waiting on one of your groups are under **De preluat** until someone takes them.
+
+## Projects
+
+A project groups the tasks of a larger piece of work: a name, a description, a **lead**, optional start and end
+dates, and its people: members by name and groups (application, Active Directory or Keycloak groups, whose members
+are in the project as long as they are in the group). It is **Activ** or **Încheiat**.
+
+- **Who creates them.** People with the **Proiecte** role, given on the **Utilizatori** screen on top of any other
+  role (`canManageProjects` on `PUT /api/admin/users/{id}`); managers and administrators have it anyway. `GET
+  /api/auth/me` returns it as `canCreateProjects`.
+- **Who sees them.** Everyone sees the projects they lead, created or are in; a manager also those with people of
+  their department; administrators all of them.
+- **Who changes them.** The lead, whoever created them (while they keep the role) and administrators: their people,
+  closing and reopening, deleting.
+- **Leaving.** Someone who leaves the organization leaves their projects; a project they led waits for a new lead.
+
+Tasks join projects in the next steps of the plan (`docs/PLAN.md`, PRs 21–27).
 
 ## Groups and forwarding
 

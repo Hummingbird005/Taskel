@@ -51,7 +51,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
     }
   }, [onSessionExpired])
 
-  async function save(account: AdminUser, role: UserRole, department: string) {
+  async function save(account: AdminUser, role: UserRole, department: string, canManageProjects?: boolean) {
     const invalid = validateDepartment(department)
     if (invalid) {
       setError(invalid)
@@ -77,7 +77,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       }
     }
     try {
-      const updated = await adminApi.updateUser(account.id, role, department.trim() || null)
+      const updated = await adminApi.updateUser(account.id, role, department.trim() || null, canManageProjects)
       setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? null)
       setDrafts((prev) => {
         const next = { ...prev }
@@ -180,6 +180,18 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                       <option value="manager">Manager</option>
                       <option value="admin">Administrator</option>
                     </select>
+                    <label
+                      className="role-extra"
+                      title={account.role !== 'user' ? 'Managerii și administratorii pot crea proiecte oricum' : 'Poate crea proiecte'}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={account.role !== 'user' || account.canManageProjects}
+                        disabled={account.role !== 'user' || Boolean(account.leftAt)}
+                        onChange={(e) => save(account, account.role, department, e.target.checked)}
+                      />
+                      <span>Proiecte</span>
+                    </label>
                   </td>
                   <td data-label="Departament">
                     <span className="department-cell">

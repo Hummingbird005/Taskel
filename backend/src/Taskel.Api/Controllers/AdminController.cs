@@ -78,11 +78,12 @@ public class AdminController(
 
         if (!authOptions.Value.IsConfiguredAdmin(user)) user.Role = request.Role;
         user.Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim();
+        if (request.CanManageProjects is { } projects) user.CanManageProjects = projects;
         await db.SaveChangesAsync(ct);
         return Ok(ToResponse(user));
     }
 
     private AdminUserResponse ToResponse(User user) => new(
         user.Id, user.Email, user.DisplayName ?? user.Email, authOptions.Value.EffectiveRole(user), user.Department,
-        user.DirectoryId is not null, authOptions.Value.IsConfiguredAdmin(user), user.KeycloakSubject is not null, user.LeftAt);
+        user.DirectoryId is not null, authOptions.Value.IsConfiguredAdmin(user), user.KeycloakSubject is not null, user.LeftAt, user.CanManageProjects);
 }

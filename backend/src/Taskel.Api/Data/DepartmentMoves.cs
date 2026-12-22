@@ -94,6 +94,9 @@ public static class DepartmentMoves
         var department = string.IsNullOrWhiteSpace(user.Department) ? null : user.Department.Trim();
         var (waiting, created) = await LeaveBehindAsync(db, user.Id, department, null, ct);
         await db.ApiTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
+        // Out of their projects; one they led waits for a new lead.
+        await db.ProjectMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
+        await db.Projects.Where(p => p.LeadId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LeadId, (Guid?)null), ct);
         return new DepartmentMove(user.Id, department ?? "", null, waiting, Left: true, Created: created);
     }
 

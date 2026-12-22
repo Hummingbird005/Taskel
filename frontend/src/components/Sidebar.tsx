@@ -66,6 +66,9 @@ export default function Sidebar({ user, view, counts, tags, onSelect, onLogout }
           {item({ kind: 'forwarded' }, 'forward', 'Direcționate', counts.forwarded)}
         </ul>
 
+        <h2 className="nav-heading">Proiecte</h2>
+        <ul className="nav-list">{item({ kind: 'projects' }, 'board', 'Toate proiectele')}</ul>
+
         <h2 className="nav-heading">Etichete</h2>
         {tags.length === 0 ? (
           <p className="nav-empty">Etichetele pe care le pui pe task-uri apar aici.</p>

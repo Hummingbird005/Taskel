@@ -16,6 +16,7 @@ export type View =
   | { kind: 'team' }
   | { kind: 'teamTasks' }
   | { kind: 'groups' }
+  | { kind: 'projects' }
   | { kind: 'admin' }
   | { kind: 'settings' }
 
@@ -64,6 +65,7 @@ export function tasksInView(tasks: TaskItem[], view: View, today: string): TaskI
     case 'team':
     case 'teamTasks':
     case 'groups':
+    case 'projects':
     case 'admin':
     case 'settings':
       return []
@@ -168,7 +170,7 @@ export function sourceOf(
 }
 
 /** Views that show a page of their own rather than a list of tasks. */
-export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'team', 'teamTasks', 'groups', 'admin', 'settings'])
+export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'team', 'teamTasks', 'groups', 'projects', 'admin', 'settings'])
 
 export function viewTitle(view: View): string {
   switch (view.kind) {
@@ -192,6 +194,8 @@ export function viewTitle(view: View): string {
       return 'Direcționate'
     case 'groups':
       return 'Grupuri'
+    case 'projects':
+      return 'Proiecte'
     case 'tag':
       return view.tag
     case 'integrations':

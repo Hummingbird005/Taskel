@@ -14,6 +14,8 @@ export interface User {
   /** Managers see their department's workload; administrators also manage users. */
   role: UserRole
   department: string | null
+  /** The Proiecte role: given on its own, or implied by being a manager or an administrator. */
+  canCreateProjects: boolean
 }
 
 /** What the sign-in screen should offer. */
