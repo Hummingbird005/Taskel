@@ -10,6 +10,12 @@ public static class Like
     public static string Exactly(string value) =>
         value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 
+    /// <summary>
+    /// PostgreSQL's <c>lower()</c>, mapped in <see cref="TaskelDbContext"/>. Used on both sides of a comparison, it runs
+    /// in the database even for a parameter, so a department matches the <c>lower("Department")</c> indexes exactly.
+    /// </summary>
+    public static string Lower(string? text) => throw new InvalidOperationException("Lower runs in PostgreSQL only.");
+
     // Letters with diacritics and their plain forms, position by position, for searching names:
     // "stefan" finds "Ștefan". Both cedilla and comma forms of Ș and Ț are listed. Used by the users'
     // SearchText column (translate() in PostgreSQL) and by Fold, for the text searched for.

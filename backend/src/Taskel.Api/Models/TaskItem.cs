@@ -56,6 +56,13 @@ public class TaskItem
     public string? Description { get; set; }
     public bool IsCompleted { get; set; }
     /// <summary>
+    /// The department the task belongs to: that of the person responsible for it (its assignee, else its creator),
+    /// kept up to date while it is open and fixed when it is completed, so the work done in a department stays in
+    /// that department's archive when people move. Set by <see cref="Data.TaskDepartments"/>, never by hand.
+    /// </summary>
+    [JsonIgnore]
+    public string? Department { get; set; }
+    /// <summary>
     /// First day of the period the task is worked on. Optional: together with <see cref="DueDate"/>
     /// it gives the task an interval; without it the task falls on its due date alone.
     /// </summary>

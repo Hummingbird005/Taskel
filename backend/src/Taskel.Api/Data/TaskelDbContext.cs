@@ -21,8 +21,26 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     /// <summary>The keys that protect sign-in cookies and the stored integration secrets (ASP.NET Core Data Protection).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    // Only Data Protection saves synchronously (its keys); tasks and users always go through SaveChangesAsync.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (TaskDepartments.HasWork(this))
+            throw new NotSupportedException("Save tasks and users with SaveChangesAsync: their departments are looked up first.");
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var moved = await TaskDepartments.StampAsync(this, cancellationToken);
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await TaskDepartments.FollowMovesAsync(this, moved, cancellationToken);
+        return saved;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDbFunction(typeof(Like).GetMethod(nameof(Like.Lower))!).HasName("lower").IsBuiltIn();
+
         modelBuilder.Entity<User>(user =>
         {
             user.ToTable("users");
@@ -141,6 +159,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.ToTable("tasks");
             task.HasKey(t => t.Id);
             task.Property(t => t.Title).HasMaxLength(200).IsRequired();
+            task.Property(t => t.Department).HasMaxLength(User.MaxDepartmentLength);
             task.Property(t => t.Description).HasMaxLength(2000);
             task.Property(t => t.Priority).HasDefaultValue(TaskPriority.Medium).HasSentinel((TaskPriority)(-1));
             task.Property(t => t.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'");

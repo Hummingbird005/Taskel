@@ -150,7 +150,10 @@ if (app.Environment.IsDevelopment())
 if (app.Configuration.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<TaskelDbContext>().Database.MigrateAsync();
+    var database = scope.ServiceProvider.GetRequiredService<TaskelDbContext>().Database;
+    // Some migrations fill a new column for every task, which takes minutes on a large database.
+    database.SetCommandTimeout(TimeSpan.FromMinutes(app.Configuration.GetValue("Database:MigrationTimeoutMinutes", 60)));
+    await database.MigrateAsync();
 }
 
 // The integration settings saved in the interface. If the database cannot be read yet, the

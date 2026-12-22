@@ -12,6 +12,7 @@ import { rescheduleError } from '../lib/reschedule'
 import Icon, { type IconName } from './Icon'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
+import TeamArchive from './TeamArchive'
 import TeamCalendar from './TeamCalendar'
 
 interface Props {
@@ -39,7 +40,7 @@ export default function Team({ user, today, onSessionExpired }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [openMember, setOpenMember] = useState<string | null>(null)
   const [memberTasks, setMemberTasks] = useState<MemberTasks>({ status: 'loading' })
-  const [tab, setTab] = useState<'load' | 'calendar'>('load')
+  const [tab, setTab] = useState<'load' | 'calendar' | 'archive'>('load')
 
   useEffect(() => {
     let cancelled = false
@@ -69,7 +70,7 @@ export default function Team({ user, today, onSessionExpired }: Props) {
     setOpenMember(member.user.id)
     setMemberTasks({ status: 'loading' })
     teamApi
-      .memberTasks(member.user.id)
+      .memberTasks(member.user.id, team?.department)
       .then((tasks) => setMemberTasks({ status: 'ready', tasks }))
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) onSessionExpired()
@@ -154,10 +155,16 @@ export default function Team({ user, today, onSessionExpired }: Props) {
           <Icon name="calendar" />
           Calendar
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'archive'} onClick={() => setTab('archive')}>
+          <Icon name="checkCircle" />
+          Arhivă
+        </button>
       </div>
 
       {tab === 'calendar' ? (
         <TeamCalendar department={team.department} today={today} onSessionExpired={onSessionExpired} />
+      ) : tab === 'archive' ? (
+        <TeamArchive key={team.department} department={team.department} today={today} onSessionExpired={onSessionExpired} />
       ) : (
         <>
           <div className="stats">
@@ -266,7 +273,8 @@ export default function Team({ user, today, onSessionExpired }: Props) {
           </DataTable>
           <p className="muted team-note">
             Fiecărei persoane i se numără task-urile de care răspunde: cele alocate ei și cele proprii, nealocate altcuiva.
-            Poți doar să le citești.
+            Poți doar să le citești. Task-urile finalizate de mai mult de 30 de zile sunt în „Arhivă”, chiar dacă cine le-a
+            rezolvat s-a mutat între timp în alt departament.
           </p>
         </>
       )}

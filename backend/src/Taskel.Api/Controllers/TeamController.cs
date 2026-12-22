@@ -46,15 +46,10 @@ public class TeamController(
         var requested = named ?? user.Department;
         if (requested is null) return Ok(Array.Empty<TaskResponse>());
 
-        var ids = await db.Users.AsNoTracking()
-            .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
-            .Select(u => u.Id)
-            .ToListAsync(ct);
-        var since = DateTime.UtcNow - RecentlyCompleted;
+        // The ids first, then the details by id: the split queries of the details would each repeat the union.
+        var ids = await OpenOrCompletedSince(requested, DateTime.UtcNow - RecentlyCompleted).Select(t => t.Id).ToListAsync(ct);
         var tasks = await WithDetails(db.Tasks.AsNoTracking())
-            .Where(t => (t.AssigneeId != null && ids.Contains(t.AssigneeId.Value))
-                        || (t.AssigneeId == null && t.GroupId == null && ids.Contains(t.UserId)))
-            .Where(t => !t.IsCompleted || t.CompletedAt >= since)
+            .Where(t => ids.Contains(t.Id))
             .OrderBy(t => t.CreatedAt)
             .ToListAsync(ct);
         return Ok(tasks.Select(task => TaskResponse.From(task, TaskAccess.Viewer)));
@@ -78,8 +73,7 @@ public class TeamController(
         var responsibleId = task?.AssigneeId ?? (task is { GroupId: null } ? task.UserId : null);
         if (task is null || responsibleId is null) return NotFound();
         var responsible = await db.Users.AsNoTracking().FirstAsync(u => u.Id == responsibleId, ct);
-        if (role != UserRole.Admin && (responsible.Department is null || !SameDepartment(responsible.Department, user.Department)))
-            return OtherDepartment();
+        if (role != UserRole.Admin && !SameDepartment(task.Department, user.Department)) return OtherDepartment();
         if (task.IsCompleted)
             return Problem(statusCode: StatusCodes.Status409Conflict, title: "This task is completed; it can no longer be moved.");
         if (request.DueDate is { } due && task.StartDate is { } start && start > due)
@@ -158,16 +152,15 @@ public class TeamController(
         var people = await db.Users.AsNoTracking()
             .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
             .ToListAsync(ct);
-        var ids = people.Select(p => p.Id).ToList();
-
-        var tasks = await db.Tasks.AsNoTracking()
-            .Where(t => (t.AssigneeId != null && ids.Contains(t.AssigneeId.Value)) || (t.AssigneeId == null && t.GroupId == null && ids.Contains(t.UserId)))
+        // Open tasks, and those completed in the period the figures cover; the rest is the archive's.
+        var now = DateTime.UtcNow;
+        var counted = now.AddDays(-30);
+        var tasks = await OpenOrCompletedSince(requested, counted).AsNoTracking()
             .Select(t => new TaskFacts(t.AssigneeId ?? t.UserId, t.IsCompleted, t.DueDate, t.Priority, t.CompletedAt))
             .ToListAsync(ct);
         var byPerson = tasks.ToLookup(t => t.ResponsibleId);
 
         var day = ClampToday(today);
-        var now = DateTime.UtcNow;
         var members = people
             .Select(p => new TeamMember(UserSummary.From(p), p.Role, StatsFor(byPerson[p.Id], day, now)))
             .OrderByDescending(m => m.Stats.Open)
@@ -176,7 +169,8 @@ public class TeamController(
 
         // Show the department as it is written on the accounts, not as it was typed in the query.
         var name = people.Select(p => p.Department).FirstOrDefault() ?? requested;
-        return Ok(new TeamResponse(name, departments, members, TeamStats.Sum(members.Select(m => m.Stats))));
+        // The totals count every task of the department, also what people who have since moved completed here.
+        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now)));
     }
 
     /// <summary>
@@ -209,11 +203,8 @@ public class TeamController(
         var people = await db.Users.AsNoTracking()
             .Where(u => u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
             .ToListAsync(ct);
-        var ids = people.Select(p => p.Id).ToList();
-
-        var open = await db.Tasks.AsNoTracking()
+        var open = await HeldIn(requested).AsNoTracking()
             .Where(t => !t.IsCompleted)
-            .Where(t => (t.AssigneeId != null && ids.Contains(t.AssigneeId.Value)) || (t.AssigneeId == null && t.GroupId == null && ids.Contains(t.UserId)))
             .Where(t => t.DueDate == null || (t.DueDate >= from && (t.StartDate ?? t.DueDate) <= to))
             .Select(t => new { ResponsibleId = t.AssigneeId ?? t.UserId, t.Id, t.Title, t.StartDate, t.DueDate, t.Priority })
             .ToListAsync(ct);
@@ -238,9 +229,15 @@ public class TeamController(
 
     private const int MaxCalendarDays = 92;
 
-    /// <summary>The tasks one person is responsible for, in full, for reading.</summary>
+    /// <summary>
+    /// The tasks one person is responsible for in the manager's department, in full, for reading: the open ones and
+    /// those completed in the last 30 days. Also for someone who has left the department, for what they did there;
+    /// older tasks are in the archive.
+    /// </summary>
+    /// <param name="department">For an administrator, the department to look in; the person's own by default.</param>
     [HttpGet("members/{id:guid}/tasks")]
-    public async Task<ActionResult<IEnumerable<TaskResponse>>> GetMemberTasks(Guid id, CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> GetMemberTasks(
+        Guid id, [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
         if (me is null) return Unauthorized();
@@ -249,23 +246,134 @@ public class TeamController(
 
         var member = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
         if (member is null) return NotFound();
-        if (role != UserRole.Admin && (member.Department is null || !SameDepartment(member.Department, user.Department)))
-            return OtherDepartment();
+        var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
+        var shown = role == UserRole.Admin ? named ?? member.Department : user.Department;
+        if (shown is null) return OtherDepartment();
+        if (role != UserRole.Admin && !await HasWorkedInAsync(id, shown, ct)) return OtherDepartment();
 
-        var tasks = await db.Tasks.AsNoTracking()
-            .Include(t => t.Owner)
-            .Include(t => t.Assignee)
-            .Include(t => t.Group)
-            .Include(t => t.Forwards).ThenInclude(f => f.From)
-            .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
-            .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)
-            .Include(t => t.Attachments).ThenInclude(a => a.UploadedBy)
-            .AsSplitQuery()
-            .Where(t => t.AssigneeId == id || (t.AssigneeId == null && t.GroupId == null && t.UserId == id))
+        var ids = await OpenOrCompletedSince(shown, DateTime.UtcNow.AddDays(-30))
+            .Where(t => t.AssigneeId == id || (t.AssigneeId == null && t.UserId == id))
+            .Select(t => t.Id)
+            .ToListAsync(ct);
+        var tasks = await WithDetails(db.Tasks.AsNoTracking())
+            .Where(t => ids.Contains(t.Id))
             .OrderBy(t => t.CreatedAt)
             .ToListAsync(ct);
         return Ok(tasks.Select(task => TaskResponse.From(task, TaskAccess.Viewer)));
     }
+
+    /// <summary>How many completed tasks a page of the department's archive holds.</summary>
+    public const int ArchivePageSize = 50;
+
+    /// <summary>
+    /// The department's completed tasks, newest first, a page at a time: everything done in it, also by people who
+    /// have since moved to another department. For reading.
+    /// </summary>
+    /// <param name="department">The department. Managers may only name their own.</param>
+    /// <param name="person">Only the tasks this person was responsible for.</param>
+    /// <param name="before">The <c>next</c> of the previous page.</param>
+    /// <param name="search">Text to look for in the title and the message, ignoring case.</param>
+    [HttpGet("archive")]
+    public async Task<ActionResult<TaskArchivePage>> GetArchive(
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
+        [FromQuery] Guid? person,
+        [FromQuery] DateTime? before,
+        [FromQuery, StringLength(200)] string? search,
+        CancellationToken ct)
+    {
+        var (error, requested) = await DepartmentToShowAsync(department, ct);
+        if (error is not null) return error;
+        if (requested is null) return Ok(new TaskArchivePage([], null));
+
+        var completed = db.Tasks.AsNoTracking().Where(t => t.IsCompleted && Like.Lower(t.Department) == Like.Lower(requested));
+        if (before is { } cursor)
+        {
+            // Inclusive by a few ticks: PostgreSQL keeps microseconds, .NET ticks; the client drops the repeat.
+            var limit = cursor.ToUniversalTime().AddTicks(10);
+            completed = completed.Where(t => (t.CompletedAt ?? t.CreatedAt) < limit);
+        }
+        if (person is { } personId) completed = completed.Where(t => (t.AssigneeId ?? t.UserId) == personId);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{Like.Exactly(search.Trim())}%";
+            completed = completed.Where(t => EF.Functions.ILike(t.Title, pattern, @"\")
+                                             || (t.Description != null && EF.Functions.ILike(t.Description, pattern, @"\")));
+        }
+
+        var ids = await completed
+            .OrderByDescending(t => t.CompletedAt ?? t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .Select(t => t.Id)
+            .Take(ArchivePageSize)
+            .ToListAsync(ct);
+        var loaded = await WithDetails(db.Tasks.AsNoTracking()).Where(t => ids.Contains(t.Id)).ToListAsync(ct);
+        var byId = loaded.ToDictionary(t => t.Id);
+        var page = ids.Select(i => byId[i]).ToList();
+        var next = page.Count == ArchivePageSize ? page[^1].CompletedAt ?? page[^1].CreatedAt : (DateTime?)null;
+        return Ok(new TaskArchivePage(page.Select(t => TaskResponse.From(t, TaskAccess.Viewer)).ToList(), next));
+    }
+
+    /// <summary>
+    /// Whose work the department's archive holds: its people, and those who completed tasks in it and have since
+    /// moved, with the department they are in now.
+    /// </summary>
+    [HttpGet("archive/people")]
+    public async Task<ActionResult<IEnumerable<ArchivePerson>>> GetArchivePeople(
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department, CancellationToken ct)
+    {
+        var (error, requested) = await DepartmentToShowAsync(department, ct);
+        if (error is not null) return error;
+        if (requested is null) return Ok(Array.Empty<ArchivePerson>());
+
+        var responsible = db.Tasks
+            .Where(t => t.IsCompleted && Like.Lower(t.Department) == Like.Lower(requested))
+            .Select(t => t.AssigneeId ?? t.UserId)
+            .Distinct();
+        var people = await db.Users.AsNoTracking()
+            .Where(u => responsible.Contains(u.Id) || Like.Lower(u.Department) == Like.Lower(requested))
+            .ToListAsync(ct);
+        return Ok(people
+            .Select(u => SameDepartment(u.Department, requested)
+                ? new ArchivePerson(UserSummary.From(u), true, null)
+                : new ArchivePerson(UserSummary.From(u), false, u.Department))
+            .OrderByDescending(p => p.IsMember)
+            .ThenBy(p => p.User.DisplayName, StringComparer.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>
+    /// The department a manager may look at: the one named (an administrator, any; a manager, only theirs), or the
+    /// caller's own. Null when there is none.
+    /// </summary>
+    private async Task<(ActionResult? Error, string? Department)> DepartmentToShowAsync(string? department, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return (Unauthorized(), null);
+        var (user, role) = me.Value;
+        if (role == UserRole.User) return (NotAManager(), null);
+        var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
+        if (named is not null && role != UserRole.Admin && !SameDepartment(named, user.Department)) return (OtherDepartment(), null);
+        return (null, named ?? user.Department);
+    }
+
+    /// <summary>
+    /// <see cref="HeldIn"/>, open or completed since a moment: two queries joined, so each uses its partial index
+    /// (an OR of the two would read the whole table).
+    /// </summary>
+    private IQueryable<TaskItem> OpenOrCompletedSince(string department, DateTime since) =>
+        HeldIn(department).Where(t => !t.IsCompleted)
+            .Concat(HeldIn(department).Where(t => t.IsCompleted && (t.CompletedAt ?? t.CreatedAt) >= since));
+
+    /// <summary>Whether a person is in a department now, or held tasks in it before moving.</summary>
+    private async Task<bool> HasWorkedInAsync(Guid userId, string department, CancellationToken ct) =>
+        await db.Users.AnyAsync(u => u.Id == userId && Like.Lower(u.Department) == Like.Lower(department), ct)
+        || await db.Tasks.AnyAsync(t => Like.Lower(t.Department) == Like.Lower(department) && (t.AssigneeId ?? t.UserId) == userId, ct);
+
+    /// <summary>
+    /// The tasks of a department that someone is responsible for, open or completed (by <see cref="TaskItem.Department"/>):
+    /// not those still waiting on a group, which are nobody's yet.
+    /// </summary>
+    private IQueryable<TaskItem> HeldIn(string department) =>
+        db.Tasks.Where(t => Like.Lower(t.Department) == Like.Lower(department) && (t.AssigneeId != null || t.GroupId == null));
 
     private sealed record TaskFacts(Guid ResponsibleId, bool IsCompleted, DateOnly? DueDate, TaskPriority Priority, DateTime? CompletedAt);
 
@@ -303,15 +411,14 @@ public class TeamController(
         var (user, role) = me.Value;
         if (role == UserRole.User) return NotAManager();
 
-        var member = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
-        if (member is null) return NotFound();
-        if (role != UserRole.Admin && (member.Department is null || !SameDepartment(member.Department, user.Department)))
-            return OtherDepartment();
-
+        // A task of the manager's department (an administrator: any), held by that person: also one they completed
+        // here before moving to another department.
+        var mine = user.Department;
+        if (role != UserRole.Admin && (mine is null || !await HasWorkedInAsync(id, mine, ct))) return OtherDepartment();
         var attachment = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(a =>
             a.Id == attachmentId && a.TaskId == taskId
-            && db.Tasks.Any(t => t.Id == taskId
-                && (t.AssigneeId == id || (t.AssigneeId == null && t.GroupId == null && t.UserId == id))), ct);
+            && db.Tasks.Any(t => t.Id == taskId && (t.AssigneeId ?? t.UserId) == id
+                && (role == UserRole.Admin || Like.Lower(t.Department) == Like.Lower(mine))), ct);
         return attachment is null ? NotFound() : await AttachmentDownload.SendAsync(this, attachments, attachment, logger, view, ct);
     }
 

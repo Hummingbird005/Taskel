@@ -134,6 +134,15 @@ or with activity by someone else after the user last opened it (`task_reads.Read
 never opened). `GetAll` and `Get` add it to each `TaskResponse` as `inbox`; `PUT` / `DELETE /api/tasks/{id}/read`
 mark it read or unread, with an upsert.
 
+**A task's department.** `TaskItem.Department` is the department of the person responsible for the task (assignee,
+else creator). `Data/TaskDepartments.cs` sets it in `TaskelDbContext.SaveChangesAsync`, for every task added or
+whose assignee, creator or completion changes, so no action has to remember it; a task completed before the save is
+left alone. When a user's department changes, their open tasks follow them (`FollowMovesAsync`, after the save);
+completed tasks stay. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
+`TeamController` filters by it (`HeldIn`), comparing with `Like.Lower` on both sides so PostgreSQL uses the
+`lower("Department")` partial indexes (one for open tasks, one for completed tasks newest first, created in the
+`AddTaskDepartment` migration, which also fills the column from each responsible person's department).
+
 **Listing fast.** `GetAllAsync` returns the open tasks and those completed since `TasksController.RecentDays`
 (30) ago; `GetArchiveAsync` pages the older completed ones (`ArchivePageSize`, 50, newest first, optional `ILIKE`
 search with `EscapeLike`). Both first select the ids, then call `DetailsOfAsync(ids)`, which loads the tasks with

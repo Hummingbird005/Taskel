@@ -301,7 +301,7 @@ sudo chown -R taskel:taskel /opt/taskel/api
 sudo systemctl start taskel</code></pre></li>
   <li>Verifică: <code>curl http://127.0.0.1:5080/api/health</code>, apoi conectarea din browser.</li>
 </ol>
-<p>Cu <code>Database__MigrateOnStartup=true</code>, structura bazei de date se actualizează singură la pornire. Utilizatorii rămân conectați. Dacă interfața pare neschimbată, reîncarcă pagina cu Ctrl+F5.</p>
+<p>Cu <code>Database__MigrateOnStartup=true</code>, structura bazei de date se actualizează singură la pornire. Unele actualizări completează o coloană nouă pentru fiecare task: pe o bază cu milioane de task-uri, pornirea poate dura un minut sau două (limita pentru o comandă este <code>Database__MigrationTimeoutMinutes</code>, implicit 60). Utilizatorii rămân conectați. Dacă interfața pare neschimbată, reîncarcă pagina cu Ctrl+F5.</p>
 <div class="warn"><strong>Fișierele atașate</strong>Dacă nu ai setat <code>Attachments__Path</code> în afara directorului aplicației, fișierele sunt în <code>/opt/taskel/api/data/attachments</code> și comanda de ștergere de mai sus le-ar șterge. Verifică înainte.</div>
 
 <h2>Administrarea conturilor locale din baza de date</h2>
