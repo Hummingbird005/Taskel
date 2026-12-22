@@ -208,7 +208,9 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/users/{id}/workload` | ✓ | How many open tasks a user has in a period  |
 | GET    | `/api/team`          | manager | Workload of the people in a department     |
 | GET    | `/api/team/calendar` | manager | A department's dated open tasks, per person, for a period |
-| GET    | `/api/team/members/{id}/tasks` | manager | A team member's tasks, read only |
+| GET    | `/api/team/members/{id}/tasks` | manager | A person's tasks in the department, read only: open, and completed in the last 30 days |
+| GET    | `/api/team/archive`  | manager | The department's completed tasks, 50 at a time, newest first (`person`, `before`, `search`) |
+| GET    | `/api/team/archive/people` | manager | Whose work the archive holds: the department's people and those who moved |
 | GET    | `/api/team/tasks`    | manager | Every task of the department's people: open, and completed in the last 14 days |
 | PUT    | `/api/team/tasks/{taskId}/schedule` | manager | Move a team member's task to another day or level, with a reason |
 | GET    | `/api/admin/users`   | admin | Accounts with their role and department      |
@@ -601,7 +603,19 @@ plus department totals. A person is counted for the tasks they are responsible f
 their own that they have not handed to someone else. Pass `today=YYYY-MM-DD` so "overdue" follows the viewer's
 date; a value more than a day away from the server's is ignored.
 
-`GET /api/team/members/{id}/tasks` returns a member's tasks in full, notes and replies included, for reading.
+`GET /api/team/members/{id}/tasks` returns a person's tasks in the department in full, notes and replies included,
+for reading: the open ones and those completed in the last 30 days.
+
+**Which department a task belongs to.** Each task belongs to the department of the person responsible for it (its
+assignee, else its creator). While it is open it follows that person, also when they move to another department;
+once completed it stays in the department it was completed in. The team screens count by it, so the work done in a
+department stays there when people move. The totals include what people who have since moved completed there.
+
+**The department's archive** (**Echipă → Arhivă**, `GET /api/team/archive`) lists everything completed in the
+department, newest first, 50 at a time (`next`, passed back as `before`), also by people who have moved to another
+department. `person` keeps one person's tasks, `search` looks in the title and the message. `GET /api/team/archive/people`
+lists the department's people and those who completed tasks in it and moved, with the department they are in now.
+Managers see their own department; administrators any (`department`). The archive is kept without a time limit.
 
 **Task-urile echipei** (`GET /api/team/tasks`, optional `department` for administrators) lists every task the
 department's people answer for: the open ones and those completed in the last two weeks. The interface groups them
@@ -1005,7 +1019,9 @@ Things to know:
 - `TaskelDbContext` lives in `backend/src/Taskel.Api/Data/`, migrations in `Data/Migrations/`.
 - Connection string: `ConnectionStrings:Taskel` (Development value in `appsettings.Development.json`).
   In other environments set it via the `ConnectionStrings__Taskel` environment variable.
-- Migrations run on startup in Development. Elsewhere set `Database__MigrateOnStartup=true`, or apply them explicitly:
+- Migrations run on startup in Development. Elsewhere set `Database__MigrateOnStartup=true`, or apply them explicitly.
+  Some fill a new column for every task: on a database with millions of tasks that takes a minute or two (each
+  command may run up to `Database__MigrationTimeoutMinutes`, 60 by default). Apply them explicitly:
 
 ```bash
 cd backend

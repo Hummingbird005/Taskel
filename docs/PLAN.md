@@ -147,6 +147,50 @@ Asked on 2026-11-23, after PR 3.
 - Stress test on the same machine, 80 actions a second, a year of 10,000 tasks a day: with the full list the
   server fell behind (task list p95 8 s); with the search it kept up (p95 0.9 s, nothing dropped).
 
+## Moves between departments and leaving (PRs 15–18)
+
+What a manager needs when someone moves to another department or leaves the organization:
+
+- Each task belongs to the department of the person responsible for it; completed, it stays there. Each manager
+  sees only their own department: the archive of what was done in it, also by people who have since left it.
+- Someone who moves loses access at once to everything they had in the old department, open or completed, and
+  starts afresh in the new one. Someone who leaves gets the same, and their account is switched off.
+- Their open tasks go to the old department's manager(s) (administrators when there is none) in a **De realocat**
+  queue: each task, or all at once, goes to someone else, back to its group, or to a new creator for tasks the person
+  created and gave out, distributed, or expects back. Each step is kept in the task's history.
+- Active Directory is read periodically with a read-only service account: a changed department moves the person,
+  a disabled or missing account makes them leave. A run that would make more than a set share of people leave stops
+  and warns the administrator instead.
+- The archive is kept without a time limit for now.
+
+## PR 15 · Task department and department archive (branch feature/department-archive)
+
+- `tasks.Department`, kept by the database context on every save, filled for existing tasks by the migration, with
+  partial indexes on `lower("Department")`.
+- Team screens count by it: the totals keep what people who moved completed in the department; a person's tasks are
+  those they hold in the manager's department (open, and completed in the last 30 days).
+- **Echipă → Arhivă**: the department's completed tasks, 50 at a time, with search and a filter by person, including
+  people who moved (shown with the department they are in now). `GET /api/team/archive`, `/api/team/archive/people`.
+- Until PR 16, open tasks follow a person who changes department.
+
+## PR 16 · Moving to another department (planned)
+
+- Access withdrawn: the person no longer sees any task they had before the move; notifications for them stop.
+  Removed from application groups.
+- The **De realocat** queue for the old department's managers, reassignment one by one or all at once, an email to
+  the managers, and a "Realocat de manager" step in the task's history.
+
+## PR 17 · Leaving the organization (planned)
+
+- An inactive account: sign-in refused (password, AD, Keycloak, API tokens revoked), hidden from people search,
+  shown as "(plecat)" in history; can be reactivated. Its open tasks go to the same queue.
+
+## PR 18 · Periodic Active Directory sync (planned)
+
+- A read-only service account (password kept encrypted), a run every few hours and **Sincronizează acum**; moves
+  and leaves found go through PRs 16 and 17; the safety limit; the last run's result on the settings screen. A
+  department changed at sign-in goes through the same move.
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

@@ -43,3 +43,8 @@ public record TeamMember(UserSummary User, UserRole Role, TeamStats Stats);
 /// <param name="Department">The department shown; null when the manager has none set.</param>
 /// <param name="Departments">The departments the caller may look at: their own, or all of them for an administrator.</param>
 public record TeamResponse(string? Department, IReadOnlyList<string> Departments, IReadOnlyList<TeamMember> Members, TeamStats Totals);
+
+/// <summary>Someone whose completed tasks are in a department's archive.</summary>
+/// <param name="IsMember">Whether they are in the department now.</param>
+/// <param name="Department">For someone who has moved, the department they are in now (null: none).</param>
+public record ArchivePerson(UserSummary User, bool IsMember, string? Department);

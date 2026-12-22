@@ -18,6 +18,7 @@
 <table>
   <tr><th style="width:30%">Unde</th><th>Ce poți face</th></tr>
   <tr><td><b class="ui">Echipă → Încărcare</b></td><td>Vezi, pentru fiecare om din departamentul tău, câte task-uri are deschise, întârziate, cu termen azi și câte a rezolvat recent.</td></tr>
+  <tr><td><b class="ui">Echipă → Arhivă</b></td><td>Găsești tot ce s-a finalizat în departament, și după ce cei care au lucrat s-au mutat în alt departament.</td></tr>
   <tr><td><b class="ui">Echipă → Calendar</b></td><td>Vezi cum se așază task-urile cu termen pe zile, pe patru săptămâni, pentru toată echipa sau pentru o persoană.</td></tr>
   <tr><td>Task-urile unei persoane</td><td>Citești task-urile oricărui om din departament, cu mesaje, fișiere și rezolvări.</td></tr>
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din departamentul tău și le modifici pe cele create de tine.</td></tr>
@@ -58,7 +59,7 @@
 </ul>
 
 <h2>Task-urile unei persoane</h2>
-<p>În tabelul de încărcare, apasă pe numele unei persoane. Sub tabel apar task-urile ei deschise și <b class="ui">Ultimele finalizate</b>.</p>
+<p>În tabelul de încărcare, apasă pe numele unei persoane. Sub tabel apar task-urile ei deschise și <b class="ui">Ultimele finalizate</b> (din ultimele 30 de zile; pe cele mai vechi le găsești în <b class="ui">Arhivă</b>).</p>
 <figure>
   <img src="../../screenshots/team-member.png" alt="Task-urile unui membru al echipei">
   <figcaption>Task-urile unui om din echipă, afișate sub tabelul de încărcare.</figcaption>
@@ -127,6 +128,19 @@
 </figure>
 <div class="tip"><strong>Planificare</strong>Ca să apară în calendar, un task trebuie să aibă termen. Încurajează echipa să pună cel puțin termenul, iar pentru lucrările de mai multe zile și data de început: abia atunci calendarul arată încărcarea reală.</div>
 
+<h2>Arhiva departamentului</h2>
+<p>Fila <b class="ui">Arhivă</b> arată toate task-urile finalizate în departamentul tău, de la cel mai recent, câte 50; <b class="ui">Încarcă mai multe</b> le aduce pe următoarele. Fiecare rând spune cine l-a rezolvat.</p>
+<figure>
+  <img src="../../screenshots/team-archive.png" alt="Fila Arhivă a echipei">
+  <figcaption>Arhiva departamentului: task-urile finalizate și cine le-a rezolvat.</figcaption>
+</figure>
+<ul>
+  <li><b>Persoană</b> păstrează task-urile unui singur om. Lista are două părți: cei din departament acum și cei care <b>au plecat din departament</b>, cu departamentul în care sunt acum.</li>
+  <li><b>Caută în titlu și mesaj</b> găsește un task după cuvinte din titlu sau din mesaj.</li>
+  <li>Un clic pe task îl deschide doar pentru citire, cu mesajele, răspunsul și fișierele.</li>
+</ul>
+<p>Un task aparține departamentului celui care răspunde de el: cel căruia i-a fost alocat sau, dacă nu l-a dat nimănui, cel care l-a creat. Cât timp e deschis, merge cu persoana; când e finalizat, rămâne în departamentul în care s-a lucrat. Așa, dacă un om se mută în alt departament, ce a rezolvat la tine rămâne în arhiva ta, iar noul manager vede doar ce face la el. Arhiva se păstrează fără limită de timp.</p>
+
 <h2>Grupuri</h2>
 <p>Un grup este o listă de persoane căreia i se poate da un task. Task-ul apare la toți membrii în <b class="ui">De preluat</b>, iar cel care îl preia devine responsabil. Grupurile sunt potrivite pentru lucrări pe care le poate face oricine dintr-o echipă: oferte, solicitări de suport, aprobări.</p>
 <figure>
@@ -190,5 +204,7 @@
 <p>Încărcarea numără toate task-urile de care răspunde persoana, inclusiv cele create de ea sau primite de la alții, nu doar pe cele date de tine.</p>
 <h4>Pot vedea task-urile unui om din alt departament?</h4>
 <p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine). Administratorii pot vedea orice departament.</p>
+<h4>Un coleg s-a mutat în alt departament. Ce se întâmplă cu task-urile lui?</h4>
+<p>Ce a finalizat la tine rămâne în <b class="ui">Arhivă</b>, unde îl găsești la „Au plecat din departament”. Task-urile lui deschise trec deocamdată cu el în noul departament; o versiune următoare le va aduce la tine, ca să le realoci.</p>
 <h4>Am două departamente în subordine.</h4>
 <p>Un cont are un singur departament. Soluția obișnuită este ca administratorul să dea aceluiași nume de departament ambelor echipe, sau să îți urmărească el, cu rolul de administrator, al doilea departament.</p>

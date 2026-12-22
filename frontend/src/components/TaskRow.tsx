@@ -126,9 +126,9 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             </span>
           )}
           {showHolder && holder && (
-            <span className="chip person" title={`Acum la ${holder.email}`}>
+            <span className="chip person" title={`${task.isCompleted ? 'Rezolvat de' : 'Acum la'} ${holder.email}`}>
               <Icon name="user" size={13} />
-              Acum la: {holder.displayName}
+              {task.isCompleted ? 'Rezolvat de' : 'Acum la'}: {holder.displayName}
             </span>
           )}
           {task.attachments.length > 0 && (

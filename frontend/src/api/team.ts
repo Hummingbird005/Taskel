@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { TaskItem, TaskPriority } from './tasks'
+import type { TaskArchivePage, TaskItem, TaskPriority } from './tasks'
 import type { UserSummary } from './users'
 import type { UserRole } from './auth'
 
@@ -53,6 +53,15 @@ export interface TeamCalendar {
   members: CalendarMember[]
 }
 
+/** Someone whose completed tasks are in a department's archive. */
+export interface ArchivePerson {
+  user: UserSummary
+  /** Whether they are in the department now. */
+  isMember: boolean
+  /** For someone who has moved: the department they are in now (null: none). */
+  department: string | null
+}
+
 /** Where a manager moves a task, and why. */
 export interface Reschedule {
   dueDate: string | null
@@ -82,6 +91,22 @@ export const teamApi = {
    */
   reschedule: (taskId: string, change: Reschedule) =>
     request<TaskItem>(`/team/tasks/${taskId}/schedule`, { method: 'PUT', body: JSON.stringify(change) }),
-  /** The tasks a member is responsible for, in full, for reading. */
-  memberTasks: (userId: string) => request<TaskItem[]>(`/team/members/${userId}/tasks`),
+  /**
+   * The tasks a person is responsible for in the department, in full, for reading: open ones and those completed in
+   * the last 30 days. Also for someone who has moved to another department, for what they did in this one.
+   */
+  memberTasks: (userId: string, department?: string | null) =>
+    request<TaskItem[]>(`/team/members/${userId}/tasks${department ? `?${new URLSearchParams({ department })}` : ''}`),
+  /** The department's completed tasks, 50 at a time, newest first; `before` is the previous page's `next`. */
+  archive: (department: string | null, options: { before?: string | null; person?: string | null; search?: string }) => {
+    const query = new URLSearchParams()
+    if (department) query.set('department', department)
+    if (options.before) query.set('before', options.before)
+    if (options.person) query.set('person', options.person)
+    if (options.search?.trim()) query.set('search', options.search.trim())
+    return request<TaskArchivePage>(`/team/archive?${query}`)
+  },
+  /** Whose work the archive holds: the department's people, and those who have since moved. */
+  archivePeople: (department: string | null) =>
+    request<ArchivePerson[]>(`/team/archive/people${department ? `?${new URLSearchParams({ department })}` : ''}`),
 }
