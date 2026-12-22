@@ -61,6 +61,15 @@
 <p>Scrie departamentul în câmpul din dreptul persoanei și ieși din câmp (sau apasă Enter). Câmpul sugerează departamentele deja folosite; alege din listă ca să nu apară variante diferite ale aceluiași nume.</p>
 <p>Schimbarea departamentului unei persoane care avea deja unul este o <b>mutare</b>, iar Taskel te întreabă înainte. La mutare, persoana nu mai vede task-urile pe care le avea (nici pe cele finalizate) și iese din grupurile făcute în Taskel. Task-urile ei deschise ajung la managerul vechiului departament, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email; dacă departamentul nu are manager, emailul vine la administratori, care le pot realoca oricui. Ce a rezolvat rămâne în arhiva vechiului departament. Primul departament dat cuiva, sau același nume scris cu alte majuscule, nu este o mutare.</p>
 <div class="warn"><strong>Scrie departamentul la fel peste tot</strong>Echipa unui manager este formată din conturile cu același departament. Majusculele nu contează, dar diacriticele și spațiile da: „Vânzări” și „Vanzari” sunt două departamente.</div>
+<h3>Când cineva pleacă din organizație</h3>
+<p>În coloana <b class="ui">Stare</b>, apasă <b class="ui">Marchează plecat</b> și confirmă. De acum:</p>
+<ul>
+  <li>persoana nu se mai poate conecta în niciun fel (parolă, Active Directory, Keycloak); dacă era conectată, sesiunea se închide la următorul ei clic, iar tokenurile ei API (macro-ul Outlook) se revocă;</li>
+  <li>nu mai apare când cineva alege oameni (alocare, grupuri, echipă); în task-urile vechi numele ei apare cu „(plecat)”;</li>
+  <li>nu mai vede nimic din ce avea și iese din toate grupurile; task-urile ei deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email;</li>
+  <li>dacă nu avea departament, task-urile vin la administratori: în <b class="ui">Echipă</b> apare o bandă „… așteaptă să le dai cuiva”, cu <b class="ui">Vezi lista</b>; le poți da oricui, căutând persoana.</li>
+</ul>
+<p>Rândul ei rămâne în tabel, estompat, cu data plecării. <b class="ui">Reactivează</b> o aduce înapoi: se poate conecta din nou, de la zero; ce avea înainte rămâne unde a ajuns. Nu poți marca drept plecat propriul cont și nici un administrator numit în configurația serverului.</p>
 <h3>Când rolul sau departamentul vin din altă parte</h3>
 <p>Pentru conturile de domeniu și Keycloak, dacă în Setări sistem ai configurat un grup sau un rol pentru manageri ori administratori, acesta se aplică <b>la fiecare conectare</b>, în ambele sensuri: dă rolul celor care îl au și îl ia celor care nu îl mai au. Tot la conectare se preia departamentul, dacă persoana are unul în director. Ce setezi manual aici poate fi deci suprascris la următoarea conectare.</p>
 <table>

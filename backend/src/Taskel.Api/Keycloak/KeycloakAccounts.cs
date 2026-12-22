@@ -38,6 +38,8 @@ public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
 
         var link = await LinkAsync(account, ct);
         if (link.User is not { } user) return link;
+        // Someone who left is refused by the caller; their account is not touched (department, groups).
+        if (user.LeftAt is not null) return link;
 
         Update(user, account);
         user.Role = ExternalAccounts.Role(user.Role, HasRole(options.ManagerRole), HasRole(options.AdminRole));

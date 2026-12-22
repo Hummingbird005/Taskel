@@ -40,6 +40,11 @@ public class User
     /// <summary>The department the user belongs to. A manager sees the people who share theirs.</summary>
     public string? Department { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// When the person left the organization; null while they are in it. A person who left cannot sign in in any way,
+    /// is not offered when choosing people, and is shown as "(plecat)". An administrator can bring them back.
+    /// </summary>
+    public DateTime? LeftAt { get; set; }
 
     /// <summary>Ids of the dashboard widgets the user shows, in order. Null means the default layout.</summary>
     public List<string>? DashboardWidgets { get; set; }
@@ -86,7 +91,7 @@ public record UserResponse(
 /// <param name="RoleIsFixed">True when the role comes from configuration and cannot be changed here.</param>
 public record AdminUserResponse(
     Guid Id, string Email, string DisplayName, UserRole Role, string? Department, bool IsDirectoryAccount, bool RoleIsFixed,
-    bool IsKeycloakAccount = false);
+    bool IsKeycloakAccount = false, DateTime? LeftAt = null);
 
 /// <remarks>
 /// The role must be sent: left out, it would read as <see cref="UserRole.User"/> and demote the account.

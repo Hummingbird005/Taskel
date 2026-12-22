@@ -8,15 +8,20 @@ import { tasksLabel } from '../lib/text'
 import Icon from './Icon'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
+import TargetPicker from './TargetPicker'
+import { knownPerson } from '../lib/people'
 import Banner from './ui/Banner'
 import Button from './ui/Button'
 import EmptyState from './ui/EmptyState'
 import { TaskListSkeleton } from './ui/Skeleton'
 
 interface Props {
-  department: string
+  /** The department; null for the tasks of people who had none, which administrators give to anyone. */
+  department: string | null
   /** The department's people, to give the tasks to. */
   members: TeamMember[]
+  /** Administrators may give the tasks to anyone, found by searching. */
+  anyone?: boolean
   today: string
   onSessionExpired: () => void
   /** How many tasks still wait, after a reassignment. */
@@ -47,7 +52,7 @@ function byPerson(entries: ReassignEntry[]): Left[] {
  * The open tasks people held when they moved to another department. Nobody works on them until the manager gives
  * them to someone in the department: one, several or all at once.
  */
-export default function TeamReassign({ department, members, today, onSessionExpired, onCountChanged }: Props) {
+export default function TeamReassign({ department, members, anyone = false, today, onSessionExpired, onCountChanged }: Props) {
   const [state, setState] = useState<Entries>({ status: 'loading' })
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [assignee, setAssignee] = useState('')
@@ -101,7 +106,8 @@ export default function TeamReassign({ department, members, today, onSessionExpi
       const given = await teamApi.reassign([...selected], assignee, note)
       const ids = new Set(given.map((t) => t.id))
       const left = entries.filter((e) => !ids.has(e.task.id))
-      const name = members.find((m) => m.user.id === assignee)?.user.displayName ?? 'persoana aleasă'
+      const name =
+        members.find((m) => m.user.id === assignee)?.user.displayName ?? knownPerson(assignee)?.displayName ?? 'persoana aleasă'
       setState({ status: 'ready', entries: left })
       setSelected(new Set())
       setNote('')
@@ -121,7 +127,7 @@ export default function TeamReassign({ department, members, today, onSessionExpi
       <div className="team-reassign">
         {done && <Banner tone="info" onClose={() => setDone(null)}>{done}</Banner>}
         <EmptyState icon="checkCircle" title="Nimic de realocat">
-          Când cineva se mută în alt departament, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
+          Când cineva se mută în alt departament sau pleacă din organizație, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
         </EmptyState>
       </div>
     )
@@ -130,8 +136,9 @@ export default function TeamReassign({ department, members, today, onSessionExpi
   return (
     <div className="team-reassign">
       <p className="muted">
-        Task-urile deschise ale colegilor care s-au mutat în alt departament. Nu le mai lucrează nimeni până nu le dai cuiva
-        din echipă. Ce au rezolvat aici rămâne în „Arhivă”.
+        {department === null
+          ? 'Task-urile deschise ale oamenilor fără departament care s-au mutat sau au plecat. Nu le mai lucrează nimeni până nu le dai cuiva.'
+          : 'Task-urile deschise ale colegilor care s-au mutat în alt departament sau au plecat din organizație. Nu le mai lucrează nimeni până nu le dai cuiva din echipă. Ce au rezolvat aici rămâne în „Arhivă”.'}
       </p>
       {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
       {done && <Banner tone="info" onClose={() => setDone(null)}>{done}</Banner>}
@@ -145,7 +152,10 @@ export default function TeamReassign({ department, members, today, onSessionExpi
               <div>
                 <h3>{left.from.displayName}</h3>
                 <p className="muted">
-                  {left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · mutat pe {formatTimestamp(left.since)} ·{' '}
+                  {left.from.hasLeft
+                    ? `A plecat din organizație pe ${formatTimestamp(left.since)}`
+                    : `${left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · mutat pe ${formatTimestamp(left.since)}`}{' '}
+                  ·{' '}
                   {tasksLabel(left.entries.length)}
                 </p>
               </div>
@@ -187,17 +197,24 @@ export default function TeamReassign({ department, members, today, onSessionExpi
         <span className="reassign-count">
           {selected.size === 0 ? 'Alege task-urile' : `${tasksLabel(selected.size)} ${selected.size === 1 ? 'ales' : 'alese'}`}
         </span>
-        <label className="field reassign-to">
-          <span>Dă-le lui</span>
-          <select value={assignee} onChange={(e) => setAssignee(e.target.value)} required aria-label="Cui le dai">
-            <option value="">Alege o persoană</option>
-            {members.map((m) => (
-              <option key={m.user.id} value={m.user.id}>
-                {m.user.displayName} · {tasksLabel(m.stats.open)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {anyone ? (
+          <div className="field reassign-to">
+            <span>Dă-le lui</span>
+            <TargetPicker groups={[]} value={assignee} onChange={setAssignee} label="Cui le dai" placeholder="Caută o persoană" />
+          </div>
+        ) : (
+          <label className="field reassign-to">
+            <span>Dă-le lui</span>
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} required aria-label="Cui le dai">
+              <option value="">Alege o persoană</option>
+              {members.map((m) => (
+                <option key={m.user.id} value={m.user.id}>
+                  {m.user.displayName} · {tasksLabel(m.stats.open)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field reassign-note">
           <span>Mesaj (opțional)</span>
           <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Ce trebuie să știe" />

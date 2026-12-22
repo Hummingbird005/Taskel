@@ -103,6 +103,14 @@ public sealed class KeycloakOidcEvents(
             return;
         }
 
+        if (user.LeftAt is not null)
+        {
+            logger.LogWarning("Keycloak sign-in of {UserId} refused: the account is deactivated", user.Id);
+            context.Response.Redirect(ErrorAddress(context.Request, "account-deactivated"));
+            context.HandleResponse();
+            return;
+        }
+
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),

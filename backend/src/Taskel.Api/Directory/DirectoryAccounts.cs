@@ -18,6 +18,9 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.DirectoryId == directoryUser.DirectoryId, ct);
         var sameEmail = await db.Users.FirstOrDefaultAsync(u => u.Email == directoryUser.Email, ct);
+        // Someone who left is refused by the caller; their account is not touched (department, groups).
+        if (user?.LeftAt is not null) return user;
+        if (user is null && sameEmail is { LeftAt: not null, IsExternal: false }) return sameEmail;
 
         if (user is null)
         {

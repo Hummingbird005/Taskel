@@ -127,7 +127,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
     }
 
     public Task<bool> UserExistsAsync(Guid userId, CancellationToken ct = default) =>
-        db.Users.AnyAsync(u => u.Id == userId, ct);
+        db.Users.AnyAsync(u => u.Id == userId && u.LeftAt == null, ct);
 
     public Task<bool> GroupExistsAsync(Guid groupId, CancellationToken ct = default) =>
         db.Groups.AnyAsync(g => g.Id == groupId, ct);

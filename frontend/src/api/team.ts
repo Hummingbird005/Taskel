@@ -27,8 +27,10 @@ export interface Team {
   departments: string[]
   members: TeamMember[]
   totals: TeamStats
-  /** Open tasks left by people who moved to another department, waiting for the manager. */
+  /** Open tasks left by people who moved or left, waiting for the manager. */
   toReassign: number
+  /** For administrators: open tasks left by people who had no department. */
+  toReassignWithoutDepartment: number
 }
 
 /** A task waiting in the department's "De realocat" list. */
@@ -119,9 +121,14 @@ export const teamApi = {
     if (options.search?.trim()) query.set('search', options.search.trim())
     return request<TaskArchivePage>(`/team/archive?${query}`)
   },
-  /** The open tasks left by people who moved to another department, oldest first. */
+  /**
+   * The open tasks left by people who moved or left, oldest first. `null`: those of people who had no department
+   * (administrators only).
+   */
   toReassign: (department: string | null) =>
-    request<ReassignEntry[]>(`/team/reassign${department ? `?${new URLSearchParams({ department })}` : ''}`),
+    request<ReassignEntry[]>(
+      `/team/reassign?${department === null ? 'withoutDepartment=true' : new URLSearchParams({ department })}`,
+    ),
   /** Gives waiting tasks to one person of the department, with a message for them (optional). */
   reassign: (taskIds: string[], assigneeId: string, note: string) =>
     request<TaskItem[]>('/team/reassign', {

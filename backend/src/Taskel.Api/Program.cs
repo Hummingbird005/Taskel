@@ -49,6 +49,7 @@ builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<TaskNotifier>();
 builder.Services.AddSingleton<DepartmentMoveNotifier>();
+builder.Services.AddSingleton<AccountStatus>();
 builder.Services.AddScoped<Distributions>();
 builder.Services.AddScoped<PriorityLevels>();
 builder.Services.AddScoped<TaskInbox>();
@@ -131,6 +132,18 @@ builder.Services
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
+        };
+        // Someone who left the organization, or whose account was removed, is signed out at their next request.
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            if (!Guid.TryParse(context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId))
+                return;
+            var services = context.HttpContext.RequestServices;
+            if (await services.GetRequiredService<AccountStatus>().IsActiveAsync(
+                    services.GetRequiredService<TaskelDbContext>(), userId, context.HttpContext.RequestAborted))
+                return;
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         };
         options.Events.OnRedirectToAccessDenied = context =>
         {

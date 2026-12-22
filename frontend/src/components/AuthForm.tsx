@@ -7,6 +7,9 @@ import { firstError, validateDirectoryUsername, validateEmail, validatePassword 
 /** How the user is signing in: a domain account, a local account, or creating a local account. */
 type Mode = 'directory' | 'login' | 'register'
 
+const DEACTIVATED =
+  'Contul tău a fost dezactivat, pentru că figurezi ca plecat din organizație. Dacă e o greșeală, anunță un administrator.'
+
 function errorText(err: unknown, mode: Mode): string {
   if (!(err instanceof ApiError)) return 'Nu am putut contacta serverul Taskel.'
   switch (err.status) {
@@ -21,7 +24,7 @@ function errorText(err: unknown, mode: Mode): string {
     case 503:
       return 'Active Directory nu este disponibil acum. Încearcă din nou mai târziu.'
     case 403:
-      return 'Crearea de conturi locale este dezactivată.'
+      return mode === 'register' ? 'Crearea de conturi locale este dezactivată.' : DEACTIVATED
     case 400:
       return mode === 'register'
         ? 'Verifică adresa de email și parola (cel puțin 8 caractere).'
@@ -41,6 +44,7 @@ const KEYCLOAK_ERRORS: Record<string, string> = {
   'keycloak-email-unverified':
     'Există deja un cont local cu adresa ta. Ca să treacă pe Keycloak, adresa trebuie să fie verificată în Keycloak.',
   'keycloak-role': 'Contul tău din Keycloak nu are acces la Taskel. Cere-i administratorului rolul necesar.',
+  'account-deactivated': DEACTIVATED,
 }
 
 /** The sign-in error the server put in the address, as a sentence. */
