@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Taskel.Api.Email;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
 
@@ -15,6 +17,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<TaskForward> TaskForwards => Set<TaskForward>();
     public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
     public DbSet<TaskRead> TaskReads => Set<TaskRead>();
+    public DbSet<TaskRevocation> TaskRevocations => Set<TaskRevocation>();
     public DbSet<TaskAttachment> Attachments => Set<TaskAttachment>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<IntegrationSetting> IntegrationSettings => Set<IntegrationSetting>();
@@ -32,10 +35,21 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var moved = await TaskDepartments.StampAsync(this, cancellationToken);
+        var given = DepartmentMoves.Prepare(this);
         var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        await TaskDepartments.FollowMovesAsync(this, moved, cancellationToken);
+        if (given.Count > 0) await DepartmentMoves.RestoreAsync(this, given, cancellationToken);
+        if (moved.Count > 0)
+        {
+            var moves = await DepartmentMoves.ApplyAsync(this, moved, cancellationToken);
+            if (moves.Count > 0 && ApplicationServices?.GetService(typeof(DepartmentMoveNotifier)) is DepartmentMoveNotifier notifier)
+                await notifier.MovedAsync(this, moves, cancellationToken);
+        }
         return saved;
     }
+
+    /// <summary>The application's services, when the context comes from them (not in tools such as migrations).</summary>
+    private IServiceProvider? ApplicationServices =>
+        this.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -160,6 +174,9 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.HasKey(t => t.Id);
             task.Property(t => t.Title).HasMaxLength(200).IsRequired();
             task.Property(t => t.Department).HasMaxLength(User.MaxDepartmentLength);
+            task.HasOne(t => t.ReassignFrom).WithMany().HasForeignKey(t => t.ReassignFromId).OnDelete(DeleteBehavior.SetNull);
+            // Only the few tasks waiting to be reassigned: the list of a department, and those of one person.
+            task.HasIndex(t => t.ReassignFromId).HasFilter("\"ReassignFromId\" IS NOT NULL");
             task.Property(t => t.Description).HasMaxLength(2000);
             task.Property(t => t.Priority).HasDefaultValue(TaskPriority.Medium).HasSentinel((TaskPriority)(-1));
             task.Property(t => t.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'");
@@ -180,6 +197,15 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.HasOne(t => t.ParentTask).WithMany(t => t.Distributions).HasForeignKey(t => t.ParentTaskId)
                 .OnDelete(DeleteBehavior.SetNull);
             task.HasIndex(t => t.ParentTaskId);
+        });
+
+        modelBuilder.Entity<TaskRevocation>(revocation =>
+        {
+            revocation.ToTable("task_revocations");
+            revocation.HasKey(r => new { r.UserId, r.TaskId });
+            revocation.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            revocation.HasOne<TaskItem>().WithMany().HasForeignKey(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
+            revocation.HasIndex(r => r.TaskId);
         });
 
         modelBuilder.Entity<TaskMessage>(message =>

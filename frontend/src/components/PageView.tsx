@@ -5,7 +5,7 @@ import EmailNotifications from './EmailNotifications'
 import Groups from './Groups'
 import Integrations from './Integrations'
 import SystemSettings from './SystemSettings'
-import Team from './Team'
+import Team, { type TeamTab } from './Team'
 import TeamTasks from './TeamTasks'
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   onUserChanged: () => void
   onGroupsChanged: () => void
   onAttachmentLimitChanged: () => void
+  /** The team page's tab to open with, from a link in an email. */
+  teamTab?: TeamTab
 }
 
 /** The views that are pages of their own rather than lists of tasks. */
@@ -28,6 +30,7 @@ export default function PageView({
   onUserChanged,
   onGroupsChanged,
   onAttachmentLimitChanged,
+  teamTab,
 }: Props) {
   switch (kind) {
     case 'integrations':
@@ -38,7 +41,7 @@ export default function PageView({
         </>
       )
     case 'team':
-      return <Team user={user} today={today} onSessionExpired={onSessionExpired} />
+      return <Team user={user} today={today} onSessionExpired={onSessionExpired} initialTab={teamTab} />
     case 'teamTasks':
       return <TeamTasks user={user} today={today} onSessionExpired={onSessionExpired} />
     case 'groups':

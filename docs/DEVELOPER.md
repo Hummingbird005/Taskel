@@ -137,8 +137,13 @@ mark it read or unread, with an upsert.
 **A task's department.** `TaskItem.Department` is the department of the person responsible for the task (assignee,
 else creator). `Data/TaskDepartments.cs` sets it in `TaskelDbContext.SaveChangesAsync`, for every task added or
 whose assignee, creator or completion changes, so no action has to remember it; a task completed before the save is
-left alone. When a user's department changes, their open tasks follow them (`FollowMovesAsync`, after the save);
-completed tasks stay. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
+left alone. When a user's department changes from one to another, `Data/DepartmentMoves.cs` runs after the save:
+the open tasks they hold get `ReassignFromId` (the **De realocat** list, partial index), every task they could reach
+gets a row in `task_revocations` (subtracted with `EXCEPT` in `EfTaskRepository.VisibleIds`, and skipped by
+`TaskNotifier`), and they leave app groups; `DepartmentMoveNotifier` emails the old department's managers. Before
+each save, `DepartmentMoves.Prepare` takes a task given to someone, or completed, off the list, and a task given to
+a person (or a group they are in) lifts their revocation. A first department, or a case-only change, is not a move:
+the open tasks follow the person. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
 `TeamController` filters by it (`HeldIn`), comparing with `Like.Lower` on both sides so PostgreSQL uses the
 `lower("Department")` partial indexes (one for open tasks, one for completed tasks newest first, created in the
 `AddTaskDepartment` migration, which also fills the column from each responsible person's department).

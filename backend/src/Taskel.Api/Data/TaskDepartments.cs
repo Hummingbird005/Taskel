@@ -18,16 +18,16 @@ public static class TaskDepartments
 
     /// <summary>
     /// Sets the department of the tasks being added or changed, and returns the users whose department is changing,
-    /// whose open tasks <see cref="FollowMovesAsync"/> moves after the save.
+    /// for <see cref="DepartmentMoves.ApplyAsync"/> after the save.
     /// </summary>
-    public static async Task<List<(Guid UserId, string? Department)>> StampAsync(TaskelDbContext db, CancellationToken ct)
+    public static async Task<List<DepartmentChange>> StampAsync(TaskelDbContext db, CancellationToken ct)
     {
         var entries = db.ChangeTracker.Entries<TaskItem>().Where(NeedsStamp).ToList();
 
         var moved = db.ChangeTracker.Entries<User>()
             .Where(e => e.State == EntityState.Modified && e.Property(u => u.Department).IsModified
                         && !string.Equals(e.Property(u => u.Department).OriginalValue, e.Entity.Department, StringComparison.Ordinal))
-            .Select(e => (e.Entity.Id, e.Entity.Department))
+            .Select(e => new DepartmentChange(e.Entity.Id, e.Property(u => u.Department).OriginalValue, e.Entity.Department))
             .ToList();
         if (entries.Count == 0) return moved;
 
@@ -50,19 +50,6 @@ public static class TaskDepartments
         return moved;
     }
 
-    /// <summary>
-    /// The open tasks of people who changed department go with them. Completed tasks stay where they were done.
-    /// </summary>
-    public static async Task FollowMovesAsync(TaskelDbContext db, List<(Guid UserId, string? Department)> moved, CancellationToken ct)
-    {
-        foreach (var (userId, department) in moved)
-        {
-            await db.Tasks
-                .Where(t => !t.IsCompleted && (t.AssigneeId == userId || (t.AssigneeId == null && t.UserId == userId)))
-                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Department, department), ct);
-        }
-    }
-
     /// <summary>Whose department a task takes: its assignee, else its creator.</summary>
     public static Guid ResponsibleFor(TaskItem task) => task.AssigneeId ?? task.UserId;
 
@@ -77,3 +64,6 @@ public static class TaskDepartments
                || entry.Property(t => t.IsCompleted).IsModified;
     }
 }
+
+/// <summary>A person whose department is being changed, from what to what.</summary>
+public record DepartmentChange(Guid UserId, string? From, string? To);

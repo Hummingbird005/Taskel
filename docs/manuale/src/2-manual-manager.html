@@ -18,6 +18,7 @@
 <table>
   <tr><th style="width:30%">Unde</th><th>Ce poți face</th></tr>
   <tr><td><b class="ui">Echipă → Încărcare</b></td><td>Vezi, pentru fiecare om din departamentul tău, câte task-uri are deschise, întârziate, cu termen azi și câte a rezolvat recent.</td></tr>
+  <tr><td><b class="ui">Echipă → De realocat</b></td><td>Dai altcuiva din echipă task-urile deschise ale unui coleg care s-a mutat în alt departament.</td></tr>
   <tr><td><b class="ui">Echipă → Arhivă</b></td><td>Găsești tot ce s-a finalizat în departament, și după ce cei care au lucrat s-au mutat în alt departament.</td></tr>
   <tr><td><b class="ui">Echipă → Calendar</b></td><td>Vezi cum se așază task-urile cu termen pe zile, pe patru săptămâni, pentru toată echipa sau pentru o persoană.</td></tr>
   <tr><td>Task-urile unei persoane</td><td>Citești task-urile oricărui om din departament, cu mesaje, fișiere și rezolvări.</td></tr>
@@ -139,7 +140,28 @@
   <li><b>Caută în titlu și mesaj</b> găsește un task după cuvinte din titlu sau din mesaj.</li>
   <li>Un clic pe task îl deschide doar pentru citire, cu mesajele, răspunsul și fișierele.</li>
 </ul>
-<p>Un task aparține departamentului celui care răspunde de el: cel căruia i-a fost alocat sau, dacă nu l-a dat nimănui, cel care l-a creat. Cât timp e deschis, merge cu persoana; când e finalizat, rămâne în departamentul în care s-a lucrat. Așa, dacă un om se mută în alt departament, ce a rezolvat la tine rămâne în arhiva ta, iar noul manager vede doar ce face la el. Arhiva se păstrează fără limită de timp.</p>
+<p>Un task aparține departamentului celui care răspunde de el: cel căruia i-a fost alocat sau, dacă nu l-a dat nimănui, cel care l-a creat. Când e finalizat, rămâne în departamentul în care s-a lucrat. Așa, dacă un om se mută în alt departament, ce a rezolvat la tine rămâne în arhiva ta, iar noul manager vede doar ce face la el. Arhiva se păstrează fără limită de timp.</p>
+
+<h2>Colegii care se mută: De realocat</h2>
+<p>Când un coleg se mută în alt departament (îl mută administratorul sau, la conturile de domeniu, se schimbă în Active Directory), tot ce avea rămâne la tine:</p>
+<ul>
+  <li>el <b>nu mai vede</b> task-urile pe care le avea, nici pe cele finalizate, și nu mai primește emailuri despre ele;</li>
+  <li>task-urile lui <b>deschise</b> ajung în fila <b class="ui">De realocat</b> a echipei tale; până nu le dai cuiva, nu le lucrează nimeni;</li>
+  <li>primești un email „De realocat”, cu un buton care deschide direct lista (dacă departamentul nu are manager, emailul ajunge la administratori);</li>
+  <li>ce a rezolvat rămâne în <b class="ui">Arhivă</b>.</li>
+</ul>
+<figure>
+  <img src="../../screenshots/team-reassign.png" alt="Fila De realocat a echipei">
+  <figcaption>De realocat: task-urile deschise ale unui coleg mutat, gata să fie date altcuiva.</figcaption>
+</figure>
+<p>Fila apare doar când are ceva în ea, cu numărul de task-uri alături; în <b class="ui">Încărcare</b> te anunță și o bandă deasupra cifrelor. Task-urile sunt grupate pe persoana care s-a mutat, cu departamentul în care e acum și data mutării.</p>
+<ol>
+  <li>Bifează task-urile pe care le dai aceleiași persoane, sau apasă <b class="ui">Selectează toate</b>. Un clic pe titlu deschide task-ul, ca să-l citești.</li>
+  <li>La <b class="ui">Dă-le lui</b> alege colegul; lângă nume vezi câte task-uri deschise are deja.</li>
+  <li>Opțional, scrie un <b class="ui">Mesaj</b>: ce trebuie să știe.</li>
+  <li>Apasă <b class="ui">Realocă</b>.</li>
+</ol>
+<p>Colegul primește task-urile ca alocate lui și un email „Task realocat ție”, cu mesajul tău. În istoricul fiecărui task rămâne pasul <b>a realocat task-ul</b>, cu de la cine la cine. Le poți da pe rând, unor oameni diferiți.</p>
 
 <h2>Grupuri</h2>
 <p>Un grup este o listă de persoane căreia i se poate da un task. Task-ul apare la toți membrii în <b class="ui">De preluat</b>, iar cel care îl preia devine responsabil. Grupurile sunt potrivite pentru lucrări pe care le poate face oricine dintr-o echipă: oferte, solicitări de suport, aprobări.</p>
@@ -205,6 +227,6 @@
 <h4>Pot vedea task-urile unui om din alt departament?</h4>
 <p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine). Administratorii pot vedea orice departament.</p>
 <h4>Un coleg s-a mutat în alt departament. Ce se întâmplă cu task-urile lui?</h4>
-<p>Ce a finalizat la tine rămâne în <b class="ui">Arhivă</b>, unde îl găsești la „Au plecat din departament”. Task-urile lui deschise trec deocamdată cu el în noul departament; o versiune următoare le va aduce la tine, ca să le realoci.</p>
+<p>Ce a finalizat la tine rămâne în <b class="ui">Arhivă</b>, unde îl găsești la „Au plecat din departament”. Task-urile lui deschise ajung în <b class="ui">De realocat</b>, ca să le dai altcuiva; el nu le mai vede.</p>
 <h4>Am două departamente în subordine.</h4>
 <p>Un cont are un singur departament. Soluția obișnuită este ca administratorul să dea aceluiași nume de departament ambelor echipe, sau să îți urmărească el, cu rolul de administrator, al doilea departament.</p>

@@ -48,6 +48,7 @@ builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection
 builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<TaskNotifier>();
+builder.Services.AddSingleton<DepartmentMoveNotifier>();
 builder.Services.AddScoped<Distributions>();
 builder.Services.AddScoped<PriorityLevels>();
 builder.Services.AddScoped<TaskInbox>();

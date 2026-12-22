@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using Taskel.Api.Validation;
+
 namespace Taskel.Api.Models;
 
 /// <summary>Workload figures for one person, or summed for a department.</summary>
@@ -42,9 +45,29 @@ public record TeamMember(UserSummary User, UserRole Role, TeamStats Stats);
 /// <summary>A department's people and their workload, as a manager sees it.</summary>
 /// <param name="Department">The department shown; null when the manager has none set.</param>
 /// <param name="Departments">The departments the caller may look at: their own, or all of them for an administrator.</param>
-public record TeamResponse(string? Department, IReadOnlyList<string> Departments, IReadOnlyList<TeamMember> Members, TeamStats Totals);
+/// <param name="ToReassign">Open tasks left by people who moved to another department, waiting for the manager.</param>
+public record TeamResponse(string? Department, IReadOnlyList<string> Departments, IReadOnlyList<TeamMember> Members, TeamStats Totals,
+    int ToReassign = 0);
 
 /// <summary>Someone whose completed tasks are in a department's archive.</summary>
 /// <param name="IsMember">Whether they are in the department now.</param>
 /// <param name="Department">For someone who has moved, the department they are in now (null: none).</param>
 public record ArchivePerson(UserSummary User, bool IsMember, string? Department);
+
+/// <summary>A task waiting in a department's <b>De realocat</b> list.</summary>
+/// <param name="From">Who held it when they moved.</param>
+/// <param name="NowIn">The department they are in now (null: none).</param>
+/// <param name="Since">When it joined the list.</param>
+public record ReassignEntry(TaskResponse Task, UserSummary From, string? NowIn, DateTime Since);
+
+/// <summary>Gives waiting tasks to someone in the department, with a message for them, optional.</summary>
+public record ReassignRequest(
+    [Required, MinLength(1), MaxLength(TeamLimits.MaxReassignAtOnce)] IReadOnlyList<Guid> TaskIds,
+    [Required] Guid? AssigneeId,
+    [StringLength(2000), SafeText] string? Note);
+
+public static class TeamLimits
+{
+    /// <summary>How many tasks one reassignment may give at once.</summary>
+    public const int MaxReassignAtOnce = 500;
+}

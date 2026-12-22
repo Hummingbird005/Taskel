@@ -63,6 +63,17 @@ public class TaskItem
     [JsonIgnore]
     public string? Department { get; set; }
     /// <summary>
+    /// Who held this open task when they moved to another department: it waits in the old department's
+    /// <b>De realocat</b> list until a manager gives it to someone else. Null otherwise.
+    /// </summary>
+    [JsonIgnore]
+    public Guid? ReassignFromId { get; set; }
+    [JsonIgnore]
+    public User? ReassignFrom { get; set; }
+    /// <summary>When the task joined the <b>De realocat</b> list.</summary>
+    [JsonIgnore]
+    public DateTime? ReassignSince { get; set; }
+    /// <summary>
     /// First day of the period the task is worked on. Optional: together with <see cref="DueDate"/>
     /// it gives the task an interval; without it the task falls on its due date alone.
     /// </summary>

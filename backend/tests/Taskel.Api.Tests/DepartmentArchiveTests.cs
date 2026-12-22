@@ -45,40 +45,35 @@ public class DepartmentArchiveTests(TaskelApiFactory factory)
         var done = await CreateTaskAsync(ana, "Ofertă trimisă");
         await CompleteAsync(ana, done.Id);
         var open = await CreateTaskAsync(ana, "Raport în lucru");
-        var given = await CreateTaskAsync(salesManager, "Dat de manager", anaUser.Id);
 
         await factory.SetRoleAsync(anaUser.Id, UserRole.User, accounting);
 
-        // The completed task stays in Sales; the open ones go with Ana to Accounting.
-        var salesArchive = await ArchiveAsync(salesManager);
-        Assert.Equal([done.Id], salesArchive.Tasks.Select(t => t.Id));
+        // The completed task stays in Sales' archive; the open one stays in Sales too, waiting to be reassigned.
+        Assert.Equal([done.Id], (await ArchiveAsync(salesManager)).Tasks.Select(t => t.Id));
         Assert.Empty((await ArchiveAsync(accountingManager)).Tasks);
-
         var salesTasks = (await salesManager.GetApiAsync<List<TaskResponse>>("/api/team/tasks"))!;
-        Assert.Equal([done.Id], salesTasks.Select(t => t.Id));
-        var accountingTasks = (await accountingManager.GetApiAsync<List<TaskResponse>>("/api/team/tasks"))!;
-        Assert.Equal(new[] { open.Id, given.Id }.Order(), accountingTasks.Select(t => t.Id).Order());
+        Assert.Equal(new[] { done.Id, open.Id }.Order(), salesTasks.Select(t => t.Id).Order());
+        Assert.Empty((await accountingManager.GetApiAsync<List<TaskResponse>>("/api/team/tasks"))!);
 
         // Sales still counts what Ana completed there, and lists her among the archive's people, as moved.
         var salesTeam = (await salesManager.GetApiAsync<TeamResponse>($"/api/team?today={Today:yyyy-MM-dd}"))!;
         Assert.DoesNotContain(salesTeam.Members, m => m.User.Id == anaUser.Id);
         Assert.Equal(1, salesTeam.Totals.CompletedLast7Days);
-        Assert.Equal(0, salesTeam.Totals.Open);
+        Assert.Equal(1, salesTeam.ToReassign);
         var people = (await salesManager.GetApiAsync<List<ArchivePerson>>("/api/team/archive/people"))!;
         var former = Assert.Single(people, p => p.User.Id == anaUser.Id);
         Assert.False(former.IsMember);
         Assert.Equal(accounting, former.Department);
 
-        // Each manager reads only what Ana did in their own department, files included.
+        // Each manager reads only what Ana did in their own department.
         var inSales = (await salesManager.GetApiAsync<List<TaskResponse>>($"/api/team/members/{anaUser.Id}/tasks"))!;
-        Assert.Equal([done.Id], inSales.Select(t => t.Id));
-        var inAccounting = (await accountingManager.GetApiAsync<List<TaskResponse>>($"/api/team/members/{anaUser.Id}/tasks"))!;
-        Assert.DoesNotContain(inAccounting, t => t.Id == done.Id);
-        Assert.Equal(2, inAccounting.Count);
+        Assert.Equal(new[] { done.Id, open.Id }.Order(), inSales.Select(t => t.Id).Order());
+        Assert.Empty((await accountingManager.GetApiAsync<List<TaskResponse>>($"/api/team/members/{anaUser.Id}/tasks"))!);
 
-        // A task completed in Accounting goes to Accounting's archive.
-        await CompleteAsync(ana, open.Id);
-        Assert.Equal([open.Id], (await ArchiveAsync(accountingManager)).Tasks.Select(t => t.Id));
+        // A task Ana completes in Accounting goes to Accounting's archive.
+        var there = await CreateTaskAsync(ana, "Prima sarcină în Contabilitate");
+        await CompleteAsync(ana, there.Id);
+        Assert.Equal([there.Id], (await ArchiveAsync(accountingManager)).Tasks.Select(t => t.Id));
         Assert.Equal([done.Id], (await ArchiveAsync(salesManager)).Tasks.Select(t => t.Id));
     }
 

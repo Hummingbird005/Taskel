@@ -100,6 +100,7 @@ public static class ReplyComposer
                 TaskMessageKind.Replied => "răspuns în Taskel",
                 TaskMessageKind.SentBack => $"trimis înapoi lui {to}",
                 TaskMessageKind.Rescheduled or TaskMessageKind.DueDateChanged => "replanificare",
+                TaskMessageKind.Reassigned => "realocare",
                 _ => to.Length > 0 && to != who ? $"către {to}" : "notă în Taskel"
             };
             quotes.Add(Said(message.At, who, role, message.Text!));
