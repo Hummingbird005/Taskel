@@ -148,9 +148,11 @@ public class TeamController(
     }
 
     /// <summary>
-    /// Gives tasks from the <b>De realocat</b> list to one person of the department (an administrator: anyone). Each
-    /// task's history records who gave it, from whom and to whom; the person is told by email. All or nothing: a task
-    /// no longer waiting, or of another department, stops the whole request.
+    /// Gives tasks from the <b>De realocat</b> list to one person of the department (an administrator: anyone), or back
+    /// to the group each was taken from. A task that was the leaver's own becomes the new person's: they are its creator
+    /// too, and so of the copies distributed from it. Each task's history records who gave it, from whom and to whom;
+    /// the people are told by email. All or nothing: a task no longer waiting, or of another department, stops the
+    /// whole request.
     /// </summary>
     [HttpPost("reassign")]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> Reassign(ReassignRequest request, CancellationToken ct)
@@ -167,32 +169,83 @@ public class TeamController(
         if (tasks.Any(t => t.ReassignFromId is null || t.IsCompleted))
             return Problem(statusCode: StatusCodes.Status409Conflict,
                 title: "Some of these tasks are no longer waiting to be reassigned: reload the list.");
-
-        var assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId && u.LeftAt == null, ct);
-        if (assignee is null)
+        // All from one department, or all from people who had none.
+        if (tasks.Select(t => t.Department?.Trim().ToLowerInvariant()).Distinct().Count() > 1)
         {
-            ModelState.AddModelError(nameof(request.AssigneeId), "The user does not exist.");
+            ModelState.AddModelError(nameof(request.TaskIds), "Choose tasks of one department.");
             return ValidationProblem(ModelState);
         }
-        // A manager gives work within the department: to someone in it, as it is now.
-        // All from one department, or all from people who had none.
-        if (tasks.Select(t => t.Department?.Trim().ToLowerInvariant()).Distinct().Count() > 1
-            || (role != UserRole.Admin && !SameDepartment(assignee.Department, user.Department)))
+
+        User? assignee = null;
+        if (request.ToGroup)
         {
-            ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
-            return ValidationProblem(ModelState);
+            if (tasks.Any(t => t.GroupId is null))
+            {
+                ModelState.AddModelError(nameof(request.ToGroup), "Only tasks taken from a group can go back to it.");
+                return ValidationProblem(ModelState);
+            }
+        }
+        else
+        {
+            assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId && u.LeftAt == null, ct);
+            if (assignee is null)
+            {
+                ModelState.AddModelError(nameof(request.AssigneeId), "The user does not exist.");
+                return ValidationProblem(ModelState);
+            }
+            // A manager gives work within the department: to someone in it, as it is now.
+            if (role != UserRole.Admin && !SameDepartment(assignee.Department, user.Department))
+            {
+                ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
+                return ValidationProblem(ModelState);
+            }
         }
 
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
-        var assigneeName = assignee.DisplayName ?? assignee.Email;
+        var now = DateTime.UtcNow;
+        var creatorsGone = await CreatorsGoneAsync(tasks, ct);
+        var copiesOf = new List<(Guid ParentId, Guid OldOwner, Guid NewOwner)>();
         foreach (var task in tasks)
         {
-            var fromName = task.ReassignFrom!.DisplayName ?? task.ReassignFrom.Email;
-            task.AssigneeId = assignee.Id;
-            task.GroupId = null;
-            task.WaitingReason = null;
-            task.WaitingSince = null;
-            var text = $"De la {fromName}, care s-a mutat în alt departament, la {assigneeName}";
+            var from = task.ReassignFrom!;
+            var fromName = from.DisplayName ?? from.Email;
+            var why = from.LeftAt is null ? "care s-a mutat în alt departament" : "care a plecat din organizație";
+            string text;
+            if (assignee is null)
+            {
+                task.AssigneeId = null;
+                text = $"De la {fromName}, {why}, înapoi în grupul {task.Group?.Name}";
+            }
+            else if (task.UserId == from.Id)
+            {
+                // Their own task: the new person takes it over entirely, the answers to it included.
+                copiesOf.Add((task.Id, task.UserId, assignee.Id));
+                task.UserId = assignee.Id;
+                task.AssigneeId = null;
+                task.GroupId = null;
+                text = $"De la {fromName}, {why}, la {assignee.DisplayName ?? assignee.Email}, care devine și creatorul lui";
+            }
+            else
+            {
+                task.AssigneeId = assignee.Id;
+                task.GroupId = null;
+                text = $"De la {fromName}, {why}, la {assignee.DisplayName ?? assignee.Email}";
+            }
+            // A reason the previous holder wrote is theirs; a distributed task still waits for its answers.
+            if (task.WaitingReason?.StartsWith(Distributions.WaitingPrefix, StringComparison.Ordinal) != true)
+            {
+                task.WaitingReason = null;
+                task.WaitingSince = null;
+            }
+            task.ReassignFromId = null;
+            task.ReassignSince = null;
+            // Back in a group, a task the leaver created has nobody to answer to: it waits for a new creator. So does
+            // one whose creator had already gone.
+            if ((assignee is null && task.UserId == from.Id) || creatorsGone.Contains(task.Id))
+            {
+                task.OrphanedSince ??= now;
+                task.OrphanedDepartment ??= task.Department;
+            }
             db.TaskMessages.Add(new TaskMessage
             {
                 TaskId = task.Id, AuthorId = user.Id, Kind = TaskMessageKind.Reassigned,
@@ -201,7 +254,13 @@ public class TeamController(
             await levels.FitOrDropAsync(task, ct);
         }
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("{Manager} reassigned {Count} tasks to {Assignee}", user.Id, tasks.Count, assignee.Id);
+        // Given back to someone who had lost them with a move: they see them again (also as their creator).
+        if (assignee is not null)
+            await db.TaskRevocations.Where(r => ids.Contains(r.TaskId) && r.UserId == assignee.Id).ExecuteDeleteAsync(ct);
+        // The copies distributed from a task that changed hands answer to its new holder.
+        foreach (var (parentId, oldOwner, newOwner) in copiesOf)
+            await GiveCreatorAsync(db.Tasks.Where(t => t.ParentTaskId == parentId && t.UserId == oldOwner && !t.IsCompleted), newOwner, user.Id, null, ct);
+        logger.LogInformation("{Manager} reassigned {Count} tasks to {Assignee}", user.Id, tasks.Count, assignee?.Id.ToString() ?? "their groups");
 
         foreach (var task in tasks)
         {
@@ -211,6 +270,123 @@ public class TeamController(
         return Ok(tasks.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
     }
 
+    /// <summary>
+    /// The department's tasks waiting for a new creator: their creator moved or left while someone else held them, so
+    /// the answer, when they are completed, would reach nobody. Oldest first.
+    /// </summary>
+    [HttpGet("reassign/creators")]
+    public async Task<ActionResult<IEnumerable<CreatorEntry>>> GetCreatorsToChoose(
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
+        [FromQuery] bool withoutDepartment,
+        CancellationToken ct)
+    {
+        IQueryable<TaskItem> waiting;
+        if (withoutDepartment)
+        {
+            var me = await currentUser.GetAsync(User, ct);
+            if (me is null) return Unauthorized();
+            if (me.Value.Role != UserRole.Admin) return OtherDepartment();
+            waiting = OrphanedWithoutDepartment();
+        }
+        else
+        {
+            var (error, shown) = await DepartmentToShowAsync(department, ct);
+            if (error is not null) return error;
+            if (shown is null) return Ok(Array.Empty<CreatorEntry>());
+            waiting = OrphanedIn(shown);
+        }
+
+        var ids = await waiting.Select(t => t.Id).ToListAsync(ct);
+        var tasks = await WithDetails(db.Tasks.AsNoTracking())
+            .Where(t => ids.Contains(t.Id))
+            .OrderBy(t => t.OrphanedSince).ThenBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.CreatedAt)
+            .ToListAsync(ct);
+        return Ok(tasks.Select(t => new CreatorEntry(
+            TaskResponse.From(t, TaskAccess.Viewer), UserSummary.From(t.Owner!),
+            t.Owner!.LeftAt is null ? t.Owner.Department : null, t.OrphanedSince!.Value)));
+    }
+
+    /// <summary>
+    /// Makes someone of the department (an administrator: anyone) the creator of tasks waiting for one: they see the
+    /// task and get the answer when it is completed. The task's history records it; they are told by email.
+    /// </summary>
+    [HttpPost("reassign/creator")]
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> ChooseCreator(CreatorRequest request, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return Unauthorized();
+        var (user, role) = me.Value;
+        if (role == UserRole.User) return NotAManager();
+
+        var ids = request.TaskIds.Distinct().ToList();
+        var tasks = await db.Tasks.Where(t => ids.Contains(t.Id)).ToListAsync(ct);
+        if (tasks.Count != ids.Count) return NotFound();
+        if (tasks.Any(t => t.OrphanedSince is null || t.IsCompleted))
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Some of these tasks no longer wait for a new creator: reload the list.");
+        if (role != UserRole.Admin && tasks.Any(t => !SameDepartment(t.OrphanedDepartment, user.Department))) return OtherDepartment();
+
+        var creator = await db.Users.FirstOrDefaultAsync(u => u.Id == request.CreatorId && u.LeftAt == null, ct);
+        if (creator is null)
+        {
+            ModelState.AddModelError(nameof(request.CreatorId), "The user does not exist.");
+            return ValidationProblem(ModelState);
+        }
+        if (tasks.Select(t => t.OrphanedDepartment?.Trim().ToLowerInvariant()).Distinct().Count() > 1
+            || (role != UserRole.Admin && !SameDepartment(creator.Department, user.Department)))
+        {
+            ModelState.AddModelError(nameof(request.CreatorId), "Choose someone in the tasks' department.");
+            return ValidationProblem(ModelState);
+        }
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        await GiveCreatorAsync(db.Tasks.Where(t => ids.Contains(t.Id)), creator.Id, user.Id, note, ct);
+        logger.LogInformation("{Manager} made {Creator} the creator of {Count} tasks", user.Id, creator.Id, ids.Count);
+
+        var given = await WithDetails(db.Tasks.AsNoTracking()).Where(t => ids.Contains(t.Id)).ToListAsync(ct);
+        foreach (var task in given)
+            await notifier.TellAsync(task, creator.Id, user.Id, TaskNotificationReason.CreatorChanged, note, ct);
+        return Ok(given.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
+    }
+
+    /// <summary>Makes <paramref name="creatorId"/> the creator of the tasks, with a step in each one's history.</summary>
+    private async Task GiveCreatorAsync(IQueryable<TaskItem> which, Guid creatorId, Guid byId, string? note, CancellationToken ct)
+    {
+        var tasks = await which.Include(t => t.Owner).ToListAsync(ct);
+        if (tasks.Count == 0) return;
+        var creator = await db.Users.AsNoTracking().FirstAsync(u => u.Id == creatorId, ct);
+        var creatorName = creator.DisplayName ?? creator.Email;
+        foreach (var task in tasks)
+        {
+            var before = task.Owner!;
+            var why = before.LeftAt is null ? "care s-a mutat în alt departament" : "care a plecat din organizație";
+            var text = $"Creator nou: {creatorName}, în locul lui {before.DisplayName ?? before.Email}, {why}";
+            task.UserId = creatorId;
+            task.OrphanedSince = null;
+            task.OrphanedDepartment = null;
+            db.TaskMessages.Add(new TaskMessage
+            {
+                TaskId = task.Id, AuthorId = byId, Kind = TaskMessageKind.CreatorChanged,
+                Text = note is null ? text : $"{text}\nMesaj: {note}"
+            });
+        }
+        await db.SaveChangesAsync(ct);
+        var ids = tasks.Select(t => t.Id).ToList();
+        await db.TaskRevocations.Where(r => ids.Contains(r.TaskId) && r.UserId == creatorId).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>The tasks among these whose creator lost them with a move (other than the one who held them).</summary>
+    private async Task<HashSet<Guid>> CreatorsGoneAsync(List<TaskItem> tasks, CancellationToken ct)
+    {
+        var ids = tasks.Where(t => t.UserId != t.ReassignFromId).Select(t => t.Id).ToList();
+        if (ids.Count == 0) return [];
+        return (await db.TaskRevocations
+                .Where(r => ids.Contains(r.TaskId) && db.Tasks.Any(t => t.Id == r.TaskId && t.UserId == r.UserId))
+                .Select(r => r.TaskId)
+                .ToListAsync(ct))
+            .ToHashSet();
+    }
+
     /// <summary>The open tasks of a department waiting to be reassigned.</summary>
     private IQueryable<TaskItem> WaitingIn(string department) =>
         db.Tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && Like.Lower(t.Department) == Like.Lower(department));
@@ -218,6 +394,14 @@ public class TeamController(
     /// <summary>The waiting tasks of people who had no department: the administrators' to reassign.</summary>
     private IQueryable<TaskItem> WaitingWithoutDepartment() =>
         db.Tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && t.Department == null);
+
+    /// <summary>The open tasks waiting for a new creator, whose creator left this department.</summary>
+    private IQueryable<TaskItem> OrphanedIn(string department) =>
+        db.Tasks.Where(t => t.OrphanedSince != null && !t.IsCompleted && Like.Lower(t.OrphanedDepartment) == Like.Lower(department));
+
+    /// <summary>The same, for creators who had no department: the administrators'.</summary>
+    private IQueryable<TaskItem> OrphanedWithoutDepartment() =>
+        db.Tasks.Where(t => t.OrphanedSince != null && !t.IsCompleted && t.OrphanedDepartment == null);
 
     private static string LevelText(int? level) => level is { } l ? l.ToString(System.Globalization.CultureInfo.InvariantCulture) : "fără nivel";
 
@@ -257,10 +441,12 @@ public class TeamController(
         List<string> departments;
         if (role == UserRole.Admin) departments = await AllDepartmentsAsync(ct);
         else departments = user.Department is null ? [] : [user.Department];
-        var withoutDepartment = role == UserRole.Admin ? await WaitingWithoutDepartment().CountAsync(ct) : 0;
+        var withoutDepartment = role == UserRole.Admin
+            ? await WaitingWithoutDepartment().CountAsync(ct) + await OrphanedWithoutDepartment().CountAsync(ct)
+            : 0;
         if (requested is null)
             return Ok(new TeamResponse(null, departments, [], TeamStats.Empty, 0, withoutDepartment));
-        var toReassign = await WaitingIn(requested).CountAsync(ct);
+        var toReassign = await WaitingIn(requested).CountAsync(ct) + await OrphanedIn(requested).CountAsync(ct);
 
         var people = await db.Users.AsNoTracking()
             .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))

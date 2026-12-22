@@ -187,6 +187,9 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.HasOne(t => t.ReassignFrom).WithMany().HasForeignKey(t => t.ReassignFromId).OnDelete(DeleteBehavior.SetNull);
             // Only the few tasks waiting to be reassigned: the list of a department, and those of one person.
             task.HasIndex(t => t.ReassignFromId).HasFilter("\"ReassignFromId\" IS NOT NULL");
+            task.Property(t => t.OrphanedDepartment).HasMaxLength(User.MaxDepartmentLength);
+            // Only the few tasks waiting for a new creator.
+            task.HasIndex(t => t.OrphanedSince).HasFilter("\"OrphanedSince\" IS NOT NULL");
             task.Property(t => t.Description).HasMaxLength(2000);
             task.Property(t => t.Priority).HasDefaultValue(TaskPriority.Medium).HasSentinel((TaskPriority)(-1));
             task.Property(t => t.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'");

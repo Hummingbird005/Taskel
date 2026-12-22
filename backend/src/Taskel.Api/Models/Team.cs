@@ -45,7 +45,9 @@ public record TeamMember(UserSummary User, UserRole Role, TeamStats Stats);
 /// <summary>A department's people and their workload, as a manager sees it.</summary>
 /// <param name="Department">The department shown; null when the manager has none set.</param>
 /// <param name="Departments">The departments the caller may look at: their own, or all of them for an administrator.</param>
-/// <param name="ToReassign">Open tasks left by people who moved or left, waiting for the manager.</param>
+/// <param name="ToReassign">
+/// Open tasks left by people who moved or left, waiting for the manager: to give to someone, or to choose a new creator for.
+/// </param>
 /// <param name="ToReassignWithoutDepartment">
 /// For administrators: open tasks left by people who had no department, which only an administrator can give out.
 /// </param>
@@ -63,10 +65,33 @@ public record ArchivePerson(UserSummary User, bool IsMember, string? Department)
 /// <param name="Since">When it joined the list.</param>
 public record ReassignEntry(TaskResponse Task, UserSummary From, string? NowIn, DateTime Since);
 
-/// <summary>Gives waiting tasks to someone in the department, with a message for them, optional.</summary>
+/// <summary>
+/// Gives waiting tasks to someone in the department, or (<paramref name="ToGroup"/>) back to the group each came from,
+/// with a message, optional.
+/// </summary>
 public record ReassignRequest(
     [Required, MinLength(1), MaxLength(TeamLimits.MaxReassignAtOnce)] IReadOnlyList<Guid> TaskIds,
-    [Required] Guid? AssigneeId,
+    Guid? AssigneeId,
+    [StringLength(2000), SafeText] string? Note,
+    bool ToGroup = false) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ToGroup == (AssigneeId is not null))
+            yield return new ValidationResult("Choose a person, or give the tasks back to their groups.", [nameof(AssigneeId)]);
+    }
+}
+
+/// <summary>An open task whose creator moved or left while someone else held it: it waits for a new creator.</summary>
+/// <param name="From">Who created it.</param>
+/// <param name="NowIn">The department they are in now (null: none, or they left).</param>
+/// <param name="Since">When it joined the list.</param>
+public record CreatorEntry(TaskResponse Task, UserSummary From, string? NowIn, DateTime Since);
+
+/// <summary>Makes someone in the department the creator of tasks whose creator moved or left.</summary>
+public record CreatorRequest(
+    [Required, MinLength(1), MaxLength(TeamLimits.MaxReassignAtOnce)] IReadOnlyList<Guid> TaskIds,
+    [Required] Guid? CreatorId,
     [StringLength(2000), SafeText] string? Note);
 
 public static class TeamLimits

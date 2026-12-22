@@ -250,6 +250,9 @@ export function buildThread(task: TaskItem, messages: TaskMessage[], canSendBack
       case 'reassigned':
         items.push({ type: 'event', key: m.id, at: m.at, who: author, what: 'a realocat task-ul', text: m.text, icon: 'forward' })
         break
+      case 'creatorChanged':
+        items.push({ type: 'event', key: m.id, at: m.at, who: author, what: 'a ales un nou creator', text: m.text, icon: 'user' })
+        break
     }
   }
 

@@ -28,7 +28,13 @@ interface Props {
   onCountChanged: (count: number) => void
 }
 
-type Entries = { status: 'loading' } | { status: 'error' } | { status: 'ready'; entries: ReassignEntry[] }
+type Lists =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; held: ReassignEntry[]; created: ReassignEntry[] }
+
+/** Which list: tasks the person held, to give to someone; or tasks they created, to give a new creator. */
+type Kind = 'held' | 'created'
 
 /** The tasks of one person who moved, as the list groups them. */
 interface Left {
@@ -49,24 +55,18 @@ function byPerson(entries: ReassignEntry[]): Left[] {
 }
 
 /**
- * The open tasks people held when they moved to another department. Nobody works on them until the manager gives
- * them to someone in the department: one, several or all at once.
+ * The open tasks people left when they moved to another department or left the organization: those they held, which
+ * nobody works on until the manager gives them to someone (or back to their group); and those they created and others
+ * hold, which need a new creator to get the answer.
  */
 export default function TeamReassign({ department, members, anyone = false, today, onSessionExpired, onCountChanged }: Props) {
-  const [state, setState] = useState<Entries>({ status: 'loading' })
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [assignee, setAssignee] = useState('')
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
+  const [state, setState] = useState<Lists>({ status: 'loading' })
   const [opened, setOpened] = useState<TaskItem | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    teamApi
-      .toReassign(department)
-      .then((entries) => !cancelled && setState({ status: 'ready', entries }))
+    Promise.all([teamApi.toReassign(department), teamApi.creatorsToChoose(department)])
+      .then(([held, created]) => !cancelled && setState({ status: 'ready', held, created }))
       .catch((err) => {
         if (cancelled) return
         if (err instanceof ApiError && err.status === 401) onSessionExpired()
@@ -86,7 +86,88 @@ export default function TeamReassign({ department, members, anyone = false, toda
     )
   }
 
-  const { entries } = state
+  const { held, created } = state
+  const handled = (kind: Kind, ids: Set<string>) => {
+    const next = {
+      held: kind === 'held' ? held.filter((e) => !ids.has(e.task.id)) : held,
+      // A task the leaver held and created, once given, is the new person's entirely.
+      created: created.filter((e) => !ids.has(e.task.id)),
+    }
+    setState({ status: 'ready', ...next })
+    onCountChanged(next.held.length + next.created.length)
+  }
+  const shared = { members, anyone, today, onSessionExpired, onOpen: setOpened }
+
+  return (
+    <div className="team-reassign">
+      {held.length === 0 && created.length === 0 ? (
+        <EmptyState icon="checkCircle" title="Nimic de realocat">
+          Când cineva se mută în alt departament sau pleacă din organizație, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
+        </EmptyState>
+      ) : (
+        <p className="muted">
+          {department === null
+            ? 'Task-urile deschise ale oamenilor fără departament care s-au mutat sau au plecat.'
+            : 'Task-urile deschise ale colegilor care s-au mutat în alt departament sau au plecat din organizație. Ce au rezolvat aici rămâne în „Arhivă”.'}
+        </p>
+      )}
+
+      {held.length > 0 && (
+        <ReassignList
+          kind="held"
+          title="De dat cuiva"
+          hint="Le lucrau ei. Nu le mai lucrează nimeni până nu le dai cuiva din echipă sau înapoi în grupul din care au fost preluate."
+          entries={held}
+          onHandled={(ids) => handled('held', ids)}
+          {...shared}
+        />
+      )}
+      {created.length > 0 && (
+        <ReassignList
+          kind="created"
+          title="Au nevoie de un nou creator"
+          hint="Le-au creat ei și le lucrează alții. Cine devine creatorul primește răspunsul când sunt finalizate."
+          entries={created}
+          onHandled={(ids) => handled('created', ids)}
+          {...shared}
+        />
+      )}
+
+      {opened && (
+        <TaskDetail
+          task={opened}
+          today={today}
+          attachmentUrl={(file) => attachmentsApi.memberDownloadUrl(opened.assignee?.id ?? opened.createdBy.id, opened.id, file.id)}
+          onClose={() => setOpened(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+interface ListProps {
+  kind: Kind
+  title: string
+  hint: string
+  entries: ReassignEntry[]
+  members: TeamMember[]
+  anyone: boolean
+  today: string
+  onSessionExpired: () => void
+  onOpen: (task: TaskItem) => void
+  /** The tasks given, to leave the list. */
+  onHandled: (ids: Set<string>) => void
+}
+
+/** One of the two lists, with its own selection and the bar that gives the chosen tasks. */
+function ReassignList({ kind, title, hint, entries, members, anyone, today, onSessionExpired, onOpen, onHandled }: ListProps) {
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [person, setPerson] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState<'person' | 'group' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+
   const toggle = (ids: string[], on: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -96,50 +177,53 @@ export default function TeamReassign({ department, members, anyone = false, toda
       }
       return next
     })
+  const chosen = entries.filter((e) => selected.has(e.task.id))
+  // Back to the group, when each chosen task was taken from one.
+  const canReturn = kind === 'held' && chosen.length > 0 && chosen.every((e) => e.task.group)
+  const label = kind === 'held' ? 'Dă-le lui' : 'Creator nou'
+  const prefix = kind === 'held' ? 'reassign' : 'creator'
 
-  async function reassign() {
-    if (!assignee || selected.size === 0) return
-    setBusy(true)
+  async function give(to: 'person' | 'group') {
+    if (selected.size === 0 || (to === 'person' && !person)) return
+    setBusy(to)
     setError(null)
     setDone(null)
     try {
-      const given = await teamApi.reassign([...selected], assignee, note)
-      const ids = new Set(given.map((t) => t.id))
-      const left = entries.filter((e) => !ids.has(e.task.id))
+      const ids = [...selected]
+      const given =
+        kind === 'created'
+          ? await teamApi.chooseCreator(ids, person, note)
+          : await teamApi.reassign(ids, to === 'group' ? 'group' : person, note)
       const name =
-        members.find((m) => m.user.id === assignee)?.user.displayName ?? knownPerson(assignee)?.displayName ?? 'persoana aleasă'
-      setState({ status: 'ready', entries: left })
+        members.find((m) => m.user.id === person)?.user.displayName ?? knownPerson(person)?.displayName ?? 'persoana aleasă'
+      const count = given.length === 1 ? 'Un task' : tasksLabel(given.length)
       setSelected(new Set())
       setNote('')
-      setDone(`${given.length === 1 ? 'Un task a fost dat' : `${tasksLabel(given.length)} au fost date`} lui ${name}.`)
-      onCountChanged(left.length)
+      setDone(
+        to === 'group'
+          ? `${count} ${given.length === 1 ? 'a ajuns' : 'au ajuns'} înapoi în grupul lor.`
+          : kind === 'created'
+            ? `${name} e acum creatorul: ${given.length === 1 ? 'un task' : tasksLabel(given.length)}.`
+            : `${given.length === 1 ? 'Un task a fost dat' : `${tasksLabel(given.length)} au fost date`} lui ${name}.`,
+      )
+      onHandled(new Set(given.map((t) => t.id)))
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onSessionExpired()
-      else if (err instanceof ApiError && err.status === 409) setError('Unele task-uri au fost deja date altcuiva. Reîncarcă pagina.')
+      else if (err instanceof ApiError && err.status === 409) setError('Unele task-uri nu mai sunt în listă. Reîncarcă pagina.')
       else setError('Task-urile nu au putut fi realocate. Încearcă din nou.')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
-  if (entries.length === 0) {
-    return (
-      <div className="team-reassign">
-        {done && <Banner tone="info" onClose={() => setDone(null)}>{done}</Banner>}
-        <EmptyState icon="checkCircle" title="Nimic de realocat">
-          Când cineva se mută în alt departament sau pleacă din organizație, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
-        </EmptyState>
-      </div>
-    )
-  }
-
   return (
-    <div className="team-reassign">
-      <p className="muted">
-        {department === null
-          ? 'Task-urile deschise ale oamenilor fără departament care s-au mutat sau au plecat. Nu le mai lucrează nimeni până nu le dai cuiva.'
-          : 'Task-urile deschise ale colegilor care s-au mutat în alt departament sau au plecat din organizație. Nu le mai lucrează nimeni până nu le dai cuiva din echipă. Ce au rezolvat aici rămâne în „Arhivă”.'}
-      </p>
+    <section className="reassign-list" aria-labelledby={`${prefix}-title`}>
+      <header className="reassign-list-head">
+        <h2 id={`${prefix}-title`}>
+          {title} <span className="tab-count">{entries.length}</span>
+        </h2>
+        <p className="muted">{hint}</p>
+      </header>
       {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
       {done && <Banner tone="info" onClose={() => setDone(null)}>{done}</Banner>}
 
@@ -153,8 +237,8 @@ export default function TeamReassign({ department, members, anyone = false, toda
                 <h3>{left.from.displayName}</h3>
                 <p className="muted">
                   {left.from.hasLeft
-                    ? `A plecat din organizație pe ${formatTimestamp(left.since)}`
-                    : `${left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · mutat pe ${formatTimestamp(left.since)}`}{' '}
+                    ? `A plecat din organizație · din ${formatTimestamp(left.since)}`
+                    : `${left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · din ${formatTimestamp(left.since)}`}{' '}
                   ·{' '}
                   {tasksLabel(left.entries.length)}
                 </p>
@@ -170,7 +254,7 @@ export default function TeamReassign({ department, members, anyone = false, toda
                   key={task.id}
                   task={task}
                   today={today}
-                  onOpen={() => setOpened(task)}
+                  onOpen={() => onOpen(task)}
                   leading={
                     <input
                       type="checkbox"
@@ -191,7 +275,7 @@ export default function TeamReassign({ department, members, anyone = false, toda
         className="reassign-bar"
         onSubmit={(e) => {
           e.preventDefault()
-          void reassign()
+          void give('person')
         }}
       >
         <span className="reassign-count">
@@ -199,13 +283,13 @@ export default function TeamReassign({ department, members, anyone = false, toda
         </span>
         {anyone ? (
           <div className="field reassign-to">
-            <span>Dă-le lui</span>
-            <TargetPicker groups={[]} value={assignee} onChange={setAssignee} label="Cui le dai" placeholder="Caută o persoană" />
+            <span>{label}</span>
+            <TargetPicker groups={[]} value={person} onChange={setPerson} label={label} placeholder="Caută o persoană" />
           </div>
         ) : (
           <label className="field reassign-to">
-            <span>Dă-le lui</span>
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} required aria-label="Cui le dai">
+            <span>{label}</span>
+            <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label={label}>
               <option value="">Alege o persoană</option>
               {members.map((m) => (
                 <option key={m.user.id} value={m.user.id}>
@@ -219,20 +303,19 @@ export default function TeamReassign({ department, members, anyone = false, toda
           <span>Mesaj (opțional)</span>
           <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Ce trebuie să știe" />
         </label>
-        <Button type="submit" variant="primary" loading={busy} disabled={selected.size === 0 || !assignee}>
-          <Icon name="forward" />
-          Realocă
-        </Button>
+        <div className="reassign-actions">
+          {canReturn && (
+            <Button loading={busy === 'group'} disabled={busy !== null} onClick={() => void give('group')}>
+              <Icon name="users" />
+              Înapoi în grup
+            </Button>
+          )}
+          <Button type="submit" variant="primary" loading={busy === 'person'} disabled={selected.size === 0 || !person || busy !== null}>
+            <Icon name={kind === 'held' ? 'forward' : 'user'} />
+            {kind === 'held' ? 'Realocă' : 'Fă-l creator'}
+          </Button>
+        </div>
       </form>
-
-      {opened && (
-        <TaskDetail
-          task={opened}
-          today={today}
-          attachmentUrl={(file) => attachmentsApi.memberDownloadUrl(opened.assignee?.id ?? opened.createdBy.id, opened.id, file.id)}
-          onClose={() => setOpened(null)}
-        />
-      )}
-    </div>
+    </section>
   )
 }

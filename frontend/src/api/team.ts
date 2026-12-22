@@ -129,11 +129,32 @@ export const teamApi = {
     request<ReassignEntry[]>(
       `/team/reassign?${department === null ? 'withoutDepartment=true' : new URLSearchParams({ department })}`,
     ),
-  /** Gives waiting tasks to one person of the department, with a message for them (optional). */
-  reassign: (taskIds: string[], assigneeId: string, note: string) =>
+  /**
+   * Gives waiting tasks to one person of the department, or (`'group'`) back to the group each was taken from, with
+   * a message (optional).
+   */
+  reassign: (taskIds: string[], to: string | 'group', note: string) =>
     request<TaskItem[]>('/team/reassign', {
       method: 'POST',
-      body: JSON.stringify({ taskIds, assigneeId, note: note.trim() || null }),
+      body: JSON.stringify(
+        to === 'group'
+          ? { taskIds, toGroup: true, note: note.trim() || null }
+          : { taskIds, assigneeId: to, note: note.trim() || null },
+      ),
+    }),
+  /**
+   * The open tasks whose creator moved or left while someone else held them: they wait for a new creator, who gets
+   * the answer. `null`: those of creators who had no department (administrators only).
+   */
+  creatorsToChoose: (department: string | null) =>
+    request<ReassignEntry[]>(
+      `/team/reassign/creators?${department === null ? 'withoutDepartment=true' : new URLSearchParams({ department })}`,
+    ),
+  /** Makes one person of the department the creator of tasks waiting for one. */
+  chooseCreator: (taskIds: string[], creatorId: string, note: string) =>
+    request<TaskItem[]>('/team/reassign/creator', {
+      method: 'POST',
+      body: JSON.stringify({ taskIds, creatorId, note: note.trim() || null }),
     }),
   /** Whose work the archive holds: the department's people, and those who have since moved. */
   archivePeople: (department: string | null) =>

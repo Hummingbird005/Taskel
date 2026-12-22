@@ -101,6 +101,7 @@ public static class ReplyComposer
                 TaskMessageKind.SentBack => $"trimis înapoi lui {to}",
                 TaskMessageKind.Rescheduled or TaskMessageKind.DueDateChanged => "replanificare",
                 TaskMessageKind.Reassigned => "realocare",
+                TaskMessageKind.CreatorChanged => "creator nou",
                 _ => to.Length > 0 && to != who ? $"către {to}" : "notă în Taskel"
             };
             quotes.Add(Said(message.At, who, role, message.Text!));

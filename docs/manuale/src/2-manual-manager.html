@@ -18,7 +18,7 @@
 <table>
   <tr><th style="width:30%">Unde</th><th>Ce poți face</th></tr>
   <tr><td><b class="ui">Echipă → Încărcare</b></td><td>Vezi, pentru fiecare om din departamentul tău, câte task-uri are deschise, întârziate, cu termen azi și câte a rezolvat recent.</td></tr>
-  <tr><td><b class="ui">Echipă → De realocat</b></td><td>Dai altcuiva din echipă task-urile deschise ale unui coleg care s-a mutat în alt departament.</td></tr>
+  <tr><td><b class="ui">Echipă → De realocat</b></td><td>Dai altcuiva din echipă task-urile deschise ale unui coleg care s-a mutat sau a plecat și alegi un nou creator pentru ce a dat altora.</td></tr>
   <tr><td><b class="ui">Echipă → Arhivă</b></td><td>Găsești tot ce s-a finalizat în departament, și după ce cei care au lucrat s-au mutat în alt departament.</td></tr>
   <tr><td><b class="ui">Echipă → Calendar</b></td><td>Vezi cum se așază task-urile cu termen pe zile, pe patru săptămâni, pentru toată echipa sau pentru o persoană.</td></tr>
   <tr><td>Task-urile unei persoane</td><td>Citești task-urile oricărui om din departament, cu mesaje, fișiere și rezolvări.</td></tr>
@@ -147,7 +147,8 @@
 <p>Când un coleg se mută în alt departament (îl mută administratorul sau, la conturile de domeniu, se schimbă în Active Directory), tot ce avea rămâne la tine:</p>
 <ul>
   <li>el <b>nu mai vede</b> task-urile pe care le avea, nici pe cele finalizate, și nu mai primește emailuri despre ele;</li>
-  <li>task-urile lui <b>deschise</b> ajung în fila <b class="ui">De realocat</b> a echipei tale; până nu le dai cuiva, nu le lucrează nimeni;</li>
+  <li>task-urile lui <b>deschise</b> ajung în fila <b class="ui">De realocat</b> a echipei tale, la <b class="ui">De dat cuiva</b>; până nu le dai cuiva, nu le lucrează nimeni;</li>
+  <li>task-urile <b>create de el</b> pe care le lucrează alții (date unui coleg, unui grup sau distribuite) rămân la ei, dar apar la <b class="ui">Au nevoie de un nou creator</b>: altfel răspunsul, la final, n-ar ajunge la nimeni;</li>
   <li>primești un email „De realocat”, cu un buton care deschide direct lista (dacă departamentul nu are manager, emailul ajunge la administratori);</li>
   <li>ce a rezolvat rămâne în <b class="ui">Arhivă</b>.</li>
 </ul>
@@ -160,9 +161,14 @@
   <li>Bifează task-urile pe care le dai aceleiași persoane, sau apasă <b class="ui">Selectează toate</b>. Un clic pe titlu deschide task-ul, ca să-l citești.</li>
   <li>La <b class="ui">Dă-le lui</b> alege colegul; lângă nume vezi câte task-uri deschise are deja.</li>
   <li>Opțional, scrie un <b class="ui">Mesaj</b>: ce trebuie să știe.</li>
-  <li>Apasă <b class="ui">Realocă</b>.</li>
+  <li>Apasă <b class="ui">Realocă</b>. Dacă toate task-urile bifate au fost preluate dintr-un grup, poți apăsa în schimb <b class="ui">Înapoi în grup</b>: ajung din nou în <b class="ui">De preluat</b> la membrii grupului, care primesc un email.</li>
 </ol>
-<p>Colegul primește task-urile ca alocate lui și un email „Task realocat ție”, cu mesajul tău. În istoricul fiecărui task rămâne pasul <b>a realocat task-ul</b>, cu de la cine la cine. Le poți da pe rând, unor oameni diferiți.</p>
+<p>Colegul primește task-urile ca alocate lui și un email „Task realocat ție”, cu mesajul tău. Un task creat chiar de cel plecat devine de tot al colegului: el e și creatorul lui, deci primește și răspunsurile la copiile distribuite din el. În istoricul fiecărui task rămâne pasul <b>a realocat task-ul</b>, cu de la cine la cine. Le poți da pe rând, unor oameni diferiți.</p>
+<figure>
+  <img src="../../screenshots/team-reassign-creator.png" alt="Lista Au nevoie de un nou creator">
+  <figcaption>Au nevoie de un nou creator: task-uri date altora de un coleg mutat, care așteaptă pe cineva care să primească răspunsul.</figcaption>
+</figure>
+<p>La <b class="ui">Au nevoie de un nou creator</b> bifează task-urile, alege la <b class="ui">Creator nou</b> pe cineva din echipă (poți fi chiar tu) și apasă <b class="ui">Fă-l creator</b>. Cine lucrează task-ul nu se schimbă. Noul creator îl vede, primește un email „Ești creatorul task-ului” și, când task-ul e finalizat, răspunsul ajunge la el. În istoric rămâne pasul <b>a ales un nou creator</b>.</p>
 
 <h2>Grupuri</h2>
 <p>Un grup este o listă de persoane căreia i se poate da un task. Task-ul apare la toți membrii în <b class="ui">De preluat</b>, iar cel care îl preia devine responsabil. Grupurile sunt potrivite pentru lucrări pe care le poate face oricine dintr-o echipă: oferte, solicitări de suport, aprobări.</p>

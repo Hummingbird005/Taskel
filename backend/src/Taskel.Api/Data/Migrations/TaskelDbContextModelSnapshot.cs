@@ -355,6 +355,13 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("OrphanedDepartment")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("OrphanedSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ParentTaskId")
                         .HasColumnType("uuid");
 
@@ -413,6 +420,9 @@ namespace Taskel.Api.Data.Migrations
                     b.HasIndex("AssigneeId");
 
                     b.HasIndex("GroupId");
+
+                    b.HasIndex("OrphanedSince")
+                        .HasFilter("\"OrphanedSince\" IS NOT NULL");
 
                     b.HasIndex("ParentTaskId");
 

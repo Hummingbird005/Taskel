@@ -81,9 +81,13 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         Assert.Equal(new[] { own.Id, given.Id }.Order(), waiting.Select(w => w.Task.Id).Order());
         Assert.All(waiting, w => Assert.Equal(anaUser.Id, w.From.Id));
         Assert.All(waiting, w => Assert.Equal(support, w.NowIn));
-        Assert.Equal(2, (await manager.GetApiAsync<TeamResponse>($"/api/team?today={Today:yyyy-MM-dd}"))!.ToReassign);
+        // What she asked of Dan stays with him, and waits for a new creator to get the answer.
+        var creators = (await manager.GetApiAsync<List<CreatorEntry>>("/api/team/reassign/creators"))!;
+        Assert.Equal([asked.Id], creators.Select(c => c.Task.Id));
+        Assert.Equal(3, (await manager.GetApiAsync<TeamResponse>($"/api/team?today={Today:yyyy-MM-dd}"))!.ToReassign);
         var mail = Assert.Single(await EmailsAsync(managerUser.Email, 1), m => m.Subject.StartsWith("De realocat"));
         Assert.Contains("2 task-uri deschise", mail.Body);
+        Assert.Contains("Un task creat de el", mail.Body);
         Assert.Contains($"/?view=reassign", mail.Body);
 
         // Her workload in Support does not count them.
@@ -119,7 +123,11 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         var response = await ReassignAsync(manager, danUser.Id, "Clientul așteaptă până vineri.", first.Id, second.Id);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var reassigned = (await response.Content.ReadApiAsync<List<TaskResponse>>())!;
-        Assert.All(reassigned, t => Assert.Equal(danUser.Id, t.Assignee!.Id));
+        // Her own task becomes Dan's entirely; the one she was given, Dan holds for the manager who asked.
+        var mine = Assert.Single(reassigned, t => t.Id == first.Id);
+        Assert.Equal(danUser.Id, mine.CreatedBy.Id);
+        Assert.Null(mine.Assignee);
+        Assert.Equal(danUser.Id, Assert.Single(reassigned, t => t.Id == second.Id).Assignee!.Id);
         var dans = (await dan.GetApiAsync<List<TaskResponse>>("/api/tasks"))!.Select(t => t.Id).ToList();
         Assert.Contains(first.Id, dans);
         Assert.Contains(second.Id, dans);
