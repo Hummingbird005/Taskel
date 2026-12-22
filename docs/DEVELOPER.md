@@ -166,6 +166,13 @@ people appear only in its own list (`GET /api/projects/{id}/tasks`). In the fron
 with the user's own tasks (kept up to date) for the `{ kind: 'project' }` view; `lib/projectPeople.useProject` loads a
 project's people for the pickers (`TargetPicker people`).
 
+**People leaving a project.** `Data/ProjectMoves`: `PeopleAsync` is the project's people now (by id), compared before
+and after `ProjectsController.Update`; whoever is no longer in it goes through `LeaveAsync`, which marks the open
+project tasks they hold `ReassignFromId` (so they appear in the department's **De realocat**, the same list as after a
+move) and adds `task_revocations`. `TeamController.WhyGone` words the history step: still in the task's department, the
+person "a ieșit din proiectul …". `ProjectsController.Replace` moves the person's place and their open project tasks
+(held, created, or waiting with `ReassignFromId`) to the new one in a single save, then revokes them from the old one.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

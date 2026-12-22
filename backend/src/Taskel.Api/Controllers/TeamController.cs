@@ -214,7 +214,7 @@ public class TeamController(
         {
             var from = task.ReassignFrom!;
             var fromName = from.DisplayName ?? from.Email;
-            var why = from.LeftAt is null ? "care s-a mutat în alt departament" : "care a plecat din organizație";
+            var why = WhyGone(from, task);
             string text;
             if (assignee is null)
             {
@@ -418,6 +418,18 @@ public class TeamController(
     private static readonly System.Globalization.CultureInfo Romanian = System.Globalization.CultureInfo.GetCultureInfo("ro-RO");
 
     private static string DateText(DateOnly? date) => date is { } d ? d.ToString("d MMMM yyyy", Romanian) : "fără termen";
+
+    /// <summary>
+    /// Why the task waits, in words: the person who held it left the organization, moved to another department, or,
+    /// still in the task's department, was taken out of the task's project.
+    /// </summary>
+    private static string WhyGone(User from, TaskItem task)
+    {
+        if (from.LeftAt is not null) return "care a plecat din organizație";
+        if (task.Project is { } project && SameDepartment(from.Department, task.Department))
+            return $"care a ieșit din proiectul {project.Name}";
+        return "care s-a mutat în alt departament";
+    }
 
     /// <summary>Why someone cannot take these tasks over, when one of them is in a project they are not in; else null.</summary>
     private async Task<string?> OutsideProjectAsync(IEnumerable<TaskItem> tasks, Guid userId, CancellationToken ct)

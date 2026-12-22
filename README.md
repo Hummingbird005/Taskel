@@ -251,6 +251,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/projects`      | Proiecte role | Create a project (`name`, `description`, `leadId`, `startDate`, `endDate`, `memberIds`, `groupIds`) |
 | PUT    | `/api/projects/{id}` | lead | Change a project and its people               |
 | POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
+| POST   | `/api/projects/{id}/replace` | lead | `{fromId, toId, note}`: the new person takes the other's place and their open tasks in the project |
 | DELETE | `/api/projects/{id}` | lead | Delete a project                              |
 | GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
 | GET    | `/api/tasks/archive` | ✓    | Older completed tasks, 50 at a time, newest first (`before`, `search`) |
@@ -522,7 +523,17 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
 - **Sidebar.** Under **Proiecte**, the active projects the user is in, with their own open tasks in each; each opens the
   project's list. The Outlook macro does not offer projects; the add-in does.
 
-Managing members who leave and per-project workload follow in PRs 22–27 (`docs/PLAN.md`).
+### People leaving a project
+
+- **Taken out.** Saving a project without someone (or without the group they were in) sends the open project tasks
+  they hold to their department's **De realocat** list, as after a move: they no longer see them, and the manager can
+  give them only to someone in the project. The history says "care a ieșit din proiectul …". What they completed, and
+  their tasks outside the project, do not change. `tasksMoved` in the answer says how many tasks.
+- **Replaced.** `POST /api/projects/{id}/replace` puts the new person in the other's place (as lead, or a member by
+  name) and gives them everything still open that the other held, created or left waiting in **De realocat** in the
+  project. Each task gets a step in its history (`Reassigned` or `CreatorChanged`), and the new person an email.
+
+Per-project workload, milestones, Kanban, export, files and emails follow in PRs 23–27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

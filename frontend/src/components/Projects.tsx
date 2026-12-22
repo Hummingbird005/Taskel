@@ -26,13 +26,19 @@ interface Props {
 }
 
 /** What the page shows: the list, a project, or the form for a new or existing one. */
-type Screen = { kind: 'list' } | { kind: 'project'; id: string } | { kind: 'form'; project: ProjectDetail | null }
+type Screen = { kind: 'list' } | { kind: 'project'; id: string; notice?: string } | { kind: 'form'; project: ProjectDetail | null }
 
 const FILTERS: { value: ProjectFilter; label: string }[] = [
   { value: 'active', label: 'Active' },
   { value: 'closed', label: 'Încheiate' },
   { value: 'all', label: 'Toate' },
 ]
+
+/** After a save that took people out of the project: where the tasks they held went. */
+function leftBehind(count: number): string | undefined {
+  if (!count) return undefined
+  return `${count === 1 ? 'Un task deschis al celor scoși din proiect a ajuns' : `${countLabel(count, 'task deschis', 'task-uri deschise')} ale celor scoși din proiect au ajuns`} la „De realocat”, pentru managerul lor.`
+}
 
 /** "10 ian. – 31 mar. 2027", "din 10 ian.", "până la 31 mar.", or nothing. */
 function period(start: string | null, end: string | null): string | null {
@@ -72,7 +78,9 @@ export default function Projects({ user, onSessionExpired, onChanged, onOpenTask
   if (screen.kind === 'project') {
     return (
       <ProjectView
+        key={screen.id}
         id={screen.id}
+        notice={screen.notice}
         onBack={(message) => {
           setNotice(message ?? null)
           setScreen({ kind: 'list' })
@@ -94,7 +102,7 @@ export default function Projects({ user, onSessionExpired, onChanged, onOpenTask
             forgetProject(saved.id)
             onChanged?.()
           }
-          setScreen(saved ? { kind: 'project', id: saved.id } : screen.project ? { kind: 'project', id: screen.project.id } : { kind: 'list' })
+          setScreen(saved ? { kind: 'project', id: saved.id, notice: leftBehind(saved.tasksMoved) } : screen.project ? { kind: 'project', id: screen.project.id } : { kind: 'list' })
         }}
         onSessionExpired={onSessionExpired}
       />
@@ -198,6 +206,8 @@ export default function Projects({ user, onSessionExpired, onChanged, onOpenTask
 
 interface ViewProps {
   id: string
+  /** Shown when the project opens: what a save just did. */
+  notice?: string
   onBack: (message?: string) => void
   onEdit: (project: ProjectDetail) => void
   onChanged?: () => void
@@ -206,10 +216,12 @@ interface ViewProps {
 }
 
 /** One project: what it is, who is in it, and for whoever manages it, what can be done with it. */
-function ProjectView({ id, onBack, onEdit, onChanged, onOpenTasks, onSessionExpired }: ViewProps) {
+function ProjectView({ id, notice: initialNotice, onBack, onEdit, onChanged, onOpenTasks, onSessionExpired }: ViewProps) {
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null)
+  const [replacing, setReplacing] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -290,6 +302,12 @@ function ProjectView({ id, onBack, onEdit, onChanged, onOpenTasks, onSessionExpi
               <Icon name="edit" />
               Editează
             </Button>
+            {project.status === 'active' && project.people.length > 0 && (
+              <Button onClick={() => setReplacing(true)} disabled={busy || replacing}>
+                <Icon name="users" />
+                Înlocuiește un membru
+              </Button>
+            )}
             {project.status === 'active' ? (
               <Button
                 disabled={busy}
@@ -323,6 +341,25 @@ function ProjectView({ id, onBack, onEdit, onChanged, onOpenTasks, onSessionExpi
         </div>
       </div>
       {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
+      {notice && (
+        <Banner tone="info" onClose={() => setNotice(null)}>
+          {notice}
+        </Banner>
+      )}
+      {replacing && (
+        <ReplaceMember
+          project={project}
+          onDone={(replaced, message) => {
+            setReplacing(false)
+            if (!replaced) return
+            forgetProject(project.id)
+            onChanged?.()
+            setProject(replaced)
+            setNotice(message)
+          }}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
 
       {project.description && <p className="project-text">{project.description}</p>}
 
@@ -363,6 +400,103 @@ function ProjectView({ id, onBack, onEdit, onChanged, onOpenTasks, onSessionExpi
         {project.closedAt && ` · încheiat pe ${formatTimestamp(project.closedAt)}`}.
       </p>
     </div>
+  )
+}
+
+interface ReplaceProps {
+  project: ProjectDetail
+  /** The project after the change and what happened, or null when cancelled. */
+  onDone: (project: ProjectDetail | null, message: string) => void
+  onSessionExpired: () => void
+}
+
+/**
+ * Replaces someone in the project: whoever comes in takes their place (as lead, or a member by name) and everything
+ * they hold and created in it that is still open, those waiting in „De realocat” included.
+ */
+function ReplaceMember({ project, onDone, onSessionExpired }: ReplaceProps) {
+  const [fromId, setFromId] = useState('')
+  const [toId, setToId] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const from = project.people.find((p) => p.id === fromId)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (saving) return
+    if (!fromId || !toId) {
+      setError('Alege pe cine înlocuiești și cine vine în locul lui.')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      const replaced = await projectsApi.replace(project.id, fromId, toId, note.trim() || null)
+      const to = knownPerson(toId)?.displayName ?? 'noul membru'
+      onDone(
+        replaced,
+        replaced.tasksMoved === 0
+          ? `${to} l-a înlocuit pe ${from?.displayName}. Nu erau task-uri deschise de mutat.`
+          : `${to} l-a înlocuit pe ${from?.displayName} și a primit ${countLabel(replaced.tasksMoved, 'task deschis', 'task-uri deschise')} din proiect.`,
+      )
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onSessionExpired()
+      else if (err instanceof ApiError && err.status === 403) setError('Nu poți schimba oamenii acestui proiect.')
+      else setError('Înlocuirea nu a putut fi făcută. Verifică alegerea și încearcă din nou.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="group-form project-replace" onSubmit={submit} noValidate>
+      <h3>Înlocuiește un membru</h3>
+      <p className="muted">
+        Noul membru îi ia locul în proiect și preia tot ce avea deschis aici: task-urile primite, cele create de el și cele rămase la „De realocat”. Ce
+        a rezolvat rămâne la el. În istoricul fiecărui task rămâne pasul.
+      </p>
+      <label className="field">
+        <span>Pe cine înlocuiești</span>
+        <select value={fromId} onChange={(e) => (setError(null), setFromId(e.target.value))} autoFocus>
+          <option value="">Alege o persoană</option>
+          {project.people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.displayName}
+              {project.lead?.id === p.id ? ' (responsabil)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="field">
+        <span>Cine vine în locul lui</span>
+        <TargetPicker
+          groups={[]}
+          exclude={fromId ? [fromId] : []}
+          value={toId}
+          onChange={(value) => (setError(null), setToId(value))}
+          label="Cine vine în locul lui"
+          placeholder="Caută o persoană"
+        />
+      </div>
+      <label className="field">
+        <span>Mesaj (opțional)</span>
+        <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="Ajunge în emailul noului membru și în istoric" />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="reply-form-actions">
+        <Button type="submit" variant="primary" loading={saving}>
+          Înlocuiește
+        </Button>
+        <button type="button" className="button ghost" onClick={() => onDone(null, '')} disabled={saving}>
+          Anulează
+        </button>
+      </div>
+    </form>
   )
 }
 

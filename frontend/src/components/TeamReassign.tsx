@@ -59,6 +59,11 @@ function byPerson(entries: ReassignEntry[]): Left[] {
  * nobody works on until the manager gives them to someone (or back to their group); and those they created and others
  * hold, which need a new creator to get the answer.
  */
+/** Still in this department: what they left behind is from a project they were taken out of. */
+function sameDepartment(nowIn: string | null, department: string | null): boolean {
+  return (nowIn?.trim().toLocaleLowerCase('ro') ?? '') === (department?.trim().toLocaleLowerCase('ro') ?? '')
+}
+
 export default function TeamReassign({ department, members, anyone = false, today, onSessionExpired, onCountChanged }: Props) {
   const [state, setState] = useState<Lists>({ status: 'loading' })
   const [opened, setOpened] = useState<TaskItem | null>(null)
@@ -96,19 +101,19 @@ export default function TeamReassign({ department, members, anyone = false, toda
     setState({ status: 'ready', ...next })
     onCountChanged(next.held.length + next.created.length)
   }
-  const shared = { members, anyone, today, onSessionExpired, onOpen: setOpened }
+  const shared = { members, department, anyone, today, onSessionExpired, onOpen: setOpened }
 
   return (
     <div className="team-reassign">
       {held.length === 0 && created.length === 0 ? (
         <EmptyState icon="checkCircle" title="Nimic de realocat">
-          Când cineva se mută în alt departament sau pleacă din organizație, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
+          Când cineva se mută în alt departament, pleacă din organizație sau iese dintr-un proiect, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
         </EmptyState>
       ) : (
         <p className="muted">
           {department === null
             ? 'Task-urile deschise ale oamenilor fără departament care s-au mutat sau au plecat.'
-            : 'Task-urile deschise ale colegilor care s-au mutat în alt departament sau au plecat din organizație. Ce au rezolvat aici rămâne în „Arhivă”.'}
+            : 'Task-urile deschise ale colegilor care s-au mutat în alt departament, au plecat din organizație sau au ieșit dintr-un proiect. Ce au rezolvat aici rămâne în „Arhivă”.'}
         </p>
       )}
 
@@ -151,6 +156,8 @@ interface ListProps {
   hint: string
   entries: ReassignEntry[]
   members: TeamMember[]
+  /** The department whose lists these are (null: the administrators'). */
+  department: string | null
   anyone: boolean
   today: string
   onSessionExpired: () => void
@@ -160,7 +167,7 @@ interface ListProps {
 }
 
 /** One of the two lists, with its own selection and the bar that gives the chosen tasks. */
-function ReassignList({ kind, title, hint, entries, members, anyone, today, onSessionExpired, onOpen, onHandled }: ListProps) {
+function ReassignList({ kind, title, hint, entries, members, department, anyone, today, onSessionExpired, onOpen, onHandled }: ListProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [person, setPerson] = useState('')
   const [note, setNote] = useState('')
@@ -238,7 +245,9 @@ function ReassignList({ kind, title, hint, entries, members, anyone, today, onSe
                 <p className="muted">
                   {left.from.hasLeft
                     ? `A plecat din organizație · din ${formatTimestamp(left.since)}`
-                    : `${left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · din ${formatTimestamp(left.since)}`}{' '}
+                    : sameDepartment(left.nowIn, department)
+                      ? `A ieșit din proiect · din ${formatTimestamp(left.since)}`
+                      : `${left.nowIn ? `Acum în ${left.nowIn}` : 'Fără departament'} · din ${formatTimestamp(left.since)}`}{' '}
                   ·{' '}
                   {tasksLabel(left.entries.length)}
                 </p>

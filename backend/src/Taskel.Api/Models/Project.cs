@@ -79,7 +79,21 @@ public record ProjectDetail(
     IReadOnlyList<UserSummary> Members, IReadOnlyList<GroupSummary> Groups, int PeopleCount,
     UserSummary? CreatedBy, DateTime CreatedAt, DateTime? ClosedAt, bool IsMember, bool CanManage,
     /// <summary>Everyone in it as it is now, by name: the people its tasks can be given to.</summary>
-    IReadOnlyList<UserSummary>? People = null);
+    IReadOnlyList<UserSummary>? People = null,
+    /// <summary>
+    /// After a change: how many open tasks the people taken out of the project left behind, now in <b>De realocat</b>;
+    /// after replacing a member, how many tasks went to the new one.
+    /// </summary>
+    int TasksMoved = 0);
+
+/// <summary>
+/// Replaces someone in a project: whoever comes in takes over everything the other held and created in it, and their
+/// place (as lead, or a member by name).
+/// </summary>
+public record ReplaceMemberRequest(
+    [property: System.Text.Json.Serialization.JsonRequired] Guid FromId,
+    [property: System.Text.Json.Serialization.JsonRequired] Guid ToId,
+    [StringLength(500), SafeText(Multiline = true)] string? Note = null);
 
 public record SaveProjectRequest(
     [Required, StringLength(Project.MaxNameLength, MinimumLength = 1), SafeText] string Name,
