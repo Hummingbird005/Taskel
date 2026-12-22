@@ -1940,3 +1940,8 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .reassign-unplaced { display: flex; flex-direction: column; gap: var(--s4); }
 .account-left th, .account-left td:not([data-label='Stare']) { opacity: 0.6; }
 .account-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.sync-state { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--border); }
+.sync-state h3 { margin: 0; font-size: 1rem; }
+.sync-state p { margin: 0; }
+.sync-blocked { color: var(--warn); font-weight: 600; }
+.sync-changes { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: 0.9em; }

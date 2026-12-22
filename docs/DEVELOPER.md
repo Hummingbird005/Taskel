@@ -218,6 +218,14 @@ result in memory, because the sign-in handlers read it synchronously:
 - The Keycloak OpenID Connect handler caches its options. `KeycloakOidcSetup` builds them from the current
   settings, and `ReloadAsync` drops the cache when the Keycloak settings change.
 
+**The directory sync.** `Directory/DirectorySync` reads every account through `IDirectorySource` (the LDAP
+implementation binds with `SyncUsername` and pages with `SimplePagedResultsControl`), plans the moves and
+departures, checks the safety limit (`DirectorySync.Limit`), then applies: field changes in one save (so the
+moves run through `DepartmentMoves` as at sign-in), group memberships in one save, departures through
+`Auth/AccountLifecycle` (shared with the admin's **Marchează plecat**; `User.LeftByDirectory` marks those the
+sync may bring back). Each run is a `directory_sync_runs` row. `DirectorySyncScheduler` checks every minute
+whether a run is due; `pg_try_advisory_lock` keeps runs from overlapping.
+
 The admin endpoints are three small controllers (`EmailSettingsController`, `DirectorySettingsController`,
 `KeycloakSettingsController`) on `IntegrationSettingsControllerBase`, which carries the route prefix, the
 `[AdminOnly]` filter and the status every response includes.
@@ -269,7 +277,9 @@ have rows. The API applies migrations at startup in Development; elsewhere, set
 - `TaskelApiFactory` starts the API in memory against `taskel_test`, with Active Directory replaced by
   `FakeDirectory` and SMTP by `FakeEmailSender`, and attachments in a temporary folder.
 - `RealDirectoryTests` run only when `TASKEL_TEST_AD_HOST` names a real directory (they were written against a
-  Samba AD domain controller).
+  Samba AD domain controller); the sync's need `TASKEL_TEST_AD_SYNC_USER` / `TASKEL_TEST_AD_SYNC_PASSWORD`.
+- `DirectorySyncTests` use a database of their own, `taskel_test_sync`, since a run looks at every directory
+  account; `FakeDirectory` also plays the directory the sync reads (`Remove`, `SetState`, `Empty`).
 - `DemoDataTests` use a database of their own, `taskel_test_demo`, so the seeded accounts do not mix with the
   other tests.
 

@@ -142,6 +142,7 @@ public sealed class IntegrationSettings
     public string? ConfiguredSecret(string kind) => kind switch
     {
         IntegrationKinds.Email => NullIfEmpty(_configuredEmail.Smtp.Password),
+        IntegrationKinds.Directory => NullIfEmpty(_configuredDirectory.SyncPassword),
         IntegrationKinds.Keycloak => NullIfEmpty(_configuredKeycloak.ClientSecret),
         _ => null
     };
@@ -150,6 +151,7 @@ public sealed class IntegrationSettings
     public string? CurrentSecret(string kind) => kind switch
     {
         IntegrationKinds.Email => NullIfEmpty(Smtp.Password),
+        IntegrationKinds.Directory => NullIfEmpty(Directory.SyncPassword),
         IntegrationKinds.Keycloak => NullIfEmpty(Keycloak.ClientSecret),
         _ => null
     };
@@ -203,8 +205,13 @@ public sealed class IntegrationSettings
         return SaveAsync(IntegrationKinds.Email, Serialize(copy), password, by, ct);
     }
 
-    public Task SaveDirectoryAsync(DirectoryOptions settings, Guid by, CancellationToken ct = default) =>
-        SaveAsync(IntegrationKinds.Directory, Serialize(settings), secret: null, by, ct);
+    /// <param name="syncPassword">The sync's service account password: null keeps the saved one, empty removes it.</param>
+    public Task SaveDirectoryAsync(DirectoryOptions settings, string? syncPassword, Guid by, CancellationToken ct = default)
+    {
+        var copy = Clone(settings);
+        copy.SyncPassword = null;
+        return SaveAsync(IntegrationKinds.Directory, Serialize(copy), syncPassword, by, ct);
+    }
 
     public Task SaveKeycloakAsync(KeycloakOptions settings, string? clientSecret, Guid by, CancellationToken ct = default)
     {
@@ -281,6 +288,7 @@ public sealed class IntegrationSettings
                         break;
                     case IntegrationKinds.Directory:
                         directory = Deserialize<DirectoryOptions>(row.Settings);
+                        directory.SyncPassword = effectiveSecret;
                         break;
                     case IntegrationKinds.Keycloak:
                         keycloak = Deserialize<KeycloakOptions>(row.Settings);

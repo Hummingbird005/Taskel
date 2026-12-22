@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Taskel.Api.Auth;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -6,7 +7,7 @@ using Taskel.Api.Models;
 namespace Taskel.Api.Directory;
 
 /// <summary>Keeps Taskel accounts in step with the directory accounts that sign in.</summary>
-public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external)
+public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external, AccountLifecycle lifecycle)
 {
     /// <summary>
     /// Returns the Taskel account for a directory user, creating it on first sign-in.
@@ -18,6 +19,8 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.DirectoryId == directoryUser.DirectoryId, ct);
         var sameEmail = await db.Users.FirstOrDefaultAsync(u => u.Email == directoryUser.Email, ct);
+        // Deactivated by the directory sync, and the directory lets them in again: they are back.
+        if (user is { LeftAt: not null, LeftByDirectory: true }) await lifecycle.ReactivateAsync(user, save: false, ct);
         // Someone who left is refused by the caller; their account is not touched (department, groups).
         if (user?.LeftAt is not null) return user;
         if (user is null && sameEmail is { LeftAt: not null, IsExternal: false }) return sameEmail;
@@ -38,10 +41,7 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external)
             user.Email = directoryUser.Email;
         }
 
-        user.DisplayName = directoryUser.DisplayName;
-        // The directory decides the department when it has one, and the role when a group is configured.
-        if (directoryUser.Department is not null) user.Department = directoryUser.Department;
-        user.Role = ExternalAccounts.Role(user.Role, directoryUser.IsManager, directoryUser.IsAdmin);
+        Apply(user, directoryUser);
         await db.SaveChangesAsync(ct);
         if (directoryUser.Groups is not null)
         {
@@ -49,5 +49,16 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external)
                 directoryUser.Groups.Select(g => new ExternalGroup(g.Dn.ToLowerInvariant(), g.Name)).ToList(), ct);
         }
         return user;
+    }
+
+    /// <summary>
+    /// What the directory decides: the name, the department when it has one (a change is a move, see
+    /// <see cref="DepartmentMoves"/>), and the role when a group is configured. Not the email, which must be free.
+    /// </summary>
+    public static void Apply(User user, DirectoryUser directoryUser)
+    {
+        user.DisplayName = directoryUser.DisplayName;
+        if (directoryUser.Department is not null) user.Department = directoryUser.Department;
+        user.Role = ExternalAccounts.Role(user.Role, directoryUser.IsManager, directoryUser.IsAdmin);
     }
 }

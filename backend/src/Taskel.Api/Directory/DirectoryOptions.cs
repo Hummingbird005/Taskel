@@ -44,9 +44,31 @@ public class DirectoryOptions
     public string? GroupsBaseDn { get; set; }
     public int TimeoutSeconds { get; set; } = 10;
 
+    /// <summary>Whether Taskel compares its accounts with the directory on its own, every <see cref="SyncIntervalHours"/>.</summary>
+    public bool SyncEnabled { get; set; }
+    /// <summary>
+    /// A service account that may read the directory (a plain domain user is enough), for the sync. Sign-in needs none.
+    /// </summary>
+    public string? SyncUsername { get; set; }
+    /// <summary>Its password; saved encrypted in the database when set in the interface.</summary>
+    public string? SyncPassword { get; set; }
+    public int SyncIntervalHours { get; set; } = 6;
+    /// <summary>
+    /// The safety limit: a run that would move or deactivate more than this share of the directory accounts (and more
+    /// than <see cref="SyncMinimumLimit"/>) changes nothing and waits for an administrator.
+    /// </summary>
+    public int SyncMaxChangesPercent { get; set; } = 10;
+
+    /// <summary>Below this many moves and departures a run always goes ahead, whatever the share.</summary>
+    public const int SyncMinimumLimit = 3;
+
     [JsonIgnore]
     public bool IsUsable =>
         Enabled && !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(Domain) && !string.IsNullOrWhiteSpace(BaseDn);
+
+    /// <summary>Sign-in is set up and there is a service account to read the directory with.</summary>
+    [JsonIgnore]
+    public bool CanSync => IsUsable && !string.IsNullOrWhiteSpace(SyncUsername) && !string.IsNullOrEmpty(SyncPassword);
 }
 
 /// <summary>Bound from the <c>Auth</c> configuration section.</summary>

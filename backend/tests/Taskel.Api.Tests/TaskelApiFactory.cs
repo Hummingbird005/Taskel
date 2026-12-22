@@ -65,6 +65,8 @@ public class TaskelApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IEmailSender>(Emails);
             services.RemoveAll<IDirectoryAuthenticator>();
             services.AddSingleton<IDirectoryAuthenticator>(Directory);
+            services.RemoveAll<IDirectorySource>();
+            services.AddSingleton<IDirectorySource>(Directory);
         });
     }
 

@@ -21,6 +21,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<TaskAttachment> Attachments => Set<TaskAttachment>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<IntegrationSetting> IntegrationSettings => Set<IntegrationSetting>();
+    public DbSet<DirectorySyncRun> DirectorySyncRuns => Set<DirectorySyncRun>();
     /// <summary>The keys that protect sign-in cookies and the stored integration secrets (ASP.NET Core Data Protection).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -157,6 +158,15 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
         });
 
         modelBuilder.Entity<DataProtectionKey>(key => key.ToTable("data_protection_keys"));
+
+        modelBuilder.Entity<DirectorySyncRun>(run =>
+        {
+            run.ToTable("directory_sync_runs");
+            run.HasKey(r => r.Id);
+            run.HasIndex(r => r.StartedAt);
+            run.Property(r => r.Message).HasMaxLength(1000);
+            run.HasOne<User>().WithMany().HasForeignKey(r => r.StartedById).OnDelete(DeleteBehavior.SetNull);
+        });
 
         modelBuilder.Entity<AppSetting>(setting =>
         {

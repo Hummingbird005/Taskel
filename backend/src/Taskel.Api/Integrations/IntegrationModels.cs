@@ -72,7 +72,12 @@ public record DirectorySettingsRequest(
     [StringLength(1024), SafeText] string? AdminGroupDn,
     [property: JsonRequired] bool SyncGroups,
     [StringLength(1024), SafeText] string? GroupsBaseDn,
-    [property: JsonRequired][Range(1, 60)] int TimeoutSeconds) : IValidatableObject
+    [property: JsonRequired][Range(1, 60)] int TimeoutSeconds,
+    bool SyncEnabled = false,
+    [StringLength(128), SafeText] string? SyncUsername = null,
+    [StringLength(256)] string? SyncPassword = null,
+    [Range(1, 168)] int SyncIntervalHours = 6,
+    [Range(1, 100)] int SyncMaxChangesPercent = 10) : IValidatableObject
 {
     public DirectoryOptions ToOptions() => new()
     {
@@ -88,7 +93,11 @@ public record DirectorySettingsRequest(
         AdminGroupDn = EmailSettingsRequest.Trimmed(AdminGroupDn),
         SyncGroups = SyncGroups,
         GroupsBaseDn = EmailSettingsRequest.Trimmed(GroupsBaseDn),
-        TimeoutSeconds = TimeoutSeconds
+        TimeoutSeconds = TimeoutSeconds,
+        SyncEnabled = SyncEnabled,
+        SyncUsername = EmailSettingsRequest.Trimmed(SyncUsername),
+        SyncIntervalHours = SyncIntervalHours,
+        SyncMaxChangesPercent = SyncMaxChangesPercent
     };
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -97,13 +106,32 @@ public record DirectorySettingsRequest(
         if (string.IsNullOrWhiteSpace(Host)) yield return new ValidationResult("Enter the domain controller.", [nameof(Host)]);
         if (string.IsNullOrWhiteSpace(Domain)) yield return new ValidationResult("Enter the domain name.", [nameof(Domain)]);
         if (string.IsNullOrWhiteSpace(BaseDn)) yield return new ValidationResult("Enter where to look for users.", [nameof(BaseDn)]);
+        if (SyncEnabled && string.IsNullOrWhiteSpace(SyncUsername))
+            yield return new ValidationResult("Enter the service account the sync reads the directory with.", [nameof(SyncUsername)]);
     }
 }
 
 public record DirectorySettingsResponse(
     bool Enabled, string? Host, int Port, DirectorySecurity Security, string? Domain, string? BaseDn, string? RequiredGroupDn,
     string? DepartmentAttribute, string? ManagerGroupDn, string? AdminGroupDn, bool SyncGroups, string? GroupsBaseDn,
-    int TimeoutSeconds, IntegrationStatus Status);
+    int TimeoutSeconds, IntegrationStatus Status,
+    bool SyncEnabled = false, string? SyncUsername = null, int SyncIntervalHours = 6, int SyncMaxChangesPercent = 10);
+
+/// <summary>A run of the directory sync, as the settings screen shows it.</summary>
+/// <param name="Changes">The moves and departures found, the first <see cref="Models.DirectorySyncRun.MaxListedChanges"/>.</param>
+public record DirectorySyncRunResponse(
+    Guid Id, DateTime StartedAt, DateTime? FinishedAt, Models.DirectorySyncTrigger Trigger, string? StartedBy,
+    Models.DirectorySyncOutcome Outcome, int Checked, int Updated, int Moved, int Left, int Reactivated, string? Message,
+    IReadOnlyList<Models.DirectorySyncChange> Changes);
+
+/// <param name="Ready">Sign-in and the service account are set up: a run can start.</param>
+/// <param name="NextRunAt">When the schedule starts the next run; null when it is off.</param>
+/// <param name="Limit">How many moves and departures a run applies on its own now.</param>
+public record DirectorySyncStatusResponse(
+    bool Ready, bool Scheduled, DateTime? NextRunAt, int Limit, IReadOnlyList<DirectorySyncRunResponse> Runs);
+
+/// <param name="Force">Applies the changes even above the safety limit, after a blocked run.</param>
+public record DirectorySyncRequest(bool Force = false);
 
 /// <summary>Signs in with a directory account, using the settings in the form, without creating anything in Taskel.</summary>
 public record DirectoryTestRequest(

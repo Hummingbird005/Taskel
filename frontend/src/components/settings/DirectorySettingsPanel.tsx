@@ -11,10 +11,11 @@ import { validateDirectoryUsername } from '../../lib/validation'
 import Button from '../ui/Button'
 import Panel from '../ui/Panel'
 import { TableSkeleton } from '../ui/Skeleton'
-import { OutcomeNote, SelectField, StatusLine, TextField, Toggle } from './SettingsFields'
+import DirectorySyncState from './DirectorySyncState'
+import { OutcomeNote, SecretField, SelectField, StatusLine, TextField, Toggle } from './SettingsFields'
 import { useSettingsForm, type Outcome } from './useSettingsForm'
 
-const toForm = ({ status: _status, ...rest }: DirectorySettings): DirectorySettingsForm => rest
+const toForm = ({ status: _status, ...rest }: DirectorySettings): DirectorySettingsForm => ({ ...rest, syncPassword: null })
 
 const SECURITY: { value: DirectorySecurity; label: string; port: number }[] = [
   { value: 'ldaps', label: 'LDAPS (TLS, port 636)', port: 636 },
@@ -38,6 +39,15 @@ function validate(form: DirectorySettingsForm, forTest: boolean) {
       Number.isInteger(form.timeoutSeconds) && form.timeoutSeconds >= 1 && form.timeoutSeconds <= 60
         ? null
         : 'Între 1 și 60 de secunde.',
+    syncUsername: form.syncEnabled && !form.syncUsername?.trim() ? 'Introdu contul de serviciu.' : validatePlain(form.syncUsername, false),
+    syncIntervalHours:
+      Number.isInteger(form.syncIntervalHours) && form.syncIntervalHours >= 1 && form.syncIntervalHours <= 168
+        ? null
+        : 'Între 1 și 168 de ore.',
+    syncMaxChangesPercent:
+      Number.isInteger(form.syncMaxChangesPercent) && form.syncMaxChangesPercent >= 1 && form.syncMaxChangesPercent <= 100
+        ? null
+        : 'Între 1 și 100.',
   })
 }
 
@@ -52,6 +62,7 @@ function payload(form: DirectorySettingsForm): DirectorySettingsForm {
     managerGroupDn: orNull(form.managerGroupDn),
     adminGroupDn: orNull(form.adminGroupDn),
     groupsBaseDn: orNull(form.groupsBaseDn),
+    syncUsername: orNull(form.syncUsername),
   }
 }
 
@@ -96,6 +107,8 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
   const [testUser, setTestUser] = useState('')
   const [testPassword, setTestPassword] = useState('')
   const [testError, setTestError] = useState<string | null>(null)
+  // Bumped after a save, so the sync's state is read again.
+  const [saves, setSaves] = useState(0)
 
   function checked(forTest: boolean): DirectorySettingsForm | null {
     if (!form) return null
@@ -112,6 +125,7 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
       'save',
       async () => {
         accept(await integrationsApi.saveDirectory(valid))
+        setSaves((n) => n + 1)
         return { tone: 'ok', text: 'Setările Active Directory au fost salvate și se aplică la următoarea conectare.' }
       },
       'Setările nu au putut fi salvate.',
@@ -157,8 +171,8 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
   return (
     <Panel title="Active Directory (LDAP)">
       <p className="muted">
-        Utilizatorii se conectează cu contul de Windows. Taskel verifică parola direct la controlerul de domeniu, deci nu
-        are nevoie de un cont de serviciu, și citește la fiecare conectare emailul, numele, departamentul și grupurile.
+        Utilizatorii se conectează cu contul de Windows. Taskel verifică parola direct la controlerul de domeniu și citește
+        la fiecare conectare emailul, numele, departamentul și grupurile. Doar sincronizarea periodică cere un cont de serviciu.
       </p>
       {loadError && (
         <p className="error" role="alert">
@@ -168,6 +182,7 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
       {!settings || !form ? (
         !loadError && <TableSkeleton rows={3} />
       ) : (
+        <>
         <form onSubmit={save} noValidate>
           <StatusLine status={settings.status} readyText="Activ" offText="Inactiv: conectarea cu cont de domeniu nu este oferită" />
           <div className="settings-grid">
@@ -273,6 +288,53 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
           </div>
 
           <fieldset className="settings-test">
+            <legend>Sincronizare periodică</legend>
+            <p className="muted">
+              Taskel compară singur conturile de domeniu pe care le are cu Active Directory, fără să aștepte conectarea: numele,
+              emailul, rolul, grupurile și departamentul. Cine își schimbă departamentul e mutat, iar cine e șters, dezactivat sau
+              scos din grupul obligatoriu e marcat plecat; task-urile lor deschise ajung la manager, în De realocat. Are nevoie de
+              un cont de serviciu care doar citește domeniul (un utilizator obișnuit de domeniu ajunge).
+            </p>
+            <div className="settings-grid">
+              <Toggle
+                label="Sincronizează automat"
+                hint="Altfel, doar când apeși „Sincronizează acum”."
+                checked={form.syncEnabled}
+                onChange={(v) => update('syncEnabled', v)}
+              />
+              <TextField
+                label="Cont de serviciu"
+                value={form.syncUsername}
+                onChange={(v) => update('syncUsername', v)}
+                placeholder="svc-taskel"
+                maxLength={128}
+                error={errors.syncUsername}
+              />
+              <SecretField
+                label="Parola contului de serviciu"
+                status={settings.status}
+                value={form.syncPassword}
+                onChange={(v) => update('syncPassword', v)}
+              />
+              <TextField
+                label="La fiecare (ore)"
+                type="number"
+                value={String(form.syncIntervalHours)}
+                onChange={(v) => update('syncIntervalHours', Number(v))}
+                error={errors.syncIntervalHours}
+              />
+              <TextField
+                label="Prag de siguranță (% din conturi)"
+                type="number"
+                value={String(form.syncMaxChangesPercent)}
+                onChange={(v) => update('syncMaxChangesPercent', Number(v))}
+                hint="O rulare care ar muta sau dezactiva mai mulți oameni (și mai mult de 3) nu schimbă nimic și așteaptă confirmarea ta."
+                error={errors.syncMaxChangesPercent}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset className="settings-test">
             <legend>Testează cu un cont de domeniu</legend>
             <p className="muted">Folosește valorile din formular, fără să le salveze, și nu creează niciun cont în Taskel.</p>
             <div className="settings-grid">
@@ -301,6 +363,8 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
           </div>
           <OutcomeNote outcome={outcome} />
         </form>
+        <DirectorySyncState key={saves} onSessionExpired={onSessionExpired} />
+        </>
       )}
     </Panel>
   )
