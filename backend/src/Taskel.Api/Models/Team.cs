@@ -99,3 +99,47 @@ public static class TeamLimits
     /// <summary>How many tasks one reassignment may give at once.</summary>
     public const int MaxReassignAtOnce = 500;
 }
+
+/// <summary>How likely a project is to miss its end, from its overdue tasks and the time left.</summary>
+public enum ProjectRisk
+{
+    None,
+    /// <summary>Worth a look: some tasks are overdue, or the end is near with a good part still open.</summary>
+    Watch,
+    /// <summary>Behind: many tasks overdue, the end passed with tasks open, or the end days away with most still open.</summary>
+    High,
+}
+
+/// <summary>Why a project is at risk.</summary>
+public enum ProjectRiskReason
+{
+    /// <summary>Open tasks whose due date passed.</summary>
+    Overdue,
+    /// <summary>The end date passed and tasks are still open.</summary>
+    PastEnd,
+    /// <summary>The end date is near and much is still open.</summary>
+    EndNear,
+}
+
+/// <summary>An open task of a project with the nearest due dates.</summary>
+public record ProjectUpcomingTask(Guid Id, string Title, DateOnly DueDate, UserSummary? Responsible);
+
+/// <summary>One person's open tasks in a project, and how many of them are overdue.</summary>
+public record ProjectPersonLoad(UserSummary User, int Open, int Overdue, int CompletedLast30Days);
+
+/// <summary>
+/// A project's workload, as a manager sees it on <b>Echipă → Proiecte</b>: the whole project for its people, its creator
+/// and administrators; only the tasks of the manager's department otherwise (<see cref="Department"/>).
+/// </summary>
+/// <param name="Department">The department the figures are limited to; null when they cover the whole project.</param>
+/// <param name="Completed">All tasks completed in the project (in the scope), for the progress.</param>
+/// <param name="Progress">Completed tasks out of all tasks in the scope, 0–100.</param>
+/// <param name="DaysLeft">Days until the end date (negative once passed); null without one.</param>
+public record ProjectWorkload(
+    Guid Id, string Name, ProjectStatus Status, UserSummary? Lead, DateOnly? StartDate, DateOnly? EndDate,
+    string? Department, int Open, int Overdue, int DueNext7Days, int Completed, int CompletedLast30Days, int Progress,
+    int? DaysLeft, ProjectRisk Risk, IReadOnlyList<ProjectRiskReason> RiskReasons,
+    IReadOnlyList<ProjectUpcomingTask> Upcoming, IReadOnlyList<ProjectPersonLoad> People);
+
+/// <summary>The projects on <b>Echipă → Proiecte</b>, those at risk first.</summary>
+public record TeamProjectsResponse(string? Department, IReadOnlyList<ProjectWorkload> Projects);

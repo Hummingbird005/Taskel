@@ -33,6 +33,35 @@ export interface Team {
   toReassignWithoutDepartment: number
 }
 
+export type ProjectRisk = 'none' | 'watch' | 'high'
+export type ProjectRiskReason = 'overdue' | 'pastEnd' | 'endNear'
+
+/** A project's workload on Echipă → Proiecte. */
+export interface ProjectWorkload {
+  id: string
+  name: string
+  status: 'active' | 'closed'
+  lead: UserSummary | null
+  startDate: string | null
+  endDate: string | null
+  /** The department the figures are limited to; null when they cover the whole project. */
+  department: string | null
+  open: number
+  overdue: number
+  dueNext7Days: number
+  completed: number
+  completedLast30Days: number
+  /** Completed out of all, 0–100. */
+  progress: number
+  /** Days until the end date, negative once passed; null without one. */
+  daysLeft: number | null
+  risk: ProjectRisk
+  riskReasons: ProjectRiskReason[]
+  /** Up to three open tasks with the nearest due dates. */
+  upcoming: { id: string; title: string; dueDate: string; responsible: UserSummary | null }[]
+  people: { user: UserSummary; open: number; overdue: number; completedLast30Days: number }[]
+}
+
 /** A task waiting in the department's "De realocat" list. */
 export interface ReassignEntry {
   task: TaskItem
@@ -86,16 +115,25 @@ export interface Reschedule {
 
 export const teamApi = {
   /** The department's open, dated tasks per person, for the days from..to (YYYY-MM-DD, inclusive). */
-  calendar: (from: string, to: string, department?: string | null) => {
+  calendar: (from: string, to: string, department?: string | null, projectId?: string | null) => {
     const query = new URLSearchParams({ from, to })
     if (department) query.set('department', department)
+    if (projectId) query.set('projectId', projectId)
     return request<TeamCalendar>(`/team/calendar?${query}`)
   },
   /** @param today The viewer's local date (YYYY-MM-DD), so "overdue" matches what they see elsewhere. */
-  get: (today: string, department?: string | null) => {
+  get: (today: string, department?: string | null, projectId?: string | null) => {
     const query = new URLSearchParams({ today })
     if (department) query.set('department', department)
+    if (projectId) query.set('projectId', projectId)
     return request<Team>(`/team?${query}`)
+  },
+  /** The projects of the department's people, with their workload and risk, those at risk first. */
+  projects: (today: string, department?: string | null, closed = false) => {
+    const query = new URLSearchParams({ today })
+    if (department) query.set('department', department)
+    if (closed) query.set('closed', 'true')
+    return request<{ department: string | null; projects: ProjectWorkload[] }>(`/team/projects?${query}`)
   },
   /** Every task the department's people are responsible for: open ones, and those completed in the last two weeks. */
   tasks: (department?: string | null) =>

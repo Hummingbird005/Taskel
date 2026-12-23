@@ -23,6 +23,8 @@ const MAX_PILLS = 3
 interface Props {
   /** The department to show; null lets the server use the viewer's own. */
   department: string | null
+  /** Only the tasks of this project. */
+  projectId?: string | null
   today: string
   onSessionExpired: () => void
 }
@@ -52,7 +54,7 @@ const LEGEND: { level: 1 | 2 | 3 | 4; label: string }[] = [
  * The team's load as a calendar: how many open tasks each person has on each day of a four-week
  * window, or one person's tasks day by day.
  */
-export default function TeamCalendar({ department, today, onSessionExpired }: Props) {
+export default function TeamCalendar({ department, projectId = null, today, onSessionExpired }: Props) {
   const [start, setStart] = useState(() => mondayOf(today))
   const [calendar, setCalendar] = useState<CalendarData | null>(null)
   const [error, setError] = useState(false)
@@ -64,7 +66,7 @@ export default function TeamCalendar({ department, today, onSessionExpired }: Pr
   useEffect(() => {
     let cancelled = false
     teamApi
-      .calendar(start, end, department)
+      .calendar(start, end, department, projectId)
       .then((loaded) => {
         if (cancelled) return
         setCalendar(loaded)
@@ -78,7 +80,7 @@ export default function TeamCalendar({ department, today, onSessionExpired }: Pr
     return () => {
       cancelled = true
     }
-  }, [start, end, department, onSessionExpired])
+  }, [start, end, department, projectId, onSessionExpired])
 
   function move(weeks: number) {
     setSelected(null)

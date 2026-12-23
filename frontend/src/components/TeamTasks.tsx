@@ -65,6 +65,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   const [tasks, setTasks] = useState<TaskItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [person, setPerson] = useState('')
+  const [project, setProject] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<'list' | 'board'>('list')
 
@@ -88,9 +89,15 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   }, [today, department, onSessionExpired])
 
   const shown = useMemo(
-    () => (tasks ?? []).filter((t) => !person || responsibleOf(t).id === person),
-    [tasks, person],
+    () => (tasks ?? []).filter((t) => (!person || responsibleOf(t).id === person) && (!project || t.project?.id === project)),
+    [tasks, person, project],
   )
+  // The projects of the department's tasks, for the filter.
+  const projects = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const t of tasks ?? []) if (t.project) byId.set(t.project.id, t.project.name)
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'ro'))
+  }, [tasks])
   const groups = useMemo(() => groupByDay(shown, today), [shown, today])
   const openTask = tasks?.find((t) => t.id === openId) ?? null
 
@@ -130,6 +137,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
               value={team.department ?? ''}
               onChange={(e) => {
                 setPerson('')
+                setProject('')
                 setDepartment(e.target.value || null)
               }}
               aria-label="Departament"
@@ -151,6 +159,19 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
               {team.members.map((m) => (
                 <option key={m.user.id} value={m.user.id}>
                   {m.user.displayName} ({m.stats.open})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {projects.length > 0 && (
+          <label className="team-department">
+            <span>Proiect</span>
+            <select value={project} onChange={(e) => setProject(e.target.value)} aria-label="Proiect">
+              <option value="">Toate task-urile</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
