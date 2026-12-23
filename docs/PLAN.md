@@ -263,11 +263,11 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 - A **Proiect** filter on Încărcare, Calendar and Panou. The lead sees the whole project, across departments.
 - **At risk** (idea b): overdue tasks, or the end date close with much still open.
 
-## PR 24 · Milestones (idea a) (branch feature/project-milestones)
+## PR 24 · Milestones (idea a) (done: #57)
 
 - Steps of a project with due dates; tasks linked to a milestone; progress by milestone.
 
-## PR 25 · Project board and export (ideas d, g)
+## PR 25 · Project board and export (ideas d, g) (branch feature/project-board)
 
 - A Kanban board of a project, like the team's; the project report as Excel and CSV.
 

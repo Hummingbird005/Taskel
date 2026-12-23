@@ -1,4 +1,4 @@
-import { request } from './client'
+import { API_BASE, request } from './client'
 import type { GroupSummary } from './groups'
 import type { UserSummary } from './users'
 
@@ -82,6 +82,8 @@ export type ProjectFilter = 'active' | 'closed' | 'all'
 export const projectsApi = {
   list: (status: ProjectFilter = 'all') => request<ProjectListItem[]>(`/projects?status=${status}`),
   get: (id: string) => request<ProjectDetail>(`/projects/${id}`),
+  /** The project's report to download: its tasks (and, in Excel, its milestones), as far as the user sees them. */
+  exportUrl: (id: string, format: 'xlsx' | 'csv') => `${API_BASE}/projects/${id}/export?format=${format}`,
   create: (project: SaveProject) => request<ProjectDetail>('/projects', { method: 'POST', body: JSON.stringify(project) }),
   update: (id: string, project: SaveProject) =>
     request<ProjectDetail>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(project) }),

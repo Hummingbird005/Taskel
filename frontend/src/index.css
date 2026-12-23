@@ -2050,3 +2050,16 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 }
 .team-project-milestone { display: flex; align-items: flex-start; gap: var(--s2); margin: 0; font-size: var(--fs-sm); }
 .team-project-milestone .icon-svg { flex-shrink: 0; margin-top: 2px; color: var(--muted); }
+
+/* A project's Kanban board (by state or by milestone): the team board's columns, as many as it has, scrolling
+   sideways only when they no longer fit. The report's links sit under the title. */
+.main-scroll:has(.project-board) > .project-export,
+.main-scroll:has(.project-board) > .project-board-tools,
+.main-scroll:has(.project-board) > .view-hint { flex: none; }
+.project-board .board-columns { overflow-x: auto; padding-bottom: 4px; }
+.board-column.done .board-column-head h3 { color: var(--success, var(--muted)); }
+.board-card.fixed { cursor: default; }
+.board-card.done .board-card-title { color: var(--muted); }
+.project-board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s3); font-size: 13px; }
+.project-export { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s3); margin: 0 0 var(--s3); color: var(--muted); font-size: 13px; }
+.project-export a { font-weight: 600; }

@@ -43,6 +43,8 @@ import Sidebar from './Sidebar'
 import ThemeToggle from './ThemeToggle'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
+import ProjectBoard, { type ProjectBoardGrouping } from './ProjectBoard'
+import { forgetProject, useProject } from '../lib/projectPeople'
 
 interface Props {
   user: User
@@ -172,6 +174,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
 
   // A project's list asks the server for the tasks of the project's other people, each time it is opened.
   const openProjectId = view.kind === 'project' ? view.id : ''
+  // A project's tasks as a list (the views' own modes) or as its Kanban board, by state or by milestone.
+  const [projectLayout, setProjectLayout] = useState<'list' | 'board'>('list')
+  const [boardGrouping, setBoardGrouping] = useState<ProjectBoardGrouping>('state')
+  const openProject = useProject(openProjectId)
   useEffect(() => {
     if (!openProjectId) return
     let cancelled = false
@@ -430,7 +436,8 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
     </Button>
   )
   const hint = viewHint(view)
-  const inboxMode = showsTasks && viewMode === 'inbox'
+  const boardMode = view.kind === 'project' && projectLayout === 'board'
+  const inboxMode = showsTasks && !boardMode && viewMode === 'inbox'
 
   function renderTask(task: TaskItem) {
     return (
@@ -499,6 +506,51 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
             </EmptyState>
           }
         />
+      )
+    }
+    if (boardMode && view.kind === 'project') {
+      const milestones = openProject?.id === view.id ? (openProject.milestones ?? []) : []
+      return (
+        <>
+          <div className="project-board-tools">
+            <div className="segmented" role="group" aria-label="Coloanele tablei">
+              <button type="button" aria-pressed={boardGrouping === 'state'} onClick={() => setBoardGrouping('state')}>
+                Pe stare
+              </button>
+              <button
+                type="button"
+                aria-pressed={boardGrouping === 'milestone'}
+                onClick={() => setBoardGrouping('milestone')}
+                disabled={milestones.length === 0}
+                title={milestones.length === 0 ? 'Proiectul nu are etape.' : undefined}
+              >
+                Pe etape
+              </button>
+            </div>
+            {boardGrouping === 'milestone' && milestones.length > 0 && (
+              <span className="muted">Trage task-urile create de tine dintr-o etapă în alta.</span>
+            )}
+          </div>
+          <ProjectBoard
+            tasks={visibleTasks}
+            milestones={milestones}
+            today={today}
+            grouping={milestones.length === 0 ? 'state' : boardGrouping}
+            onOpen={(task) => openTask(task.id)}
+            onMoveToMilestone={async (task, milestoneId) => {
+              try {
+                const updated = await tasksApi.setProject(task.id, view.id, milestoneId)
+                setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+                setProjectTasks((prev) => ({ ...prev, tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)) }))
+                forgetProject(view.id)
+                return null
+              } catch (err) {
+                if (err instanceof ApiError && err.status === 401) onSessionExpired()
+                return 'Task-ul nu a putut fi mutat în altă etapă.'
+              }
+            }}
+          />
+        </>
       )
     }
     if (visibleCount === 0) {
@@ -662,16 +714,40 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
                 />
               </label>
               <div className="segmented view-mode" role="group" aria-label="Cum sunt arătate task-urile">
-                <button type="button" aria-pressed={viewMode === 'list'} onClick={() => changeViewMode('list')} title="Listă">
+                <button
+                  type="button"
+                  aria-pressed={!boardMode && viewMode === 'list'}
+                  onClick={() => (setProjectLayout('list'), changeViewMode('list'))}
+                  title="Listă"
+                >
                   <Icon name="list" />
                   <span className="view-mode-label">Listă</span>
                 </button>
-                <button type="button" aria-pressed={viewMode === 'inbox'} onClick={() => changeViewMode('inbox')} title="Inbox, ca în email">
+                <button
+                  type="button"
+                  aria-pressed={!boardMode && viewMode === 'inbox'}
+                  onClick={() => (setProjectLayout('list'), changeViewMode('inbox'))}
+                  title="Inbox, ca în email"
+                >
                   <Icon name="inbox" />
                   <span className="view-mode-label">Inbox</span>
                 </button>
+                {view.kind === 'project' && (
+                  <button
+                    type="button"
+                    aria-pressed={boardMode}
+                    onClick={() => {
+                      setOpenId(null)
+                      setProjectLayout('board')
+                    }}
+                    title="Tabla proiectului"
+                  >
+                    <Icon name="board" />
+                    <span className="view-mode-label">Kanban</span>
+                  </button>
+                )}
               </div>
-              {!inboxMode && (
+              {!inboxMode && !boardMode && (
               <label className="sort">
                 <span className="visually-hidden">Sortează task-urile</span>
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} aria-label="Sortează task-urile">
@@ -695,6 +771,18 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
           )}
           {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
           {hint && !loading && <p className="view-hint muted">{hint}</p>}
+          {view.kind === 'project' && !loading && (
+            <p className="project-export">
+              <Icon name="download" size={15} />
+              <span>Raportul proiectului:</span>
+              <a href={projectsApi.exportUrl(view.id, 'xlsx')} download>
+                Excel
+              </a>
+              <a href={projectsApi.exportUrl(view.id, 'csv')} download>
+                CSV
+              </a>
+            </p>
+          )}
 
           {PAGE_VIEWS.has(view.kind) ? (
             <PageView
