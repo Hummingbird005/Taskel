@@ -54,6 +54,23 @@ function byPerson(entries: ReassignEntry[]): Left[] {
   return [...groups.values()]
 }
 
+/** How many of the tasks that hold back a reassignment are named; the rest are counted. */
+const NAMED_TASKS = 3
+
+/** Why nothing was given: the tasks in projects the chosen person is not in, and what to do about them. */
+function outsideProjectMessage(tasks: TaskItem[], chosen: number, person: string): string {
+  const nothing = chosen > 1 ? ' Niciun task nu a fost dat.' : ''
+  if (tasks.length === 1) {
+    const [{ title, project }] = tasks
+    const fix = chosen > 1 ? 'Adaugă persoana în proiect sau debifează task-ul.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
+    return `„${title}” e în proiectul „${project?.name}”, din care ${person} nu face parte.${nothing} ${fix}`
+  }
+  const named = tasks.slice(0, NAMED_TASKS).map((t) => `„${t.title}” (${t.project?.name})`).join(', ')
+  const more = tasks.length > NAMED_TASKS ? ` și încă ${tasks.length - NAMED_TASKS}` : ''
+  const fix = chosen > tasks.length ? 'Adaugă persoana în proiect sau debifează aceste task-uri.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
+  return `${tasksLabel(tasks.length)} sunt în proiecte din care ${person} nu face parte: ${named}${more}.${nothing} ${fix}`
+}
+
 /**
  * The open tasks people left when they moved to another department or left the organization: those they held, which
  * nobody works on until the manager gives them to someone (or back to their group); and those they created and others
@@ -190,6 +207,9 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
   const label = kind === 'held' ? 'Dă-le lui' : 'Creator nou'
   const prefix = kind === 'held' ? 'reassign' : 'creator'
 
+  const personName = () =>
+    members.find((m) => m.user.id === person)?.user.displayName ?? knownPerson(person)?.displayName ?? 'persoana aleasă'
+
   async function give(to: 'person' | 'group') {
     if (selected.size === 0 || (to === 'person' && !person)) return
     setBusy(to)
@@ -201,8 +221,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
         kind === 'created'
           ? await teamApi.chooseCreator(ids, person, note)
           : await teamApi.reassign(ids, to === 'group' ? 'group' : person, note)
-      const name =
-        members.find((m) => m.user.id === person)?.user.displayName ?? knownPerson(person)?.displayName ?? 'persoana aleasă'
+      const name = personName()
       const count = given.length === 1 ? 'Un task' : tasksLabel(given.length)
       setSelected(new Set())
       setNote('')
@@ -215,7 +234,10 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
       )
       onHandled(new Set(given.map((t) => t.id)))
     } catch (err) {
+      const refused = err instanceof ApiError ? (err.fieldErrors.OutsideProject ?? []) : []
+      const outside = entries.filter((e) => refused.includes(e.task.id)).map((e) => e.task)
       if (err instanceof ApiError && err.status === 401) onSessionExpired()
+      else if (outside.length > 0) setError(outsideProjectMessage(outside, selected.size, personName()))
       else if (err instanceof ApiError && err.status === 409) setError('Unele task-uri nu mai sunt în listă. Reîncarcă pagina.')
       else setError('Task-urile nu au putut fi realocate. Încearcă din nou.')
     } finally {

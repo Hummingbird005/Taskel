@@ -27,6 +27,9 @@ public class TeamController(
     /// <summary>How long a completed task stays in the team's list.</summary>
     private static readonly TimeSpan RecentlyCompleted = TimeSpan.FromDays(14);
 
+    /// <summary>The validation error listing the ids of the tasks whose project the chosen person is not in.</summary>
+    private const string OutsideProjectField = "OutsideProject";
+
     /// <summary>
     /// Every task the people of a department are responsible for: the open ones, and those completed in the last
     /// two weeks. For reading, and for moving tasks (<see cref="Reschedule"/>).
@@ -199,9 +202,8 @@ public class TeamController(
                 ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
                 return ValidationProblem(ModelState);
             }
-            if (await OutsideProjectAsync(tasks, assignee.Id, ct) is { } refused)
+            if (await AddOutsideProjectErrorAsync(tasks, assignee.Id, nameof(request.AssigneeId), ct))
             {
-                ModelState.AddModelError(nameof(request.AssigneeId), refused);
                 return ValidationProblem(ModelState);
             }
         }
@@ -344,9 +346,8 @@ public class TeamController(
             ModelState.AddModelError(nameof(request.CreatorId), "Choose someone in the tasks' department.");
             return ValidationProblem(ModelState);
         }
-        if (await OutsideProjectAsync(tasks, creator.Id, ct) is { } outside)
+        if (await AddOutsideProjectErrorAsync(tasks, creator.Id, nameof(request.CreatorId), ct))
         {
-            ModelState.AddModelError(nameof(request.CreatorId), outside);
             return ValidationProblem(ModelState);
         }
 
@@ -432,15 +433,22 @@ public class TeamController(
         return "care s-a mutat în alt departament";
     }
 
-    /// <summary>Why someone cannot take these tasks over, when one of them is in a project they are not in; else null.</summary>
-    private async Task<string?> OutsideProjectAsync(IEnumerable<TaskItem> tasks, Guid userId, CancellationToken ct)
+    /// <summary>
+    /// Refuses, in the model state, to give someone tasks of projects they are not in; false when there are none. The
+    /// ids of those tasks go under <see cref="OutsideProjectField"/>, so the page can name them.
+    /// </summary>
+    private async Task<bool> AddOutsideProjectErrorAsync(IReadOnlyCollection<TaskItem> tasks, Guid userId, string field, CancellationToken ct)
     {
-        foreach (var projectId in tasks.Where(t => t.ProjectId is not null).Select(t => t.ProjectId!.Value).Distinct())
+        var outside = new List<Guid>();
+        foreach (var project in tasks.Where(t => t.ProjectId is not null).GroupBy(t => t.ProjectId!.Value))
         {
-            if (!await projects.IsPersonAsync(projectId, userId, ct))
-                return "Some of these tasks are in a project this person is not in: add them to the project first.";
+            if (!await projects.IsPersonAsync(project.Key, userId, ct)) outside.AddRange(project.Select(t => t.Id));
         }
-        return null;
+        if (outside.Count == 0) return false;
+
+        ModelState.AddModelError(field, "Some of these tasks are in a project this person is not in: add them to the project first.");
+        foreach (var id in outside) ModelState.AddModelError(OutsideProjectField, id.ToString());
+        return true;
     }
 
     private static IQueryable<TaskItem> WithDetails(IQueryable<TaskItem> tasks) =>

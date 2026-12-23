@@ -193,11 +193,19 @@ public class ProjectTaskTests(TaskelApiFactory factory)
         var (_, ionUser) = await CreateAsync(UserRole.User, sales);
         var project = await ProjectAsync(manager, [anaUser.Id, danUser.Id], []);
         var task = await CreateTaskAsync(manager, "Ofertă", project.Id, anaUser.Id);
+        var free = await CreateTaskAsync(manager, "Fără proiect", null, anaUser.Id);
 
         await factory.SetRoleAsync(anaUser.Id, UserRole.User, support);
 
-        var toIon = await manager.PostApiAsync("/api/team/reassign", new ReassignRequest([task.Id], ionUser.Id, null));
+        // Nothing is given, and the answer says which task is in the way.
+        var toIon = await manager.PostApiAsync("/api/team/reassign", new ReassignRequest([task.Id, free.Id], ionUser.Id, null));
         Assert.Equal(HttpStatusCode.BadRequest, toIon.StatusCode);
+        var problem = await toIon.Content.ReadApiAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
+        Assert.Equal([task.Id.ToString()], problem!.Errors["OutsideProject"]);
+        Assert.Contains("AssigneeId", problem.Errors.Keys);
+        var waiting = (await manager.GetApiAsync<List<ReassignEntry>>("/api/team/reassign"))!.Select(e => e.Task.Id);
+        Assert.Contains(free.Id, waiting);
+
         var toDan = await manager.PostApiAsync("/api/team/reassign", new ReassignRequest([task.Id], danUser.Id, null));
         Assert.Equal(HttpStatusCode.OK, toDan.StatusCode);
     }
