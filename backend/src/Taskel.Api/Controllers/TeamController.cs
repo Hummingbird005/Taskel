@@ -456,16 +456,19 @@ public class TeamController(
 
     /// <param name="department">The department to show. Managers may only name their own.</param>
     /// <param name="today">The caller's local date, so "overdue" and "due today" match what they see. Defaults to the server's date.</param>
+    /// <param name="projectId">Only the tasks of this project, one the caller can see.</param>
     [HttpGet]
     public async Task<ActionResult<TeamResponse>> Get(
         [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
         [FromQuery] DateOnly? today,
+        [FromQuery] Guid? projectId,
         CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
         if (me is null) return Unauthorized();
         var (user, role) = me.Value;
         if (role == UserRole.User) return NotAManager();
+        if (projectId is { } pid && !await projects.Visible(user, role).AnyAsync(p => p.Id == pid, ct)) return NotFound();
 
         // With no department named, the caller's own is shown (which may be none at all).
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
@@ -488,7 +491,7 @@ public class TeamController(
         // Open tasks, and those completed in the period the figures cover; the rest is the archive's.
         var now = DateTime.UtcNow;
         var counted = now.AddDays(-30);
-        var tasks = await OpenOrCompletedSince(requested, counted).AsNoTracking()
+        var tasks = await InProject(OpenOrCompletedSince(requested, counted), projectId).AsNoTracking()
             .Select(t => new TaskFacts(t.AssigneeId ?? t.UserId, t.IsCompleted, t.DueDate, t.Priority, t.CompletedAt))
             .ToListAsync(ct);
         var byPerson = tasks.ToLookup(t => t.ResponsibleId);
@@ -515,6 +518,7 @@ public class TeamController(
         [FromQuery, Required] DateOnly? from,
         [FromQuery, Required] DateOnly? to,
         [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
+        [FromQuery] Guid? projectId,
         CancellationToken ct)
     {
         if (from > to || to!.Value.DayNumber - from!.Value.DayNumber > MaxCalendarDays)
@@ -527,6 +531,7 @@ public class TeamController(
         if (me is null) return Unauthorized();
         var (user, role) = me.Value;
         if (role == UserRole.User) return NotAManager();
+        if (projectId is { } pid && !await projects.Visible(user, role).AnyAsync(p => p.Id == pid, ct)) return NotFound();
 
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
         if (named is not null && role != UserRole.Admin && !SameDepartment(named, user.Department)) return OtherDepartment();
@@ -536,7 +541,7 @@ public class TeamController(
         var people = await db.Users.AsNoTracking()
             .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
             .ToListAsync(ct);
-        var open = await HeldIn(requested).AsNoTracking()
+        var open = await InProject(HeldIn(requested), projectId).AsNoTracking()
             .Where(t => !t.IsCompleted)
             .Where(t => t.DueDate == null || (t.DueDate >= from && (t.StartDate ?? t.DueDate) <= to))
             .Select(t => new { ResponsibleId = t.AssigneeId ?? t.UserId, t.Id, t.Title, t.StartDate, t.DueDate, t.Priority })
@@ -561,6 +566,96 @@ public class TeamController(
     }
 
     private const int MaxCalendarDays = 92;
+
+    private static IQueryable<TaskItem> InProject(IQueryable<TaskItem> tasks, Guid? projectId) =>
+        projectId is { } id ? tasks.Where(t => t.ProjectId == id) : tasks;
+
+    /// <summary>
+    /// The workload of each project the department's people are in (or the caller leads, created or is in): open,
+    /// overdue and completed tasks, progress, the nearest due dates, each person's load and the risk. The whole project
+    /// for its people, its creator and administrators; the department's tasks for a manager who is not in it.
+    /// </summary>
+    /// <param name="department">For an administrator, the department whose projects to show.</param>
+    /// <param name="closed">Also the closed projects.</param>
+    [HttpGet("projects")]
+    public async Task<ActionResult<TeamProjectsResponse>> GetProjects(
+        [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
+        [FromQuery] DateOnly? today,
+        [FromQuery] bool closed,
+        CancellationToken ct)
+    {
+        var (error, requested) = await DepartmentToShowAsync(department, ct);
+        if (error is not null) return error;
+        var (user, role) = (await currentUser.GetAsync(User, ct))!.Value;
+        var day = ClampToday(today);
+        var now = DateTime.UtcNow;
+
+        var myId = user.Id;
+        var inDepartment = requested is null
+            ? db.Users.Where(u => false).Select(u => u.Id)
+            : db.Users.Where(u => u.LeftAt == null && Like.Lower(u.Department) == Like.Lower(requested)).Select(u => u.Id);
+        var mine = ProjectPeople.ProjectsOf(db, myId);
+        var list = await projects.Visible(user, role).AsNoTracking()
+            .Where(p => closed || p.Status == ProjectStatus.Active)
+            .Where(p => p.LeadId == myId || p.CreatedById == myId || mine.Contains(p.Id)
+                        || inDepartment.Contains(p.LeadId!.Value)
+                        || p.Members.Any(m => inDepartment.Contains(m.UserId))
+                        || p.Groups.Any(g => db.GroupMembers.Any(m => m.GroupId == g.GroupId && inDepartment.Contains(m.UserId))))
+            .Include(p => p.Lead)
+            .ToListAsync(ct);
+        if (list.Count == 0) return Ok(new TeamProjectsResponse(requested, []));
+
+        var ids = list.Select(p => p.Id).ToList();
+        var myProjects = (await mine.Where(id => ids.Contains(id)).ToListAsync(ct)).ToHashSet();
+        var tasks = await db.Tasks.AsNoTracking()
+            .Where(t => t.ProjectId != null && ids.Contains(t.ProjectId.Value) && (t.AssigneeId != null || t.GroupId == null))
+            .Select(t => new
+            {
+                ProjectId = t.ProjectId!.Value, t.Id, t.Title, t.Department, t.IsCompleted, t.DueDate, t.CompletedAt,
+                ResponsibleId = t.AssigneeId ?? t.UserId,
+            })
+            .ToListAsync(ct);
+        var people = await db.Users.AsNoTracking()
+            .Where(u => tasks.Select(t => t.ResponsibleId).Distinct().Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, ct);
+
+        var result = new List<ProjectWorkload>();
+        foreach (var project in list)
+        {
+            // Its people, its creator and administrators see all of it; a manager otherwise, the department's part.
+            var whole = role == UserRole.Admin || project.CreatedById == myId || myProjects.Contains(project.Id);
+            var scope = whole ? null : requested;
+            var its = tasks.Where(t => t.ProjectId == project.Id && (scope is null || SameDepartment(t.Department, scope))).ToList();
+            var open = its.Where(t => !t.IsCompleted).ToList();
+            var completed = its.Count(t => t.IsCompleted);
+            var overdue = open.Count(t => t.DueDate < day);
+            int? daysLeft = project.EndDate is { } end ? end.DayNumber - day.DayNumber : null;
+            var (risk, reasons) = project.Status == ProjectStatus.Active
+                ? ProjectRisks.Assess(open.Count, overdue, completed, daysLeft)
+                : (ProjectRisk.None, []);
+            UserSummary? Person(Guid id) => people.TryGetValue(id, out var u) ? UserSummary.From(u) : null;
+            var upcoming = open.Where(t => t.DueDate >= day).OrderBy(t => t.DueDate).ThenBy(t => t.Title).Take(3)
+                .Select(t => new ProjectUpcomingTask(t.Id, t.Title, t.DueDate!.Value, Person(t.ResponsibleId)))
+                .ToList();
+            var load = its.GroupBy(t => t.ResponsibleId)
+                .Where(g => people.ContainsKey(g.Key))
+                .Select(g => new ProjectPersonLoad(UserSummary.From(people[g.Key]),
+                    g.Count(t => !t.IsCompleted), g.Count(t => !t.IsCompleted && t.DueDate < day),
+                    g.Count(t => t.IsCompleted && t.CompletedAt >= now.AddDays(-30))))
+                .Where(p => p.Open > 0 || p.CompletedLast30Days > 0)
+                .OrderByDescending(p => p.Open).ThenBy(p => p.User.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            result.Add(new ProjectWorkload(
+                project.Id, project.Name, project.Status, project.Lead is null ? null : UserSummary.From(project.Lead),
+                project.StartDate, project.EndDate, scope, open.Count, overdue,
+                open.Count(t => t.DueDate >= day && t.DueDate <= day.AddDays(7)), completed,
+                its.Count(t => t.IsCompleted && t.CompletedAt >= now.AddDays(-30)),
+                its.Count == 0 ? 0 : (int)Math.Round(100.0 * completed / its.Count), daysLeft, risk, reasons, upcoming, load));
+        }
+        return Ok(new TeamProjectsResponse(requested, result
+            .OrderByDescending(p => p.Risk).ThenBy(p => p.Status).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList()));
+    }
 
     /// <summary>
     /// The tasks one person is responsible for in the manager's department, in full, for reading: the open ones and

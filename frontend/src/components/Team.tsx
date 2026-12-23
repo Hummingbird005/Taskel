@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
 import type { TaskItem } from '../api/tasks'
-import { teamApi, type Team as TeamData, type TeamMember } from '../api/team'
+import { teamApi, type ProjectWorkload, type Team as TeamData, type TeamMember } from '../api/team'
 import { countLabel, tasksLabel } from '../lib/text'
 import { rescheduleError } from '../lib/reschedule'
 import Icon, { type IconName } from './Icon'
@@ -14,9 +14,10 @@ import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
 import TeamArchive from './TeamArchive'
 import TeamCalendar from './TeamCalendar'
+import TeamProjects from './TeamProjects'
 import TeamReassign from './TeamReassign'
 
-export type TeamTab = 'load' | 'calendar' | 'archive' | 'reassign'
+export type TeamTab = 'load' | 'calendar' | 'projects' | 'archive' | 'reassign'
 
 interface Props {
   user: User
@@ -24,6 +25,8 @@ interface Props {
   onSessionExpired: () => void
   /** The tab to open with: "De realocat" from the link in the email about a colleague's move. */
   initialTab?: TeamTab
+  /** Opens a project's list of tasks. */
+  onOpenProject?: (project: { id: string; name: string }) => void
 }
 
 type MemberTasks = { status: 'loading' } | { status: 'error' } | { status: 'ready'; tasks: TaskItem[] }
@@ -39,20 +42,24 @@ function noTeamText(isAdmin: boolean, hasDepartments: boolean): string {
     : 'Niciun utilizator nu are încă un departament. Setează departamentele din „Utilizatori”.'
 }
 
-export default function Team({ user, today, onSessionExpired, initialTab = 'load' }: Props) {
+export default function Team({ user, today, onSessionExpired, initialTab = 'load', onOpenProject }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
   const [department, setDepartment] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openMember, setOpenMember] = useState<string | null>(null)
   const [memberTasks, setMemberTasks] = useState<MemberTasks>({ status: 'loading' })
   const [tab, setTab] = useState<TeamTab>(initialTab)
+  // The department's projects, for the "Proiecte" tab and the project filter of the other two.
+  const [projects, setProjects] = useState<ProjectWorkload[] | null>(null)
+  const [projectsFailed, setProjectsFailed] = useState(false)
+  const [projectId, setProjectId] = useState<string | null>(null)
   // An administrator's list of the tasks left by people who had no department.
   const [showUnplaced, setShowUnplaced] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     teamApi
-      .get(today, department)
+      .get(today, department, projectId)
       .then((loaded) => {
         if (cancelled) return
         setTeam(loaded)
@@ -63,6 +70,21 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
         if (err instanceof ApiError && err.status === 401) onSessionExpired()
         else if (err instanceof ApiError && err.status === 403) setError('Nu ai acces la statisticile echipei.')
         else setError('Nu am putut încărca statisticile echipei.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [today, department, projectId, onSessionExpired])
+
+  useEffect(() => {
+    let cancelled = false
+    teamApi
+      .projects(today, department)
+      .then((loaded) => !cancelled && (setProjects(loaded.projects), setProjectsFailed(false)))
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof ApiError && err.status === 401) onSessionExpired()
+        else setProjectsFailed(true)
       })
     return () => {
       cancelled = true
@@ -102,6 +124,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
         value={team.department ?? ''}
         onChange={(e) => {
           setOpenMember(null)
+          setProjectId(null)
           setDepartment(e.target.value || null)
         }}
         aria-label="Departament"
@@ -155,6 +178,31 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   }
 
   const { totals, members } = team
+  const atRisk = projects?.filter((p) => p.risk === 'high').length ?? 0
+  const filtered = projects?.find((p) => p.id === projectId)
+  const projectFilter = projects && projects.length > 0 && (
+    <div className="team-project-filter">
+      <label className="team-department">
+        <span>Proiect</span>
+        <select
+          value={projectId ?? ''}
+          onChange={(e) => {
+            setOpenMember(null)
+            setProjectId(e.target.value || null)
+          }}
+          aria-label="Proiect"
+        >
+          <option value="">Toate task-urile</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {filtered && <span className="muted">Doar task-urile proiectului „{filtered.name}”, ale oamenilor din {team.department}.</span>}
+    </div>
+  )
   const maxOpen = Math.max(1, ...members.map((m) => m.stats.open))
 
   const tile = (label: string, value: number, icon: IconName, tone?: 'danger') => (
@@ -191,6 +239,15 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
           <Icon name="calendar" />
           Calendar
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'projects'} onClick={() => setTab('projects')}>
+          <Icon name="folder" />
+          Proiecte
+          {atRisk > 0 && (
+            <span className="tab-count danger" aria-label={`, ${atRisk === 1 ? 'un proiect' : `${atRisk} proiecte`} în risc`}>
+              {atRisk}
+            </span>
+          )}
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'archive'} onClick={() => setTab('archive')}>
           <Icon name="checkCircle" />
           Arhivă
@@ -208,8 +265,22 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
         )}
       </div>
 
-      {tab === 'calendar' ? (
-        <TeamCalendar department={team.department} today={today} onSessionExpired={onSessionExpired} />
+      {(tab === 'load' || tab === 'calendar') && projectFilter}
+
+      {tab === 'projects' ? (
+        <TeamProjects
+          projects={projects}
+          failed={projectsFailed}
+          today={today}
+          onShowLoad={(id) => {
+            setOpenMember(null)
+            setProjectId(id)
+            setTab('load')
+          }}
+          onOpenProject={onOpenProject}
+        />
+      ) : tab === 'calendar' ? (
+        <TeamCalendar department={team.department} projectId={projectId} today={today} onSessionExpired={onSessionExpired} />
       ) : tab === 'reassign' ? (
         <TeamReassign
           key={team.department}

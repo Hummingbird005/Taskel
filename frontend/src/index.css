@@ -1989,3 +1989,38 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .sync-state p { margin: 0; }
 .sync-blocked { color: var(--warn); font-weight: 600; }
 .sync-changes { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: 0.9em; }
+
+/* ---------- Team: Proiecte ---------- */
+.team-project-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.team-projects { display: flex; flex-direction: column; gap: var(--s4); }
+.team-project-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s4); }
+.team-project {
+  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) 20px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
+}
+.team-project.risk-high { border-color: var(--danger); }
+.team-project-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s3); }
+.team-project-head h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.risk-badge {
+  display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-xs); font-weight: 600;
+  padding: 1px var(--s2); border-radius: var(--radius); border: 1px solid currentColor;
+}
+.risk-badge.high { color: var(--danger); background: var(--danger-soft); }
+.risk-badge.watch { color: var(--warn); }
+.risk-reasons { margin: 0; font-size: var(--fs-sm); }
+.risk-reasons.high { color: var(--danger); }
+.risk-reasons.watch { color: var(--warn); }
+.team-project-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3); font-size: var(--fs-sm); }
+.team-project-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s3); margin: 0; }
+.team-project-figures > div { display: flex; flex-direction: column; gap: 2px; }
+.team-project-figures dt { color: var(--muted); font-size: var(--fs-xs); }
+.team-project-figures dd { margin: 0; font-size: var(--fs-xl); font-weight: 650; font-variant-numeric: tabular-nums; }
+.team-project-figures .danger dd { color: var(--danger); }
+.team-project-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s4) var(--s6); }
+.team-project-detail h4 { font-size: var(--fs-sm); margin-bottom: var(--s2); }
+.team-project-detail ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-sm); }
+.team-project-detail li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.team-project-detail .title { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.team-project-detail .due { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 56px; }
+.team-project-detail .due.today { color: var(--accent); font-weight: 600; }
+.tab-count.danger { background: var(--danger-soft); color: var(--danger); }

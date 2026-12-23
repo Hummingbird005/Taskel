@@ -173,6 +173,13 @@ move) and adds `task_revocations`. `TeamController.WhyGone` words the history st
 person "a ieșit din proiectul …". `ProjectsController.Replace` moves the person's place and their open project tasks
 (held, created, or waiting with `ReassignFromId`) to the new one in a single save, then revokes them from the old one.
 
+**Workload by project.** `TeamController.GetProjects` loads the projects the department's people are in (plus the
+caller's own), then their tasks in one query, and computes the figures in memory: a project's people, creator and
+administrators get the whole project, a manager otherwise their department's tasks (`ProjectWorkload.Department`).
+`Services/ProjectRisks.Assess` is the risk rule, a pure function covered by a theory test; keep the manual's wording
+in step with it. `projectId` on `Get` and `GetCalendar` filters through `InProject`. In the frontend, `Team` loads
+the projects once per department for the **Proiecte** tab (`TeamProjects`) and the project filter.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

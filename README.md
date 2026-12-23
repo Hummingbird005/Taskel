@@ -206,8 +206,9 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/notifications` | ✓    | Turn emails for received tasks on or off      |
 | GET    | `/api/users?search=` | ✓    | Up to 20 people whose name or email contains the text (without `search`: every account) |
 | GET    | `/api/users/{id}/workload` | ✓ | How many open tasks a user has in a period  |
-| GET    | `/api/team`          | manager | Workload of the people in a department     |
-| GET    | `/api/team/calendar` | manager | A department's dated open tasks, per person, for a period |
+| GET    | `/api/team`          | manager | Workload of the people in a department (`projectId`: one project's tasks) |
+| GET    | `/api/team/calendar` | manager | A department's dated open tasks, per person, for a period (`projectId` too) |
+| GET    | `/api/team/projects` | manager | The department's projects: workload, progress, nearest due dates, people, risk (`closed=true` adds closed ones) |
 | GET    | `/api/team/members/{id}/tasks` | manager | A person's tasks in the department, read only: open, and completed in the last 30 days |
 | GET    | `/api/team/archive`  | manager | The department's completed tasks, 50 at a time, newest first (`person`, `before`, `search`) |
 | GET    | `/api/team/archive/people` | manager | Whose work the archive holds: the department's people and those who moved |
@@ -533,7 +534,20 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   name) and gives them everything still open that the other held, created or left waiting in **De realocat** in the
   project. Each task gets a step in its history (`Reassigned` or `CreatorChanged`), and the new person an email.
 
-Per-project workload, milestones, Kanban, export, files and emails follow in PRs 23–27 (`docs/PLAN.md`).
+### Workload by project
+
+- **Echipă → Proiecte** (`GET /api/team/projects`): the active projects the department's people are in (and those the
+  caller leads, created or is in), at risk first. For each: open, overdue, due in 7 days and completed tasks, progress
+  (completed out of all), days to the end date, the three nearest due dates and each person's open and overdue tasks.
+  Its people, its creator and administrators see the whole project; a manager who is not in it, only the tasks of their
+  department (`department` says which).
+- **At risk** (`Services/ProjectRisks`). *High*: the end date passed with tasks open; 3 or more tasks overdue, or a
+  quarter of the open ones; or the end within 7 days with half of the tasks or more still open. *Watch*: any task
+  overdue, or the end within 14 days with a third or more still open. Closed projects are never at risk.
+- **Project filter.** `projectId` on `GET /api/team` and `/api/team/calendar` (404 for a project the caller cannot
+  see); **Task-urile echipei** filters its list and board by project in the browser.
+
+Milestones, Kanban, export, files and emails follow in PRs 24–27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

@@ -250,13 +250,13 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 - Members see all the project's tasks (read only); a project label on the task; a filter by project in the lists;
   **Proiecte** in the sidebar, with each project's open tasks of the person (idea h).
 
-## PR 22 · Members leaving a project, replacing a member, closing (branch feature/project-members)
+## PR 22 · Members leaving a project, replacing a member, closing (done: #55)
 
 - Removing a member: their open project tasks go to **De realocat**. **Înlocuiește membrul**: everything they held
   and created in the project goes to the new member, with a step in each task's history.
 - A closed project refuses new tasks; its open tasks stay where they are (done already in PR 21).
 
-## PR 23 · Workload by project for managers
+## PR 23 · Workload by project for managers (branch feature/project-workload)
 
 - **Echipă → Proiecte**: per project, open, overdue and completed tasks, progress, upcoming due dates, the load of
   each person of the department in it; a project's tasks by person.
