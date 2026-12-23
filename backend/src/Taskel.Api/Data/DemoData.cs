@@ -33,6 +33,8 @@ public static class DemoData
         public User? Assignee { get; init; }
         public Group? Group { get; init; }
         public int? DoneDaysAgo { get; init; }
+        public Project? Project { get; init; }
+        public ProjectMilestone? Milestone { get; init; }
     }
 
     /// <summary>An account as it is seeded. Listed here so the documentation and the tests read from one place.</summary>
@@ -105,6 +107,8 @@ public static class DemoData
                 Tags = [.. sample.Tags],
                 AssigneeId = sample.Assignee?.Id,
                 GroupId = sample.Group?.Id,
+                ProjectId = (sample.Milestone?.ProjectId) ?? sample.Project?.Id,
+                MilestoneId = sample.Milestone?.Id,
                 // Spread out so lists sorted by creation keep a stable, readable order.
                 CreatedAt = now.AddDays(-10).AddMinutes(tasks.Count)
             };
@@ -184,6 +188,51 @@ public static class DemoData
         Add(dan, "Actualizează inventarul de laptopuri", new() { Due = 6, Start = 4 });
 
         Add(admin, "Verifică backup-ul săptămânal", new() { Due = 2, Tags = ["mentenanță"] });
+
+        // Two projects. The first is Ion's, with people from both departments and the Ofertare group, so his
+        // Proiecte tab shows all of it and Radu's only Dan's part; the second is Radu's, close to its end, so it is
+        // at risk.
+        var launch = new Project
+        {
+            Name = "Lansare ofertă 2027",
+            Description = "Oferta de produse și prețuri pentru 2027: analiza pieței, lista de prețuri, materialele de vânzare și lansarea către clienți.",
+            LeadId = ion.Id, CreatedById = ion.Id,
+            StartDate = Day(-14), EndDate = Day(21),
+            CreatedAt = now.AddDays(-14),
+            Members = [new ProjectMember { UserId = andrei.Id }, new ProjectMember { UserId = dan.Id }],
+            Groups = [new ProjectGroup { GroupId = offers.Id }]
+        };
+        var analysis = new ProjectMilestone { ProjectId = launch.Id, Name = "Analiză și prețuri", DueDate = Day(-2), CreatedAt = now.AddDays(-14) };
+        var materials = new ProjectMilestone { ProjectId = launch.Id, Name = "Materiale", DueDate = Day(7), CreatedAt = now.AddDays(-14).AddMinutes(1) };
+        var golive = new ProjectMilestone { ProjectId = launch.Id, Name = "Lansare", DueDate = Day(21), CreatedAt = now.AddDays(-14).AddMinutes(2) };
+        var crm = new Project
+        {
+            Name = "Migrare CRM",
+            Description = "Mutarea clienților și a istoricului în noul CRM, cu instruirea echipei de vânzări.",
+            LeadId = radu.Id, CreatedById = radu.Id,
+            StartDate = Day(-10), EndDate = Day(4),
+            CreatedAt = now.AddDays(-10),
+            Members = [new ProjectMember { UserId = dan.Id }, new ProjectMember { UserId = maria.Id }]
+        };
+        db.Projects.AddRange(launch, crm);
+        db.ProjectMilestones.AddRange(analysis, materials, golive);
+
+        Add(ion, "Analiza prețurilor concurenței", new() { DoneDaysAgo = 5, Assignee = maria, Milestone = analysis });
+        Add(ion, "Lista de prețuri 2027", new() { Due = -1, Priority = TaskPriority.High, Assignee = maria, Milestone = analysis, Notes = "Pornește de la lista din 2026 și de la analiza concurenței." });
+        Add(ion, "Calculul marjelor pe produs", new() { DoneDaysAgo = 3, Assignee = andrei, Milestone = analysis });
+        Add(ion, "Broșura de produs", new() { Due = 5, Start = 1, Assignee = elena, Milestone = materials });
+        Add(ion, "Prezentarea pentru clienți", new() { Due = 6, Assignee = andrei, Milestone = materials });
+        Add(ion, "Pagina ofertei pe site", new() { Due = 7, Assignee = dan, Milestone = materials, Notes = "Textele și pozele vin din broșură." });
+        Add(ion, "Traducerea materialelor în engleză", new() { Due = 9, Group = offers, Milestone = materials });
+        Add(ion, "Emailul de lansare către clienți", new() { Due = 20, Priority = TaskPriority.High, Milestone = golive });
+        Add(ion, "Instruirea echipei de vânzări", new() { Due = 18, Assignee = maria, Milestone = golive });
+        Add(andrei, "Lista clienților pentru lansare", new() { Due = 3, Project = launch });
+
+        Add(radu, "Exportul datelor din vechiul CRM", new() { DoneDaysAgo = 6, Assignee = dan, Project = crm });
+        Add(radu, "Curățarea contactelor duplicate", new() { Due = -3, Priority = TaskPriority.High, Assignee = dan, Project = crm });
+        Add(radu, "Importul istoricului comenzilor", new() { Due = -1, Assignee = dan, Project = crm });
+        Add(radu, "Verificarea clienților importați", new() { Due = 2, Assignee = maria, Project = crm });
+        Add(radu, "Instruire CRM pentru vânzări", new() { Due = 4, Project = crm });
 
         db.Tasks.AddRange(tasks);
         await db.SaveChangesAsync(ct);

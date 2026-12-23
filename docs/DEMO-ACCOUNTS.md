@@ -13,7 +13,8 @@ yet**. A database that already has an account is never touched.
   (for example right after `docker compose up -d`) and the data is there.
 - Anywhere else it is off unless you set it: `Seed__DemoData=true`.
 - To start over in development, empty the database and restart the API:
-  `docker compose exec postgres psql -U taskel -d taskel -c 'truncate users, groups cascade'`.
+  `docker compose exec postgres psql -U taskel -d taskel -c 'truncate users, groups cascade'` (projects go with
+  the accounts).
 
 The API logs a warning when it adds the data.
 
@@ -37,8 +38,8 @@ What each role can do:
   application group (**Utilizatori**, **Grupuri**); sets up the mail server, Active Directory, Keycloak and the
   attachment size limit (**Setări sistem**).
 - **Manager**: sees the workload, calendar and tasks of the people in their own department (**Echipă**), read
-  only; creates groups with people from their department.
-- **User**: works on their own tasks and on the tasks given to them.
+  only; creates groups with people from their department; has the **Proiecte** role, so creates and leads projects.
+- **User**: works on their own tasks and on the tasks given to them, and on those of the projects they are in.
 
 The administrator above is an ordinary account with the Admin role. On a real server the first administrator
 is named with `Auth:AdminEmails` instead (see the README).
@@ -57,6 +58,10 @@ Dates are relative to the day the data is added, so "overdue" and "today" stay m
 | Andrei (user) | **Toate task-urile** | The same report, now his, with its path under **Traseu** |
 | Radu (manager) | **Echipă** | The Suport department only: himself and Dan |
 | Cristina (admin) | **Utilizatori**, **Grupuri**, **Echipă** | Every account, every group, any department |
+| Ion | **Proiecte → Toate proiectele**, **Lansare ofertă 2027** | His project, with people from both departments and the Ofertare group: three milestones (the first overdue), tasks for each, the board (Kanban) and the Excel report |
+| Ion | **Echipă → Proiecte** | *Migrare CRM* at risk (Radu's, with Maria in it: Ion sees only her part) and *Lansare ofertă 2027* to watch |
+| Andrei (user) | **Lansare ofertă 2027** in the sidebar | Every task of the project, his and the others', read only for those that are not his |
+| Radu (manager) | **Echipă → Proiecte** | His *Migrare CRM* in full, and only Dan's part of *Lansare ofertă 2027* |
 | Cristina (admin) | **Setări sistem** | The mail server, Active Directory and Keycloak panels, with their test buttons |
 
 ## Keycloak accounts (development realm)
