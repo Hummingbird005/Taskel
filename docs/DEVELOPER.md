@@ -363,6 +363,7 @@ have rows. The API applies migrations at startup in Development; elsewhere, set
 | `lib/taskActions.ts` | Every change to a task from the workspace: the API call, the list update and the Romanian refusal |
 | `lib/settingsValidation.ts` | Checks for the settings forms (server names, addresses, identifiers) |
 | `lib/taskViews.ts` | Which tasks each view lists, their grouping, titles and empty messages |
+| `lib/sidebarTags.ts` | Which tags the sidebar lists (the busiest 8, all, or those matching the search) and whether the section is folded |
 | `components/InboxView.tsx` | The inbox mode of a list: filters, the overdue section, rows and keyboard shortcuts |
 | `lib/inbox.ts` | The inbox's rules: the remembered view mode, unread, last activity, filters, sorting, snippet and sender |
 | `lib/validation.ts` | Form checks that mirror the API's rules, with Romanian messages |
