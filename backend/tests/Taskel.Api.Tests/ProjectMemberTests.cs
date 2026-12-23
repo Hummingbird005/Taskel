@@ -134,6 +134,21 @@ public class ProjectMemberTests(TaskelApiFactory factory)
         Assert.Equal(TaskAccess.Creator, gotAsked.Access);
         Assert.Equal(danUser.Id, gotAsked.Assignee!.Id);
         Assert.DoesNotContain(ionsTasks, t => t.Id == outside.Id);
+        // Those Ana held are marked as taken over from her; the one Dan holds is not, only its creator changed.
+        foreach (var held in new[] { gotGiven, gotOwn })
+        {
+            Assert.Equal(anaUser.Id, held.TakenOver!.From.Id);
+            Assert.Equal(TakeoverKind.ProjectReplacement, held.TakenOver.How);
+        }
+        Assert.Null(gotAsked.TakenOver);
+        // The mark stays once the task is done, and is in the project's report.
+        Assert.Equal(HttpStatusCode.OK, (await ion.PostApiAsync($"/api/tasks/{given.Id}/complete", new { response = "Trimisă." })).StatusCode);
+        var done = (await ion.GetApiAsync<TaskResponse>($"/api/tasks/{given.Id}"))!;
+        Assert.Equal(anaUser.Id, done.TakenOver!.From.Id);
+        var csv = await manager.GetStringAsync($"/api/projects/{project.Id}/export?format=csv");
+        Assert.Contains("Preluat de la;Preluat pe", csv);
+        var row = csv.Split('\n').Single(l => l.StartsWith("Ofertă;"));
+        Assert.Contains($";{anaUser.DisplayName};{DateTime.UtcNow:dd.MM.yyyy}", row);
 
         // Ana keeps what is outside the project, and nothing of it.
         var anasList = (await ana.GetApiAsync<List<TaskResponse>>("/api/tasks"))!.Select(t => t.Id).ToList();

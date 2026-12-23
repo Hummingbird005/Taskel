@@ -165,7 +165,7 @@
   <li>Opțional, scrie un <b class="ui">Mesaj</b>: ce trebuie să știe.</li>
   <li>Apasă <b class="ui">Realocă</b>. Dacă toate task-urile bifate au fost preluate dintr-un grup, poți apăsa în schimb <b class="ui">Înapoi în grup</b>: ajung din nou în <b class="ui">De preluat</b> la membrii grupului, care primesc un email.</li>
 </ol>
-<p>Colegul primește task-urile ca alocate lui și un email „Task realocat ție”, cu mesajul tău. Un task creat chiar de cel plecat devine de tot al colegului: el e și creatorul lui, deci primește și răspunsurile la copiile distribuite din el. În istoricul fiecărui task rămâne pasul <b>a realocat task-ul</b>, cu de la cine la cine. Le poți da pe rând, unor oameni diferiți.</p>
+<p>Colegul primește task-urile ca alocate lui și un email „Task realocat ție”, cu mesajul tău. Un task creat chiar de cel plecat devine de tot al colegului: el e și creatorul lui, deci primește și răspunsurile la copiile distribuite din el. În istoricul fiecărui task rămâne pasul <b>a realocat task-ul</b>, cu de la cine la cine, iar în liste task-ul poartă marcajul <b class="ui">Preluat de la …</b>, cu numele celui plecat, chiar și după ce e finalizat. Le poți da pe rând, unor oameni diferiți.</p>
 <figure>
   <img src="../../screenshots/team-reassign-creator.png" alt="Lista Au nevoie de un nou creator">
   <figcaption>Au nevoie de un nou creator: task-uri date altora de un coleg mutat, care așteaptă pe cineva care să primească răspunsul.</figcaption>
@@ -197,7 +197,7 @@
 
 <h3>Tabla și raportul proiectului</h3>
 <p>În lista proiectului, butonul <b class="ui">Kanban</b> arată task-urile pe coloane. <b class="ui">Pe stare</b>: De preluat (date unui grup, încă nepreluate), De făcut, În așteptare și Finalizate. <b class="ui">Pe etape</b>: câte o coloană pentru fiecare etapă, în ordinea termenelor, și una pentru task-urile fără etapă. Task-urile create de tine le muți dintr-o etapă în alta trăgându-le; restul se schimbă din task, deschis cu un clic.</p>
-<p><b class="ui">Raportul proiectului</b>, sub titlu, descarcă task-urile ca fișier <b class="ui">Excel</b> (cu o a doua foaie pentru etape: deschise, finalizate, întârziate, progres) sau <b class="ui">CSV</b>. Raportul are toate task-urile, și pe cele finalizate de mult, cu etapa, starea, responsabilul, termenul și răspunsul. Dacă nu faci parte din proiect, raportul are doar task-urile departamentului tău.</p>
+<p><b class="ui">Raportul proiectului</b>, sub titlu, descarcă task-urile ca fișier <b class="ui">Excel</b> (cu o a doua foaie pentru etape: deschise, finalizate, întârziate, progres) sau <b class="ui">CSV</b>. Raportul are toate task-urile, și pe cele finalizate de mult, cu etapa, starea, responsabilul, termenul, răspunsul și, pentru task-urile preluate de la altcineva, de la cine și când (<b>Preluat de la</b>, <b>Preluat pe</b>). Dacă nu faci parte din proiect, raportul are doar task-urile departamentului tău.</p>
 <figure>
   <img src="../../screenshots/project-board.png" alt="Tabla unui proiect, pe etape">
   <figcaption>Tabla proiectului, pe etape; deasupra, raportul în Excel sau CSV.</figcaption>
@@ -212,7 +212,7 @@
 
 <h3>Când cineva iese din proiect</h3>
 <p>Dacă scoți pe cineva din proiect, din <b class="ui">Editează</b> (sau scoți grupul prin care făcea parte din el), task-urile de proiect deschise pe care le lucra ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, cu mențiunea „A ieșit din proiect”. Nu le mai vede. Le poți da doar cuiva din proiect. Ce a rezolvat rămâne la el, iar celelalte task-uri ale lui nu se schimbă.</p>
-<p>Ca să treacă totul direct la altcineva, folosește <b class="ui">Înlocuiește un membru</b>, de pe pagina proiectului. Alegi pe cine înlocuiești și cine vine în locul lui și, dacă vrei, scrii un mesaj. Noul membru îi ia locul în proiect (și ca responsabil, dacă era cazul) și preia tot ce avea deschis în el: task-urile primite, cele create de el și cele rămase la <b class="ui">De realocat</b>. Primește un email pentru fiecare, iar în istoricul fiecărui task rămâne pasul.</p>
+<p>Ca să treacă totul direct la altcineva, folosește <b class="ui">Înlocuiește un membru</b>, de pe pagina proiectului. Alegi pe cine înlocuiești și cine vine în locul lui și, dacă vrei, scrii un mesaj. Noul membru îi ia locul în proiect (și ca responsabil, dacă era cazul) și preia tot ce avea deschis în el: task-urile primite, cele create de el și cele rămase la <b class="ui">De realocat</b>. Primește un email pentru fiecare, iar în istoricul fiecărui task rămâne pasul. Task-urile pe care cel înlocuit le avea de lucrat poartă în liste și pe tablă marcajul <b class="ui">Preluat de la …</b>, cu numele lui; cele pe care doar le crease nu, fiindcă cine le lucrează nu se schimbă.</p>
 <figure>
   <img src="../../screenshots/project-replace.png" alt="Înlocuirea unui membru al proiectului">
   <figcaption>Înlocuirea unui membru: noul membru preia task-urile deschise din proiect.</figcaption>

@@ -11,7 +11,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
-            .Include(t => t.Project).Include(t => t.Milestone)
+            .Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)
@@ -93,7 +93,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
         if (ids.Count == 0) return [];
         var tasks = await db.Tasks.AsNoTracking()
             .Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.ParentTask)
-            .Include(t => t.Project).Include(t => t.Milestone)
+            .Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
             .Where(t => ids.Contains(t.Id)).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         var forwards = (await db.TaskForwards.AsNoTracking()
                 .Include(f => f.From).Include(f => f.ToUser).Include(f => f.ToGroup)

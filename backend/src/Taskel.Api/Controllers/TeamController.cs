@@ -244,6 +244,7 @@ public class TeamController(
             }
             task.ReassignFromId = null;
             task.ReassignSince = null;
+            TaskResponse.MarkTakenOver(task, from.Id, now, TakeoverKind.Reassigned);
             // Back in a group, a task the leaver created has nobody to answer to: it waits for a new creator. So does
             // one whose creator had already gone.
             if ((assignee is null && task.UserId == from.Id) || creatorsGone.Contains(task.Id))
@@ -447,7 +448,7 @@ public class TeamController(
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
-            .Include(t => t.Project).Include(t => t.Milestone)
+            .Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)

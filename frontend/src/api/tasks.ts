@@ -66,6 +66,13 @@ export interface TaskTarget {
   groupId: string | null
 }
 
+/** How a task left the person who held it. */
+export interface Takeover {
+  from: UserSummary
+  at: string
+  how: 'reassigned' | 'projectReplacement'
+}
+
 export interface TaskItem {
   id: string
   title: string
@@ -108,6 +115,11 @@ export interface TaskItem {
   project?: ProjectSummary | null
   /** The milestone of its project it belongs to. */
   milestone?: MilestoneSummary | null
+  /**
+   * Who held the task before a manager gave it to someone else: from De realocat, or by replacing them in its
+   * project. Stays once the task is done.
+   */
+  takenOver?: Takeover | null
   /** Each time the task was forwarded, oldest first. */
   forwards: TaskForward[]
   /** Files attached to the task, oldest first. */

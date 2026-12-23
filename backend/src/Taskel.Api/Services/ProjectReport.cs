@@ -14,7 +14,7 @@ public static class ProjectReport
     public static readonly string[] TaskHeader =
     [
         "Titlu", "Etapă", "Stare", "Responsabil", "Grup", "Creat de", "Departament", "Prioritate", "Început", "Termen",
-        "Întârziat", "Creat pe", "Finalizat pe", "Etichete", "Răspuns",
+        "Întârziat", "Creat pe", "Finalizat pe", "Etichete", "Răspuns", "Preluat de la", "Preluat pe",
     ];
 
     public static SheetData Tasks(IEnumerable<TaskItem> tasks, DateOnly today) => new("Task-uri", TaskHeader, tasks
@@ -37,6 +37,8 @@ public static class ProjectReport
             t.CompletedAt is { } done ? Moment(done) : null,
             string.Join(", ", t.Tags),
             t.CompletionResponse,
+            Name(t.TakenOverFrom),
+            t.TakenOverFrom is not null && t.TakenOverAt is { } taken ? Moment(taken) : null,
         ])
         .ToList());
 

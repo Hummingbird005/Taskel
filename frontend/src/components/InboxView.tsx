@@ -16,6 +16,7 @@ import {
   type InboxFilter,
 } from '../lib/inbox'
 import { isOverdue } from '../lib/taskViews'
+import { takeoverMark } from '../lib/takeover'
 import Icon from './Icon'
 
 interface Props {
@@ -251,6 +252,7 @@ function InboxRow({
   const snippet = snippetOf(task, currentUserId)
   const overdue = isOverdue(task, today)
   const answered = answeredText(task)
+  const takeover = takeoverMark(task)
   const at = lastActivityAt(task)
   const classes = ['inbox-row', unread && 'unread', selected && 'selected', email && 'from-email', `state-${task.state}`]
 
@@ -312,6 +314,12 @@ function InboxRow({
               <span className={`chip due${overdue ? ' overdue' : ''}`}>
                 <Icon name="calendar" size={12} />
                 {task.dueDate === today ? 'azi' : formatDueDate(task.dueDate)}
+              </span>
+            )}
+            {takeover && (
+              <span className="chip takeover" title={takeover.title}>
+                <Icon name="forward" size={12} />
+                {takeover.label}
               </span>
             )}
             {answered && (
