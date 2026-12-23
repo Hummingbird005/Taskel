@@ -82,6 +82,19 @@ function reassignFromLink(): boolean {
 }
 
 /**
+ * The project named in the address (`?project=<id>`), as the project emails give it. Read once, like `?task=`.
+ */
+function projectFromLink(): string | null {
+  const params = new URLSearchParams(window.location.search)
+  const id = params.get('project')
+  if (!id) return null
+  params.delete('project')
+  const rest = params.toString()
+  window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null
+}
+
+/**
  * Completed tasks older than the list's, loaded on demand at the end of Finalizate, a page at a time. `query` is the
  * search they were loaded for; `next` is where the next page starts, null when there is none.
  */
@@ -116,9 +129,12 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [reassignLinked] = useState(reassignFromLink)
-  const [view, setView] = useState<View>(() =>
-    reassignLinked && user.role !== 'user' ? { kind: 'team' } : { kind: 'dashboard' },
-  )
+  const [view, setView] = useState<View>(() => {
+    if (reassignLinked && user.role !== 'user') return { kind: 'team' }
+    const project = projectFromLink()
+    // Named once the project is read, below.
+    return project ? { kind: 'project', id: project, name: '' } : { kind: 'dashboard' }
+  })
   const [sortBy, setSortBy] = useState<SortBy>('dueDate')
   const [search, setSearch] = useState('')
   // The task opened in its dialog. Looked up in `tasks` on each render, so the dialog shows every change.
@@ -171,6 +187,24 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   }
 
   useEffect(loadProjects, [user.id])
+
+  // A project opened from an email link has no name yet: it is read, or the dashboard is shown when it cannot be.
+  const unnamedProject = view.kind === 'project' && !view.name ? view.id : ''
+  useEffect(() => {
+    if (!unnamedProject) return
+    let cancelled = false
+    projectsApi
+      .get(unnamedProject)
+      .then((project) => {
+        if (!cancelled) setView((v) => (v.kind === 'project' && v.id === project.id ? { ...v, name: project.name } : v))
+      })
+      .catch(() => {
+        if (!cancelled) setView((v) => (v.kind === 'project' && v.id === unnamedProject ? { kind: 'dashboard' } : v))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [unnamedProject])
 
   // A project's list asks the server for the tasks of the project's other people, each time it is opened.
   const openProjectId = view.kind === 'project' ? view.id : ''

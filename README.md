@@ -586,7 +586,18 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
 - Stored like task attachments (`AttachmentStore`), with the same size limit; at most 100 per project. Downloads and
   previews go through the same `AttachmentDownload` (`IStoredFile`). Deleting the project deletes its files.
 
-Emails follow in PR 27 (`docs/PLAN.md`).
+### Project emails
+
+- **Joining.** Whoever is added to a project (when it is created, edited or someone is replaced) gets an email: as its
+  lead, by name, or through one of its groups, with its description, lead, period and a link (`/?project={id}`). The
+  person who added them is not told.
+- **The lead's week.** Every Monday from 08:00 (Romania's time) the lead of each active project started before that
+  gets a summary: tasks completed in the last seven days, overdue ones, those due in the next seven days (eight of
+  each, the rest counted), and the milestones that are late or due that week. A project with nothing to tell sends
+  nothing. `projects.LastDigestAt` keeps it to once a week, restarts included; `ProjectDigestScheduler` checks every
+  15 minutes.
+- Both follow the notification settings: nothing when they are off or no mail server is configured, nothing to someone
+  who turned their notifications off.
 
 ## Groups and forwarding
 
