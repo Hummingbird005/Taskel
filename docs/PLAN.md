@@ -243,18 +243,18 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
   see all. A new project, editing, members, closing and reopening, deleting while it has no tasks.
 - Leaving the organization takes the person out of their projects.
 
-## PR 21 · Tasks in projects (branch feature/project-tasks)
+## PR 21 · Tasks in projects (done: #54)
 
 - `tasks.ProjectId`; the project chosen when creating or editing a task, from email and in Outlook too.
 - Assigning, distributing, forwarding and reassigning a project task offer and accept only its members and groups.
 - Members see all the project's tasks (read only); a project label on the task; a filter by project in the lists;
   **Proiecte** in the sidebar, with each project's open tasks of the person (idea h).
 
-## PR 22 · Members leaving a project, replacing a member, closing
+## PR 22 · Members leaving a project, replacing a member, closing (branch feature/project-members)
 
 - Removing a member: their open project tasks go to **De realocat**. **Înlocuiește membrul**: everything they held
   and created in the project goes to the new member, with a step in each task's history.
-- A closed project refuses new tasks; its open tasks stay where they are.
+- A closed project refuses new tasks; its open tasks stay where they are (done already in PR 21).
 
 ## PR 23 · Workload by project for managers
 

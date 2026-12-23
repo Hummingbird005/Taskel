@@ -40,6 +40,11 @@ export interface ProjectDetail extends Omit<ProjectListItem, 'memberCount' | 'gr
   closedAt: string | null
   /** Everyone in it as it is now, by name: the people its tasks can be given to. */
   people: UserSummary[]
+  /**
+   * After a change: how many open tasks the people taken out of the project left behind, now in „De realocat”; after
+   * replacing someone, how many tasks went to the new person.
+   */
+  tasksMoved: number
 }
 
 export interface SaveProject {
@@ -63,4 +68,7 @@ export const projectsApi = {
   close: (id: string) => request<ProjectDetail>(`/projects/${id}/close`, { method: 'POST' }),
   reopen: (id: string) => request<ProjectDetail>(`/projects/${id}/reopen`, { method: 'POST' }),
   remove: (id: string) => request<void>(`/projects/${id}`, { method: 'DELETE' }),
+  /** The new person takes the other's place and everything they hold and created in the project that is still open. */
+  replace: (id: string, fromId: string, toId: string, note: string | null) =>
+    request<ProjectDetail>(`/projects/${id}/replace`, { method: 'POST', body: JSON.stringify({ fromId, toId, note }) }),
 }
