@@ -24,7 +24,7 @@
   --border-strong: #1c1c1e;
   --field-border: rgb(28 28 30 / 0.2);
   /* Coral for text and links: the bright coral is too light for small text on cream. */
-  --accent: #b13d1d;
+  --accent: #a8391b;
   --accent-soft: rgb(232 90 60 / 0.12);
   --on-accent: #ffffff;
   --danger: #b42318;
@@ -33,6 +33,8 @@
   --warn: #8a5300;
   --radius: 14px;
   --menu-bg: #f4f3ef;
+  /* The email blue needs more ink on the cream to stay AA on its tinted chip. */
+  --mail-ink: color-mix(in srgb, var(--mail) 66%, var(--text));
 
   /* The bright coral: rings, dots, icons, focus. Never small text. */
   --coral: #e85a3c;
@@ -74,6 +76,7 @@
   --warn: #f2b84b;
   --radius: 14px;
   --menu-bg: #33302d;
+  --mail-ink: color-mix(in srgb, var(--mail) 62%, var(--text));
 
   --coral: #ff7a5c;
   --coral-soft: rgb(255 122 92 / 0.22);
@@ -221,7 +224,7 @@
 [data-soft] .divider { border-bottom-color: var(--border); }
 [data-soft] .chip { border-color: transparent; border-radius: var(--neu-pill); background: color-mix(in srgb, var(--text) 6%, var(--bg)); }
 [data-soft] .chip.priority-high { color: var(--danger); background: var(--danger-soft); }
-[data-soft] .chip.overdue { color: #fff; background: var(--danger); }
+[data-soft] .chip.overdue { color: var(--on-danger); background: var(--danger); }
 [data-soft] .chip.reply, [data-soft] .chip.waiting { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
 [data-soft] button.chip.tag:hover { background: var(--text); color: var(--bg); }
 [data-soft] .level-badge { background: var(--bg); color: var(--text); box-shadow: var(--neu-raised-xs); }
@@ -317,7 +320,7 @@
 [data-soft] .segmented button { border-radius: var(--neu-pill); }
 [data-soft] .segmented button[aria-pressed='true'] { background: var(--bg); color: var(--text); font-weight: 650; box-shadow: var(--neu-raised-xs); }
 [data-soft] .segmented-count { background: var(--coral); color: var(--on-coral); }
-[data-soft] .segmented-count.danger { background: var(--danger); color: #fff; }
+[data-soft] .segmented-count.danger { background: var(--danger); color: var(--on-danger); }
 [data-soft] .inbox-row-open { border-radius: var(--neu-radius-md); }
 [data-soft] .inbox-row-open:hover { background: color-mix(in srgb, var(--text) 4%, var(--bg)); }
 [data-soft] .inbox-row.selected .inbox-row-open { background: var(--bg); box-shadow: var(--neu-raised-sm); }

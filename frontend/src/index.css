@@ -22,12 +22,17 @@
   --accent-soft: #eef3ff;
   --on-accent: #ffffff;
   --danger: #b42318;
+  /* Ink on a solid danger fill: the page colour, which is the opposite end of every theme. */
+  --on-danger: var(--bg);
   --danger-soft: #fef3f2;
   --go: #0f6b4f;
   --warn: #8a5300;
   /* Solid surface of pop-ups: menus, native drop-down lists, autofilled fields. */
   --menu-bg: #ffffff;
   --menu-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.14);
+  /* Elevation of modal dialogs and the dimmed page behind them. Every theme may override both. */
+  --dialog-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  --dialog-backdrop: rgb(11 11 12 / 0.6);
 
   /* Type scale: 13 / 15 / 17 / 22 / 28 */
   --fs-xs: 0.8667rem;
@@ -318,7 +323,7 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
 .chip.person { color: var(--text); }
 .chip.takeover { color: var(--text); border-style: dashed; }
 .chip.priority-high { color: var(--danger); border-color: var(--danger); }
-.chip.overdue { background: var(--danger); border-color: var(--danger); color: var(--bg); font-weight: 500; }
+.chip.overdue { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 500; }
 .chip.reply, .chip.waiting { color: var(--warn); border-color: var(--warn); }
 button.chip.tag, .chip.tag-static { color: var(--text); border-color: transparent; background: var(--hover); }
 button.chip.tag { transition: background-color 0.12s, color 0.12s; }
@@ -577,9 +582,9 @@ button.chip.project-chip:hover { background: var(--hover); }
 .due-alert {
   width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: var(--s8);
   border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--text);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  box-shadow: var(--dialog-shadow);
 }
-.due-alert::backdrop { background: rgb(11 11 12 / 0.6); }
+.due-alert::backdrop { background: var(--dialog-backdrop); }
 .alert-head { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s6); }
 .alert-head h2 { font-size: var(--fs-xl); }
 .alert-icon {
@@ -661,9 +666,10 @@ button.chip.project-chip:hover { background: var(--hover); }
 .heatmap th { font-weight: 500; }
 .heat-person { text-align: left; white-space: nowrap; padding: var(--s1) var(--s3) var(--s1) 0; min-width: 150px; font-size: var(--fs-sm); }
 .heat-person small { display: block; font-size: 0.75rem; }
-.heat-day { padding: 2px 0; color: var(--muted); font-size: 0.75rem; text-align: center; min-width: 26px; font-variant-numeric: tabular-nums; }
+.heat-day { padding: 2px 0; color: var(--text); font-size: 0.75rem; text-align: center; min-width: 26px; font-variant-numeric: tabular-nums; }
 .heat-day span { display: block; font-size: 0.7rem; }
-.heat-day.weekend { opacity: 0.55; }
+/* Weekends step back to the secondary grey, which still reads (4.5:1), instead of fading out. */
+.heat-day.weekend { color: var(--muted); font-weight: 400; }
 .heat-day.today { color: var(--accent); font-weight: 650; }
 .heat-cell { padding: 0; }
 .heat-cell.weekend .heat.level-0 { background: transparent; }
@@ -851,7 +857,10 @@ button.chip.project-chip:hover { background: var(--hover); }
 
   .month-day { min-height: 64px; padding: var(--s1); }
   .pill { font-size: 0.68rem; padding: 0 3px; }
-  .welcome { flex-direction: column; }
+  .welcome { flex-direction: column; position: relative; }
+  /* The switch moves up beside the brand, so it no longer sits on the corner of the sign-in card. */
+  .welcome .welcome-main { position: static; }
+  .welcome-theme-toggle { top: var(--s6); right: var(--s4); z-index: 2; }
   .welcome-brand { flex: none; max-width: none; padding: var(--s6) var(--s4); gap: var(--s3); }
   .welcome-brand .sidebar-brand { padding-bottom: var(--s2); }
   .welcome-tagline { font-size: var(--fs-xl); }
@@ -1119,6 +1128,8 @@ button.composer-attach { background: transparent; cursor: pointer; }
   --radius: 14px;
   --amber: linear-gradient(135deg, #fbbf24, #f97316);
   --amber-ink: #1a0f05;
+  /* The solid amber of marks: the active rail, selected tab, checkboxes, progress. */
+  --amber-mark: #f59e0b;
   --glass: rgb(255 244 230 / 0.08);
   --glass-strong: rgb(38 28 20 / 0.78);
   --glass-border: rgb(255 255 255 / 0.16);
@@ -1136,7 +1147,7 @@ button.composer-attach { background: transparent; cursor: pointer; }
   --dialog-backdrop: rgb(0 0 0 / 0.55);
   --menu-bg: #211811;
   --menu-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.55);
-  --blob-1: rgb(245 158 11 / 0.4);
+  --blob-1: color-mix(in srgb, var(--amber-mark) 40%, transparent);
   --blob-2: rgb(194 65 12 / 0.36);
   --blob-3: rgb(253 230 138 / 0.16);
 }
@@ -1161,18 +1172,18 @@ button.composer-attach { background: transparent; cursor: pointer; }
 [data-theme='amber'] .meter-track { background: rgb(255 255 255 / 0.1); }
 [data-theme='amber'] .month-count { background: var(--amber); color: var(--amber-ink); }
 [data-theme='amber'] .month-day.level-3 .month-count, [data-theme='amber'] .month-day.level-4 .month-count { background: var(--danger); }
-[data-theme='amber'] .pill { background: var(--accent-soft); border-left-color: #f59e0b; }
+[data-theme='amber'] .pill { background: var(--accent-soft); border-left-color: var(--amber-mark); }
 [data-theme='amber'] .pill.high { border-left-color: var(--danger); }
-[data-theme='amber'] .heat.level-1 { background: rgb(245 158 11 / 0.2); color: var(--text); }
-[data-theme='amber'] .heat.level-2 { background: rgb(245 158 11 / 0.42); color: var(--text); }
-[data-theme='amber'] .heat.level-3 { background: rgb(245 158 11 / 0.75); color: var(--amber-ink); }
+[data-theme='amber'] .heat.level-1 { background: color-mix(in srgb, var(--amber-mark) 20%, transparent); color: var(--text); }
+[data-theme='amber'] .heat.level-2 { background: color-mix(in srgb, var(--amber-mark) 42%, transparent); color: var(--text); }
+[data-theme='amber'] .heat.level-3 { background: color-mix(in srgb, var(--amber-mark) 75%, transparent); color: var(--amber-ink); }
 [data-theme='amber'] .heat.level-4 { background: var(--amber); color: var(--amber-ink); }
-[data-theme='amber'] .nav-item.active::before { background: #f59e0b; }
+[data-theme='amber'] .nav-item.active::before { background: var(--amber-mark); }
 [data-theme='amber'] button.chip.tag:hover { background: var(--amber); color: var(--amber-ink); }
-[data-theme='amber'] .tabs button[aria-selected='true'], [data-theme='amber'] .auth-tabs button[aria-selected='true'] { border-bottom-color: #f59e0b; }
+[data-theme='amber'] .tabs button[aria-selected='true'], [data-theme='amber'] .auth-tabs button[aria-selected='true'] { border-bottom-color: var(--amber-mark); }
 [data-theme='amber'] .column-tip { background: var(--text); color: var(--bg); }
-[data-theme='amber'] ::selection { background: #f59e0b; color: var(--amber-ink); }
-[data-theme='amber'] input[type='checkbox'] { accent-color: #f59e0b; }
+[data-theme='amber'] ::selection { background: var(--amber-mark); color: var(--amber-ink); }
+[data-theme='amber'] input[type='checkbox'] { accent-color: var(--amber-mark); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-theme='amber'] { --glass: rgb(40 30 22 / 0.92); --glass-strong: rgb(34 25 18 / 0.97); }
 }
@@ -1201,9 +1212,9 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 }
 input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--menu-bg) inset, 0 0 0 1px var(--border-strong); }
 dialog { color: var(--text); }
-dialog::backdrop { background: rgb(11 11 12 / 0.6); }
+dialog::backdrop { background: var(--dialog-backdrop); }
 [data-glass] dialog::backdrop { background: var(--dialog-backdrop); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-[data-theme='amber'] progress { accent-color: #f59e0b; }
+[data-theme='amber'] progress { accent-color: var(--amber-mark); }
 
 /* ---------- View hint ---------- */
 .view-hint { max-width: 720px; margin-bottom: var(--s4); font-size: var(--fs-sm); }
@@ -1256,7 +1267,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .task-dialog {
   width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; overflow-y: auto;
   border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  box-shadow: var(--dialog-shadow);
 }
 .task-dialog-head {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
@@ -1603,7 +1614,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 /* Small labels in capitals, as on a board: grey, blue for the level, red when late, amber on hold. */
 .board-lozenge {
   display: inline-block; flex: none; padding: 0 4px; border-radius: 3px;
-  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); font-size: 10.5px; font-weight: 700; line-height: 16px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: color-mix(in srgb, var(--muted) 85%, var(--text)); font-size: 10.5px; font-weight: 700; line-height: 16px;
   letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;
 }
 .board-lozenge.level { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
@@ -1777,7 +1788,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .split-button > .split-toggle { padding: 0 var(--s2); border-left: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); border-radius: 0 var(--radius) var(--radius) 0; }
 .split-menu {
   position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; min-width: 240px; padding: var(--s1);
-  border: 1px solid var(--border); border-radius: 8px; background: var(--menu-bg, var(--bg)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
+  border: 1px solid var(--border); border-radius: 8px; background: var(--menu-bg, var(--bg)); box-shadow: var(--menu-shadow);
 }
 .split-menu button {
   display: flex; align-items: flex-start; gap: var(--s2); width: 100%; padding: var(--s2) var(--s3); border: 0; border-radius: 6px;
@@ -1803,11 +1814,15 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
   .task-detail.mail { width: 100vw; }
   .mail-head { padding: var(--s3) var(--s2) var(--s3) var(--s4); }
   .mail-head h2 { font-size: var(--fs-lg); }
-  .mail-toolbar { flex-wrap: nowrap; overflow-x: auto; padding: var(--s2) var(--s4); }
+  /* Every action stays in view: the buttons wrap onto a second row instead of running off the screen. */
+  .mail-toolbar { flex-wrap: wrap; padding: var(--s2) var(--s4); }
   .mail-toolbar .button { flex: none; }
   .mail-toolbar-status, .mail-toolbar-sep, .reply-note { display: none; }
   .mail-body { padding: var(--s3); }
   .mail-card-head { padding: var(--s3); }
+  /* On a phone the address gets its own line, cut short, instead of breaking in the middle of the domain. */
+  .mail-who > div:first-child { display: flex; flex-wrap: wrap; align-items: center; }
+  .mail-address { order: 3; flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
   .mail-text, .mail-files, .mail-actions { padding-left: var(--s3); padding-right: var(--s3); }
   .file-tile > a, .file-tile > button:first-child { min-width: 0; max-width: 100%; }
   .reply-hint { margin-left: 0; flex-basis: 100%; }
@@ -1850,7 +1865,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .inbox-filters { align-self: flex-start; margin-bottom: var(--s3); max-width: 100%; overflow-x: auto; }
 .inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .with-pane .inbox-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 4px 2px 2px; }
-.segmented-count.danger { background: var(--danger); color: var(--bg); }
+.segmented-count.danger { background: var(--danger); color: var(--on-danger); }
 .inbox-section {
   display: flex; align-items: baseline; gap: var(--s2); padding: var(--s3) var(--s2) var(--s1) var(--s4);
   color: var(--muted); font-size: 0.7333rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;

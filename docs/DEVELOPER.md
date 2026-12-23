@@ -449,8 +449,15 @@ tokens. A theme is one more set of the same tokens:
   `--neu-raised*` and `--neu-inset*` shadows, the `--neu-radius-*` corners, `--neu-pill` and `--coral`.
 
 `--menu-bg` and `--menu-shadow` colour everything that pops up: the native options of a `<select>`, the
-search suggestions, autofilled fields. `color-scheme` is set per theme so date pickers and scrollbars follow
-light or dark.
+search suggestions, the split-button menus, autofilled fields. `--dialog-shadow` and `--dialog-backdrop` lift
+every modal dialog and dim the page behind it. `--on-danger` is the ink on a solid danger fill (the late chips,
+the late counts); it defaults to the page colour, the far end of every theme. `--amber-mark` is the solid amber
+of Amber Glass marks (the active rail, the selected tab, checkboxes). `color-scheme` is set per theme so date
+pickers and scrollbars follow light or dark.
+
+Text must keep WCAG AA contrast in every theme: 4.5:1 for normal text (secondary text and chips included) and
+3:1 for large text, measured on the surface it sits on. Show a weaker element with the secondary colour
+(`--muted`), not with `opacity`, which takes the text below the line.
 
 To add a theme: add its id and label to `THEMES` in `lib/theme.ts` (and to `GLASS_THEMES` or `SOFT_THEMES` if
 it shares one of those structures), add it to the list in the inline script in `index.html`, and define its
