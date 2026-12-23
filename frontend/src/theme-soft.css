@@ -152,6 +152,19 @@
 [data-soft] .task-form .target-picker.open { border-radius: var(--neu-radius-md); }
 [data-soft] .task-form .target-picker .target-menu { background: var(--bg); box-shadow: var(--neu-raised-xs); border: 0; }
 [data-soft] :is(.sort select, .team-department select, .theme-picker select, .reply-to select) { padding-inline: var(--s4) var(--s8); }
+/* The native arrow is a heavy black glyph that sits in the pill's rounded end. Every drop-down draws its own: a
+   thin chevron in the secondary grey, set in from the curve. :root raises it above the field rules, whose
+   background shorthand would otherwise clear it. */
+:root[data-soft] select:not([multiple]) {
+  appearance: none; -webkit-appearance: none; padding-right: 38px;
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px), var(--muted) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px), var(--muted) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+  background-size: 6px 6px; background-repeat: no-repeat;
+  background-position: calc(100% - 22px) calc(50% + 1px), calc(100% - 16px) calc(50% + 1px);
+}
+:root[data-soft] select:not([multiple]):is(:hover, :focus) { --muted: var(--text); }
+:root[data-soft] select:not([multiple]):disabled { opacity: 0.6; }
 
 /* ---------- Raised: buttons that turn pressed in when pushed ---------- */
 [data-soft] .button { border-radius: var(--neu-pill); transition: box-shadow 0.15s ease, color 0.12s, background-color 0.12s; }
@@ -336,3 +349,8 @@
 [data-soft] .thread-new::before, [data-soft] .thread-new::after { background: var(--coral); height: 2px; border-radius: 2px; }
 [data-soft] .chip.source-email { background: var(--mail-soft); color: var(--mail-ink); }
 [data-soft] .chip.done { background: color-mix(in srgb, var(--go) 12%, var(--bg)); }
+
+@media (max-width: 640px) {
+  /* On a phone the sort shares its row with the view switch and "Task nou": a tighter inset keeps "După termen" whole. */
+  :root[data-soft] .main-tools .sort select { padding-inline: var(--s3) 30px; }
+}
