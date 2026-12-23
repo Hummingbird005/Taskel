@@ -20,11 +20,12 @@
   <tr><td><b class="ui">Utilizatori</b></td><td>Setezi rolul și departamentul fiecărui cont.</td></tr>
   <tr><td><b class="ui">Echipă</b></td><td>Vezi încărcarea și calendarul <b>oricărui</b> departament, ales dintr-o listă.</td></tr>
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din orice departament și modifici orice grup de aplicație.</td></tr>
+  <tr><td><b class="ui">Proiecte</b></td><td>Vezi și modifici toate proiectele; dai rolul <b>Proiecte</b> celor care trebuie să creeze proiecte fără să fie manageri.</td></tr>
   <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak și limita fișierelor atașate.</td></tr>
 </table>
 <h3>Ce nu poate face nici administratorul</h3>
 <ul>
-  <li><b>Nu citește și nu modifică orice task.</b> Vede task-urile unui departament prin ecranul Echipă, doar pentru citire, ca un manager.</li>
+  <li><b>Nu citește și nu modifică orice task.</b> Vede task-urile unui departament prin ecranul Echipă și pe cele ale oricărui proiect, doar pentru citire.</li>
   <li><b>Nu își poate schimba propriul rol</b>, ca să nu rămână aplicația fără administrator din greșeală.</li>
 </ul>
 <div class="warn"><strong>Limitări actuale ale aplicației</strong>Din interfață <b>nu</b> se pot deocamdată: șterge conturi, reseta parola unui cont local, crea conturi pentru alții. Conturile apar când omul se înregistrează, se conectează prima dată cu contul de domeniu ori Keycloak, sau prin importul din Keycloak. Pentru a opri accesul cuiva, marchează-l <b>plecat</b> pe ecranul Utilizatori; la conturile de domeniu, sincronizarea periodică face asta singură când contul e dezactivat în Active Directory.</div>
@@ -68,7 +69,7 @@
 <ul>
   <li>persoana nu se mai poate conecta în niciun fel (parolă, Active Directory, Keycloak); dacă era conectată, sesiunea se închide la următorul ei clic, iar tokenurile ei API (macro-ul Outlook) se revocă;</li>
   <li>nu mai apare când cineva alege oameni (alocare, grupuri, echipă); în task-urile vechi numele ei apare cu „(plecat)”;</li>
-  <li>nu mai vede nimic din ce avea și iese din toate grupurile; task-urile ei deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email;</li>
+  <li>nu mai vede nimic din ce avea și iese din toate grupurile și proiectele (un proiect pe care îl conducea rămâne fără responsabil până alegi altul); task-urile ei deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email;</li>
   <li>dacă nu avea departament, task-urile vin la administratori: în <b class="ui">Echipă</b> apare o bandă „… așteaptă să le dai cuiva”, cu <b class="ui">Vezi lista</b>; le poți da oricui, căutând persoana.</li>
 </ul>
 <p>Rândul ei rămâne în tabel, estompat, cu data plecării. <b class="ui">Reactivează</b> o aduce înapoi: se poate conecta din nou, de la zero; ce avea înainte rămâne unde a ajuns. Nu poți marca drept plecat propriul cont și nici un administrator numit în configurația serverului.</p>
@@ -84,7 +85,7 @@
 
 <h2>Echipă și grupuri, ca administrator</h2>
 <h3>Echipă</h3>
-<p>Ecranul <b class="ui">Echipă</b> are în plus lista <b class="ui">Departament</b>, din care alegi orice departament existent. Restul funcționează ca la manager: fila Încărcare, fila Calendar și task-urile fiecărei persoane, doar pentru citire.</p>
+<p>Ecranul <b class="ui">Echipă</b> are în plus lista <b class="ui">Departament</b>, din care alegi orice departament existent. Restul funcționează ca la manager: filele Încărcare, Task-urile echipei, Calendar, Arhivă, De realocat și Proiecte și task-urile fiecărei persoane, doar pentru citire. La fila Proiecte vezi fiecare proiect întreg, nu doar partea departamentului ales.</p>
 <figure>
   <img src="../../screenshots/team.png" alt="Ecranul Echipă">
   <figcaption>Ecranul <b>Echipă</b>. Administratorul poate alege departamentul afișat.</figcaption>
@@ -260,12 +261,12 @@
   <img src="../../screenshots/settings-attachments.png" alt="Panoul Fișiere atașate">
   <figcaption>Panoul <b>Fișiere atașate</b>.</figcaption>
 </figure>
-<p>Setezi mărimea maximă a unui fișier atașat, între 1 și 2048 MB (implicit 100 MB). Se aplică imediat, atât pentru fișierele încărcate din aplicație, cât și pentru cele venite din Outlook.</p>
+<p>Setezi mărimea maximă a unui fișier atașat, între 1 și 2048 MB (implicit 100 MB). Se aplică imediat: fișierelor încărcate pe task-uri din aplicație, celor venite din Outlook și fișierelor proiectelor.</p>
 <ul>
-  <li>Un task poate avea cel mult 20 de fișiere (valoare din configurația serverului).</li>
+  <li>Un task poate avea cel mult 20 de fișiere (valoare din configurația serverului), iar un proiect cel mult 100.</li>
   <li>Dacă în fața aplicației este un proxy (nginx, de exemplu), acesta are propria limită, care trebuie să fie cel puțin la fel de mare.</li>
   <li>Spațiul total pe disc nu este limitat de aplicație. Urmărește spațiul liber al serverului.</li>
-  <li>Fișierele nu sunt scanate antivirus. Ele se descarcă întotdeauna, nu se deschid în aplicație.</li>
+  <li>Fișierele nu sunt scanate antivirus. PDF-urile și pozele (recunoscute după conținut, nu după nume) se pot deschide în aplicație; orice alt fișier doar se descarcă.</li>
 </ul>
 
 <h2>Add-in-ul Outlook pentru toată firma</h2>
@@ -290,8 +291,8 @@
 <h3>Un angajat care pleacă</h3>
 <ol class="steps">
   <li>Dezactivează-i contul în Active Directory sau Keycloak. Pentru un cont local, vezi Ghidul de instalare.</li>
-  <li>Din <b class="ui">Echipă</b>, deschide task-urile lui deschise și anunță creatorii să le realoce. Task-urile create de el rămân vizibile celor cărora le-au fost date.</li>
-  <li>Scoate-l din grupurile de aplicație.</li>
+  <li>În <b class="ui">Utilizatori</b>, marchează-l <b>plecat</b> (la conturile de domeniu, sincronizarea periodică face asta singură). Task-urile lui deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>.</li>
+  <li>Iese automat din grupurile de aplicație și din proiecte. Dacă era responsabilul unui proiect, alege alt responsabil din pagina proiectului (<b class="ui">Editează</b> sau <b class="ui">Înlocuiește un membru</b>).</li>
 </ol>
 <h3>Numirea altui administrator</h3>
 <p>În <b class="ui">Utilizatori</b>, alege rolul Administrator pentru contul respectiv. Este bine să existe cel puțin doi administratori.</p>

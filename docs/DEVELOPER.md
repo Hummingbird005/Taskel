@@ -51,14 +51,14 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 |---|---|
 | `Program.cs` | All wiring: options, services, authentication, rate limiting, CORS, migrations and demo data on startup |
 | `Controllers/` | One controller per area. `CurrentUser` reads the caller's account and role from the database on each request |
-| `Models/` | EF entities (`TaskItem`, `User`, `Group`, `TaskForward`, `TaskAttachment`, …) and the request/response records next to them |
+| `Models/` | EF entities (`TaskItem`, `User`, `Group`, `Project`, `ProjectMilestone`, `TaskForward`, `TaskAttachment`, `ProjectFile`, …) and the request/response records next to them |
 | `Data/` | `TaskelDbContext` (table and column mapping), `Migrations/`, and `DemoData` |
-| `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task), `TaskInbox` (read state and last activity for the inbox view) |
+| `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task), `TaskInbox` (read state and last activity for the inbox view), `ProjectReport` and `Spreadsheet` (the project report as Excel or CSV) |
 | `Auth/` | The API token authentication handler |
 | `Directory/` | Active Directory sign-in over LDAP and the mapping of directory accounts, roles and groups |
 | `Keycloak/` | Keycloak sign-in: the OpenID Connect handler's setup and events, reading the tokens, linking accounts, the admin API client for the test and the import, the sign-out address |
 | `Integrations/` | The integration settings an administrator saves (`IntegrationSettings`), what Active Directory and Keycloak accounts share (`ExternalAccounts`: roles and groups), and the public address of the interface |
-| `Email/` | SMTP sending, the notification queue and its background worker, the reply (`ReplyComposer`) and notification (`TaskNotifier.Compose`) builders, and `SoftMail`, the shared inline styles of their HTML |
+| `Email/` | SMTP sending, the notification queue and its background worker, the reply (`ReplyComposer`) and notification (`TaskNotifier.Compose`) builders, `ProjectNotifier` (the project emails) with its weekly scheduler, and `SoftMail`, the shared inline styles of their HTML |
 | `Attachments/` | Storing files on disk, the size limit, download headers, and `PreviewType`: which files may be shown rather than downloaded, recognised from their first bytes |
 | `Validation/` | Attributes shared by request records (`SafeText`, `StrictEmail`, `DueDateRange`) |
 
@@ -252,6 +252,9 @@ completes, the creator's own address otherwise (an assignee's answer goes to who
   files as the task they came from: delete a file from disk only when no row names it (`IsFileSharedAsync`).
   `WithAnswer` marks files sent with an answer; `AnswerMessageId` links those that came with a copy's answer to
   that message, on the copy and on the distributor's task.
+- `projects`, `project_members`, `project_groups`, `project_milestones`, `project_files`: projects, their people,
+  groups, milestones and shared documents (see **Projects** above). `tasks.ProjectId` and `tasks.MilestoneId` link a
+  task to them.
 - `api_tokens`: hashed personal tokens for the Outlook macro and other clients.
 - `app_settings`: single values an administrator changes from the interface (the attachment size limit).
 - `integration_settings`: one row per integration (`email`, `directory`, `keycloak`) saved in **Setări sistem**:
@@ -353,7 +356,7 @@ have rows. The API applies migrations at startup in Development; elsewhere, set
 | `main.tsx`, `App.tsx` | Entry point; `App` checks the session and shows the sign-in screen or `Workspace` |
 | `api/` | One module per API area. `client.ts` has `request()`, which sends the cookie and turns errors into `ApiError` with the server's message. Types here mirror the backend's responses |
 | `components/Workspace.tsx` | The signed-in app: loads tasks, people, groups and settings, holds the current view, and owns every change to the task list |
-| `components/` | Screens and pieces: `TaskRow`, `TaskForm`, `NewTaskDialog`, `TargetPicker`, `Team`, `Groups`, … |
+| `components/` | Screens and pieces: `TaskRow`, `TaskForm`, `NewTaskDialog`, `TargetPicker`, `Team`, `Groups`, `Projects` (the list, a project's page and form), `ProjectBoard`, `ProjectFiles`, … |
 | `components/ui/` | Shared building blocks: `Button`, `Banner`, `Panel`, `DataTable`, `EmptyState`, skeletons |
 | `components/PageView.tsx` | The views that are pages rather than task lists: Integrări, Echipă, Grupuri, Utilizatori, Setări sistem |
 | `components/settings/` | **Setări sistem**: one panel per integration, the shared fields (`SettingsFields`) and the form hook (`useSettingsForm`) |

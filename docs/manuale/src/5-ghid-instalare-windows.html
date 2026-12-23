@@ -153,7 +153,7 @@ Set-WebConfigurationProperty -PSPath IIS:\ -Location Taskel `
 <table>
   <tr><th style="width:38%">Setare</th><th>De ce</th></tr>
   <tr><td>.NET CLR version: No Managed Code</td><td>API-ul rulează în propriul proces, nu în IIS.</td></tr>
-  <tr><td>Start Mode: AlwaysRunning, Idle Time-out: 0</td><td>Aplicația are activități în fundal (notificările pe email, reîncărcarea setărilor), care s-ar opri dacă IIS ar închide procesul în lipsa traficului.</td></tr>
+  <tr><td>Start Mode: AlwaysRunning, Idle Time-out: 0</td><td>Aplicația are activități în fundal (notificările pe email, rezumatul săptămânal al proiectelor, sincronizarea cu domeniul, reîncărcarea setărilor), care s-ar opri dacă IIS ar închide procesul în lipsa traficului.</td></tr>
   <tr><td>Fără reciclare periodică</td><td>Notificările așteaptă în memorie; o reciclare le pierde pe cele netrimise.</td></tr>
 </table>
 <h4>Redirecționarea HTTP către HTTPS (opțional)</h4>

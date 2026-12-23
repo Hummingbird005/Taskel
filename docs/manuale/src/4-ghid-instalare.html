@@ -192,7 +192,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 <h3>Fișiere atașate</h3>
 <table>
   <tr><th style="width:44%">Variabilă</th><th>Rol</th></tr>
-  <tr><td><code>Attachments__Path</code></td><td>Directorul fișierelor. Implicit <code>data/attachments</code> sub directorul aplicației; pune-l în afara lui, ca să supraviețuiască actualizărilor.</td></tr>
+  <tr><td><code>Attachments__Path</code></td><td>Directorul fișierelor atașate task-urilor și al fișierelor proiectelor. Implicit <code>data/attachments</code> sub directorul aplicației; pune-l în afara lui, ca să supraviețuiască actualizărilor.</td></tr>
   <tr><td><code>Attachments__MaxFileSizeMb</code></td><td>Implicit <code>100</code>. Poate fi schimbată și din interfață.</td></tr>
   <tr><td><code>Attachments__MaxFilesPerTask</code></td><td>Implicit <code>20</code>.</td></tr>
 </table>
@@ -201,7 +201,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 <table>
   <tr><th style="width:44%">Variabilă</th><th>Rol</th></tr>
   <tr><td><code>Email__Smtp__Host</code>, <code>__Port</code>, <code>__Username</code>, <code>__Password</code>, <code>__FromAddress</code>, <code>__FromName</code>, <code>__RequireTls</code></td><td>Serverul de email. Port implicit 587.</td></tr>
-  <tr><td><code>Email__Notifications__Enabled</code></td><td>Implicit <code>true</code>.</td></tr>
+  <tr><td><code>Email__Notifications__Enabled</code></td><td>Implicit <code>true</code>. Oprește și emailurile proiectelor (intrarea în proiect, rezumatul de luni al responsabilului).</td></tr>
   <tr><td><code>Email__Notifications__PublicUrl</code></td><td>Adresa publică a aplicației.</td></tr>
   <tr><td><code>ActiveDirectory__Enabled</code>, <code>__Host</code>, <code>__Port</code>, <code>__Security</code>, <code>__Domain</code>, <code>__BaseDn</code></td><td>Legătura cu domeniul. <code>Security</code>: <code>Ldaps</code> (implicit), <code>StartTls</code>, <code>None</code>.</td></tr>
   <tr><td><code>ActiveDirectory__RequiredGroupDn</code>, <code>__ManagerGroupDn</code>, <code>__AdminGroupDn</code>, <code>__DepartmentAttribute</code>, <code>__SyncGroups</code>, <code>__GroupsBaseDn</code>, <code>__TimeoutSeconds</code></td><td>Restricții, roluri, departament și grupuri din domeniu.</td></tr>
@@ -262,7 +262,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 <table>
   <tr><th style="width:34%">Ce</th><th>Unde</th><th style="width:30%">De ce</th></tr>
   <tr><td>Baza de date</td><td>PostgreSQL, baza <code>taskel</code></td><td>Conturi, task-uri, setări, cheile de criptare</td></tr>
-  <tr><td>Fișierele atașate</td><td><code>/var/lib/taskel/attachments</code></td><td>Conținutul fișierelor (în bază sunt doar numele)</td></tr>
+  <tr><td>Fișierele atașate și ale proiectelor</td><td><code>/var/lib/taskel/attachments</code></td><td>Conținutul fișierelor (în bază sunt doar numele)</td></tr>
   <tr><td>Configurația</td><td><code>/etc/taskel/taskel.env</code>, configurația nginx</td><td>Refacerea rapidă a serverului</td></tr>
 </table>
 <p>Baza de date și directorul de fișiere trebuie salvate <b>împreună</b>, la același moment.</p>

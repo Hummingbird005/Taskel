@@ -114,6 +114,19 @@ public class DemoDataTests : IAsyncLifetime
         var admin = await SignInAsync("admin@taskel.example", DemoData.AdminPassword);
         Assert.Equal(DemoData.Accounts.Count, (await admin.GetApiAsync<List<AdminUserResponse>>("/api/admin/users"))!.Count);
         Assert.Equal(HttpStatusCode.Forbidden, (await maria.GetAsync("/api/team")).StatusCode);
+
+        // Projects: Ion leads one, with people from both departments; Radu sees only his department's part of it.
+        var ionProjects = (await ion.GetApiAsync<List<ProjectListItem>>("/api/projects"))!;
+        var launch = Assert.Single(ionProjects, p => p.Name == "Lansare ofertă 2027");
+        Assert.True(launch.CanManage);
+        var detail = (await ion.GetApiAsync<ProjectDetail>($"/api/projects/{launch.Id}"))!;
+        Assert.Equal(3, detail.Milestones!.Count);
+        var launchTasks = (await ion.GetApiAsync<List<TaskResponse>>($"/api/projects/{launch.Id}/tasks"))!;
+        Assert.Contains(launchTasks, t => t.Assignee?.DisplayName == "Dan Pavel");
+        Assert.Contains(launchTasks, t => t.Milestone is null);
+        var raduLaunch = (await radu.GetApiAsync<List<TaskResponse>>($"/api/projects/{launch.Id}/tasks"))!;
+        Assert.All(raduLaunch, t => Assert.Equal("Dan Pavel", t.Assignee?.DisplayName));
+        Assert.NotEmpty(raduLaunch);
     }
 
     [Fact]

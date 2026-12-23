@@ -12,7 +12,7 @@
 </section>
 
 <h2>Rolul de manager</h2>
-<p class="lead-in">Un manager lucrează în Taskel ca orice utilizator și, în plus, vede cum stă cu lucrul departamentul lui și poate crea grupuri.</p>
+<p class="lead-in">Un manager lucrează în Taskel ca orice utilizator și, în plus, vede cum stă cu lucrul departamentul lui, poate crea grupuri și conduce proiecte.</p>
 <p>Acest manual descrie doar ce are în plus rolul <b>Manager</b>. Lucrul de zi cu zi cu task-urile (adăugare, stări, alocare, direcționare, emailuri, notificări) este descris în <b>Manualul utilizatorului</b> și se aplică întocmai și managerilor.</p>
 <h3>Ce poți face ca manager</h3>
 <table>
@@ -24,11 +24,12 @@
   <tr><td><b class="ui">Echipă → Proiecte</b></td><td>Vezi încărcarea și progresul fiecărui proiect cu oameni din departament și care proiecte sunt în risc.</td></tr>
   <tr><td>Task-urile unei persoane</td><td>Citești task-urile oricărui om din departament, cu mesaje, fișiere și rezolvări.</td></tr>
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din departamentul tău și le modifici pe cele create de tine.</td></tr>
+  <tr><td><b class="ui">Proiecte</b></td><td>Creezi proiecte cu oameni și grupuri din orice departament, le împarți în etape, le urmărești pe tablă și descarci raportul lor. Ca responsabil primești în fiecare luni rezumatul săptămânii.</td></tr>
 </table>
 <h3>Ce nu poți face</h3>
 <ul>
   <li><b>Nu poți modifica task-urile altora</b> doar pentru că ești manager. Le citești; nu le poți edita, finaliza, realoca sau șterge. Excepție fac, firesc, task-urile create de tine sau alocate ție.</li>
-  <li><b>Nu vezi alte departamente.</b> Vezi doar oamenii care au același departament ca tine.</li>
+  <li><b>Nu vezi alte departamente.</b> Vezi doar oamenii care au același departament ca tine. Excepție: într-un proiect din care faci parte vezi toate task-urile lui, oricui ar fi date.</li>
   <li><b>Nu schimbi roluri și departamente.</b> Asta face administratorul.</li>
 </ul>
 <div class="warn"><strong>Departamentul contează</strong>Echipa ta este formată din conturile care au exact același departament ca al tău. Dacă nu ai un departament setat, ecranul Echipă este gol și afișează „Nu ai un departament setat”. Dacă lipsește cineva din listă, cere administratorului să îi seteze departamentul (sau să fie corectat în Active Directory ori Keycloak, dacă de acolo vine).</div>
@@ -298,6 +299,7 @@
   <li><b>Încărcare:</b> sortează din ochi după Întârziate; deschide task-urile celor cu cele mai multe.</li>
   <li><b>Calendar:</b> uită-te la următoarele două săptămâni; mută sau realocă task-urile tale delegate din zilele supraîncărcate.</li>
   <li><b>Delegate:</b> în modul Inbox, citește întâi task-urile întârziate și pe cele necitite; apoi verifică task-urile de grup nepreluate de mai multe zile.</li>
+  <li><b>Proiecte:</b> în <b class="ui">Echipă → Proiecte</b>, începe cu proiectele în risc; pentru proiectele tale, rezumatul de luni îți spune deja ce a întârziat și ce urmează.</li>
 </ol>
 
 <h2>Întrebări frecvente</h2>
@@ -310,7 +312,11 @@
 <h4>De ce cifrele din Încărcare nu se potrivesc cu ce văd eu în Delegate?</h4>
 <p>Încărcarea numără toate task-urile de care răspunde persoana, inclusiv cele create de ea sau primite de la alții, nu doar pe cele date de tine.</p>
 <h4>Pot vedea task-urile unui om din alt departament?</h4>
-<p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine). Administratorii pot vedea orice departament.</p>
+<p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine) și a celor din proiectele din care faci parte. Administratorii pot vedea orice departament.</p>
+<h4>Un proiect nu apare la Echipă → Proiecte.</h4>
+<p>Fila arată proiectele <b>active</b> în care sunt oameni din departamentul tău, plus cele din care faci parte. Bifa pentru proiectele încheiate le arată și pe acestea. Un proiect fără niciun om din departament nu apare.</p>
+<h4>Nu primesc rezumatul de luni.</h4>
+<p>Îl primește doar responsabilul unui proiect activ, și doar dacă în proiect s-a întâmplat ceva: task-uri finalizate, întârziate sau cu termen în săptămâna care vine, ori etape întârziate sau apropiate. Verifică și că notificările pe email îți sunt pornite (<b class="ui">Integrări</b>).</p>
 <h4>Un coleg s-a mutat în alt departament. Ce se întâmplă cu task-urile lui?</h4>
 <p>Ce a finalizat la tine rămâne în <b class="ui">Arhivă</b>, unde îl găsești la „Au plecat din departament”. Task-urile lui deschise ajung în <b class="ui">De realocat</b>, ca să le dai altcuiva; el nu le mai vede.</p>
 <h4>Am două departamente în subordine.</h4>

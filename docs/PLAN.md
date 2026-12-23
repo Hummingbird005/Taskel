@@ -275,7 +275,7 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 
 - Documents shared by the whole project, not attached to a task; the same storage and limits as task attachments.
 
-## PR 27 · Project emails (idea f) (branch feature/project-emails)
+## PR 27 · Project emails (idea f) (done: #60)
 
 - An email when someone is added to a project; a weekly summary for the lead: done, overdue, coming up.
 
