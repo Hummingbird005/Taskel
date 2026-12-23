@@ -1,5 +1,6 @@
 import { request } from './client'
 import type { TaskArchivePage, TaskItem, TaskPriority } from './tasks'
+import type { MilestoneProgress } from './projects'
 import type { UserSummary } from './users'
 import type { UserRole } from './auth'
 
@@ -34,7 +35,7 @@ export interface Team {
 }
 
 export type ProjectRisk = 'none' | 'watch' | 'high'
-export type ProjectRiskReason = 'overdue' | 'pastEnd' | 'endNear'
+export type ProjectRiskReason = 'overdue' | 'pastEnd' | 'endNear' | 'milestoneLate'
 
 /** A project's workload on Echipă → Proiecte. */
 export interface ProjectWorkload {
@@ -60,6 +61,10 @@ export interface ProjectWorkload {
   /** Up to three open tasks with the nearest due dates. */
   upcoming: { id: string; title: string; dueDate: string; responsible: UserSummary | null }[]
   people: { user: UserSummary; open: number; overdue: number; completedLast30Days: number }[]
+  /** The first milestone not done yet. */
+  nextMilestone: MilestoneProgress | null
+  /** Milestones whose due date passed with tasks open. */
+  lateMilestones: number
 }
 
 /** A task waiting in the department's "De realocat" list. */

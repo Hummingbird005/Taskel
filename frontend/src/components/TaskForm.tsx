@@ -6,7 +6,7 @@ import type { TaskDraft, TaskPriority } from '../api/tasks'
 import { usersApi } from '../api/users'
 import { knownPerson } from '../lib/people'
 import { groupsOfProject, useProject } from '../lib/projectPeople'
-import { describePeriod } from '../lib/dates'
+import { describePeriod, formatDueDate } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { formatBytes, tasksLabel } from '../lib/text'
 import {
@@ -114,6 +114,10 @@ export default function TaskForm({
   const [chosenTarget, setTarget] = useState(initialTarget)
   const [projectId, setProjectId] = useState(initial.projectId ?? '')
   const chosenProject = useProject(projectId)
+  const [milestoneChoice, setMilestoneId] = useState(initial.milestoneId ?? '')
+  // A milestone of another project is no choice: it clears when the project changes.
+  const milestones = chosenProject && chosenProject.id === projectId ? (chosenProject.milestones ?? []) : null
+  const milestoneId = !projectId ? '' : milestones && !milestones.some((m) => m.id === milestoneChoice) ? '' : milestoneChoice
   const projectGroups = groupsOfProject(groups, chosenProject)
   // Someone outside the chosen project cannot get its task: the choice goes back to the creator.
   const outsideProject =
@@ -200,7 +204,7 @@ export default function TaskForm({
       description: description.trim() || null,
       // Only sent when the form offers the choice.
       ...(canAssign ? { assigneeId: assigneeId || null, groupId } : {}),
-      ...(canAssign && !projectLocked ? { projectId: projectId || null } : {}),
+      ...(canAssign && !projectLocked ? { projectId: projectId || null, milestoneId: milestoneId || null } : {}),
     }
     const saved = await onSubmit(draft, files)
     setSubmitting(false)
@@ -217,6 +221,7 @@ export default function TaskForm({
     setTags(initial.tags.join(', '))
     setTarget(initialTarget)
     setProjectId(initial.projectId ?? '')
+    setMilestoneId(initial.milestoneId ?? '')
     setFiles([])
   }
 
@@ -325,6 +330,17 @@ export default function TaskForm({
       ))}
     </select>
   )
+  const milestoneField = canAssign && projectId && milestones && milestones.length > 0 && (
+    <select value={milestoneId} disabled={projectLocked} onChange={(e) => change(setMilestoneId, e.target.value)} aria-label="Etapă">
+      <option value="">Fără etapă</option>
+      {milestones.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.name}
+          {m.dueDate ? ` · ${formatDueDate(m.dueDate)}` : ''}
+        </option>
+      ))}
+    </select>
+  )
   const fileList = files.length > 0 && (
     <ul className="composer-files">
       {files.map((file, index) => (
@@ -409,11 +425,17 @@ export default function TaskForm({
         </label>
       </div>
       {(projectField || targetField) && (
-        <div className={projectField && targetField ? 'task-form-target' : undefined}>
+        <div className={projectField && targetField ? `task-form-target${milestoneField ? ' with-milestone' : ''}` : undefined}>
           {projectField && (
             <label className="field">
               <span>Proiect</span>
               {projectField}
+            </label>
+          )}
+          {milestoneField && (
+            <label className="field">
+              <span>Etapă</span>
+              {milestoneField}
             </label>
           )}
           {targetField && (

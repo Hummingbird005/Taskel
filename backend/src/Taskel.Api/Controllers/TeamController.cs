@@ -447,7 +447,7 @@ public class TeamController(
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
-            .Include(t => t.Project)
+            .Include(t => t.Project).Include(t => t.Milestone)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)
@@ -611,13 +611,14 @@ public class TeamController(
             .Where(t => t.ProjectId != null && ids.Contains(t.ProjectId.Value) && (t.AssigneeId != null || t.GroupId == null))
             .Select(t => new
             {
-                ProjectId = t.ProjectId!.Value, t.Id, t.Title, t.Department, t.IsCompleted, t.DueDate, t.CompletedAt,
+                ProjectId = t.ProjectId!.Value, t.Id, t.Title, t.Department, t.IsCompleted, t.DueDate, t.CompletedAt, t.MilestoneId,
                 ResponsibleId = t.AssigneeId ?? t.UserId,
             })
             .ToListAsync(ct);
-        var people = await db.Users.AsNoTracking()
-            .Where(u => tasks.Select(t => t.ResponsibleId).Distinct().Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, ct);
+        var responsible = tasks.Select(t => t.ResponsibleId).Distinct().ToList();
+        var people = await db.Users.AsNoTracking().Where(u => responsible.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+        var milestonesOf = (await db.ProjectMilestones.AsNoTracking().Where(m => ids.Contains(m.ProjectId)).ToListAsync(ct))
+            .ToLookup(m => m.ProjectId);
 
         var result = new List<ProjectWorkload>();
         foreach (var project in list)
@@ -630,8 +631,17 @@ public class TeamController(
             var completed = its.Count(t => t.IsCompleted);
             var overdue = open.Count(t => t.DueDate < day);
             int? daysLeft = project.EndDate is { } end ? end.DayNumber - day.DayNumber : null;
+            var milestones = MilestoneProgress.Ordered(milestonesOf[project.Id])
+                .Select(m =>
+                {
+                    var of = its.Where(t => t.MilestoneId == m.Id).ToList();
+                    return MilestoneProgress.From(m, of.Count(t => !t.IsCompleted), of.Count(t => t.IsCompleted),
+                        of.Count(t => !t.IsCompleted && t.DueDate < day), day);
+                })
+                .ToList();
+            var lateMilestones = milestones.Count(m => m.State == MilestoneState.Late);
             var (risk, reasons) = project.Status == ProjectStatus.Active
-                ? ProjectRisks.Assess(open.Count, overdue, completed, daysLeft)
+                ? ProjectRisks.Assess(open.Count, overdue, completed, daysLeft, lateMilestones)
                 : (ProjectRisk.None, []);
             UserSummary? Person(Guid id) => people.TryGetValue(id, out var u) ? UserSummary.From(u) : null;
             var upcoming = open.Where(t => t.DueDate >= day).OrderBy(t => t.DueDate).ThenBy(t => t.Title).Take(3)
@@ -650,7 +660,8 @@ public class TeamController(
                 project.StartDate, project.EndDate, scope, open.Count, overdue,
                 open.Count(t => t.DueDate >= day && t.DueDate <= day.AddDays(7)), completed,
                 its.Count(t => t.IsCompleted && t.CompletedAt >= now.AddDays(-30)),
-                its.Count == 0 ? 0 : (int)Math.Round(100.0 * completed / its.Count), daysLeft, risk, reasons, upcoming, load));
+                its.Count == 0 ? 0 : (int)Math.Round(100.0 * completed / its.Count), daysLeft, risk, reasons, upcoming, load,
+                milestones.FirstOrDefault(m => m.State != MilestoneState.Done), lateMilestones));
         }
         return Ok(new TeamProjectsResponse(requested, result
             .OrderByDescending(p => p.Risk).ThenBy(p => p.Status).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)

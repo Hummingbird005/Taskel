@@ -94,9 +94,19 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             </span>
           )}
           {showProject && task.project && (
-            <span className="chip project-chip" title={`Proiectul ${task.project.name}`}>
+            <span
+              className="chip project-chip"
+              title={`Proiectul ${task.project.name}${task.milestone ? `, etapa ${task.milestone.name}` : ''}`}
+            >
               <Icon name="folder" size={13} />
               {task.project.name}
+              {task.milestone && <span className="chip-detail">· {task.milestone.name}</span>}
+            </span>
+          )}
+          {!showProject && task.milestone && (
+            <span className="chip project-chip" title={`Etapa ${task.milestone.name}`}>
+              <Icon name="flag" size={13} />
+              {task.milestone.name}
             </span>
           )}
           {task.state === 'waiting' && (

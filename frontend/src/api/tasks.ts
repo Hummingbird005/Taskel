@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { ProjectSummary } from './projects'
+import type { MilestoneSummary, ProjectSummary } from './projects'
 import type { Attachment } from './attachments'
 import type { GroupSummary } from './groups'
 import type { UserSummary } from './users'
@@ -106,6 +106,8 @@ export interface TaskItem {
   group: GroupSummary | null
   /** The project the task is part of. Its people read it; only they and its groups get it. */
   project?: ProjectSummary | null
+  /** The milestone of its project it belongs to. */
+  milestone?: MilestoneSummary | null
   /** Each time the task was forwarded, oldest first. */
   forwards: TaskForward[]
   /** Files attached to the task, oldest first. */
@@ -165,6 +167,8 @@ export type TaskDraft = Pick<TaskItem, 'title' | 'startDate' | 'dueDate' | 'prio
   projectId?: string | null
   /** The name of the task's current project, for showing it while the user may not choose it any more. */
   projectName?: string
+  /** A milestone of that project; null for none. Left out when the form does not offer the choice. */
+  milestoneId?: string | null
 }
 
 /** A page of completed tasks older than the task list's, newest first, and where the next page starts. */
@@ -202,8 +206,8 @@ export const tasksApi = {
       }),
     }),
   /** Puts the task in a project or takes it out (null). Only the creator may do this. */
-  setProject: (id: string, projectId: string | null) =>
-    request<TaskItem>(`/tasks/${id}/project`, { method: 'PUT', body: JSON.stringify({ projectId }) }),
+  setProject: (id: string, projectId: string | null, milestoneId: string | null = null) =>
+    request<TaskItem>(`/tasks/${id}/project`, { method: 'PUT', body: JSON.stringify({ projectId, milestoneId }) }),
   /** Every task of a project the user may list: all of them for its people. */
   ofProject: (projectId: string) => request<TaskItem[]>(`/projects/${projectId}/tasks`),
   /** Assigns a task to a user or a group, or back to its creator. Only the creator may do this. */

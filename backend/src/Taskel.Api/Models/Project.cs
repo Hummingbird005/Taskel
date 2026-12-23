@@ -40,6 +40,22 @@ public class Project
     public List<ProjectGroup> Groups { get; set; } = [];
 }
 
+/// <summary>
+/// A step of a project, with an optional due date (idea a). Tasks of the project can be linked to it; its progress is
+/// how many of them are completed. Deleting it leaves its tasks in the project, without a milestone.
+/// </summary>
+public class ProjectMilestone
+{
+    public const int MaxNameLength = 150;
+    public const int MaxPerProject = 50;
+
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProjectId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public DateOnly? DueDate { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class ProjectMember
 {
     public Guid ProjectId { get; set; }
@@ -84,7 +100,9 @@ public record ProjectDetail(
     /// After a change: how many open tasks the people taken out of the project left behind, now in <b>De realocat</b>;
     /// after replacing a member, how many tasks went to the new one.
     /// </summary>
-    int TasksMoved = 0);
+    int TasksMoved = 0,
+    /// <summary>Its milestones in order, with their progress.</summary>
+    IReadOnlyList<MilestoneProgress>? Milestones = null);
 
 /// <summary>
 /// Replaces someone in a project: whoever comes in takes over everything the other held and created in it, and their
@@ -116,6 +134,46 @@ public record ProjectSummary(Guid Id, string Name, ProjectStatus Status)
 {
     public static ProjectSummary From(Project project) => new(project.Id, project.Name, project.Status);
 }
+
+/// <summary>The milestone a task is linked to.</summary>
+public record MilestoneSummary(Guid Id, string Name, DateOnly? DueDate)
+{
+    public static MilestoneSummary From(ProjectMilestone milestone) => new(milestone.Id, milestone.Name, milestone.DueDate);
+}
+
+/// <summary>Where a milestone stands.</summary>
+public enum MilestoneState
+{
+    /// <summary>Under way, or without tasks yet.</summary>
+    Open,
+    /// <summary>Its due date passed with tasks still open.</summary>
+    Late,
+    /// <summary>It has tasks and all of them are completed.</summary>
+    Done,
+}
+
+/// <summary>
+/// A milestone with its progress: its tasks, as far as the caller sees the project (a manager not in it, their
+/// department's).
+/// </summary>
+/// <param name="Progress">Completed out of all its tasks, 0–100.</param>
+public record MilestoneProgress(Guid Id, string Name, DateOnly? DueDate, int Open, int Completed, int Overdue, int Progress,
+    MilestoneState State)
+{
+    public static MilestoneProgress From(ProjectMilestone m, int open, int completed, int overdue, DateOnly today) => new(
+        m.Id, m.Name, m.DueDate, open, completed, overdue,
+        open + completed == 0 ? 0 : (int)Math.Round(100.0 * completed / (open + completed)),
+        open > 0 && m.DueDate < today ? MilestoneState.Late : open == 0 && completed > 0 ? MilestoneState.Done : MilestoneState.Open);
+
+    /// <summary>In order: by due date, those without one last, then as they were added.</summary>
+    public static IEnumerable<ProjectMilestone> Ordered(IEnumerable<ProjectMilestone> milestones) =>
+        milestones.OrderBy(m => m.DueDate is null).ThenBy(m => m.DueDate).ThenBy(m => m.CreatedAt);
+}
+
+/// <summary>Adds or changes a milestone.</summary>
+public record SaveMilestoneRequest(
+    [Required, StringLength(ProjectMilestone.MaxNameLength, MinimumLength = 1), SafeText] string Name,
+    [DueDateRange] DateOnly? DueDate = null);
 
 /// <summary>Which projects to list.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]

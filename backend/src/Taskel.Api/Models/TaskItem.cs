@@ -56,6 +56,12 @@ public class TaskItem
     public Guid? ProjectId { get; set; }
     [JsonIgnore]
     public Project? Project { get; set; }
+
+    /// <summary>The milestone of its project the task belongs to, if any.</summary>
+    public Guid? MilestoneId { get; set; }
+
+    [JsonIgnore]
+    public ProjectMilestone? Milestone { get; set; }
     /// <summary>Files attached to the task.</summary>
     [JsonIgnore]
     public List<TaskAttachment> Attachments { get; set; } = [];
@@ -181,14 +187,17 @@ public record CreateTaskRequest(
     /// <summary>Order within the day, 1 to 20; a level already taken that day pushes the others down.</summary>
     [Range(1, PriorityLevels.Max)] int? PriorityLevel = null,
     /// <summary>The project the task is part of: one you are in, still active. Its people and groups get it.</summary>
-    Guid? ProjectId = null) : IValidatableObject
+    Guid? ProjectId = null,
+    /// <summary>A milestone of that project.</summary>
+    Guid? MilestoneId = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
         TaskInterval.Validate(StartDate, DueDate);
 }
 
 /// <summary>Puts a task in a project, or takes it out of the one it is in (null).</summary>
-public record SetTaskProjectRequest(Guid? ProjectId = null);
+/// <param name="MilestoneId">A milestone of that project; none when left out.</param>
+public record SetTaskProjectRequest(Guid? ProjectId = null, Guid? MilestoneId = null);
 
 /// <summary>Full replacement of a task: omitted optional fields are reset (no due date, medium priority, no tags).</summary>
 public record UpdateTaskRequest(
@@ -320,7 +329,8 @@ public record TaskResponse(
     UserSummary? AnswersTo = null,
     int? PriorityLevel = null,
     InboxStateResponse? Inbox = null,
-    ProjectSummary? Project = null)
+    ProjectSummary? Project = null,
+    MilestoneSummary? Milestone = null)
 {
     /// <summary>The task's people, group and forwards must be loaded.</summary>
     /// <remarks>
@@ -368,5 +378,6 @@ public record TaskResponse(
             ? UserSummary.From(task.Owner)
             : null,
         task.PriorityLevel,
-        Project: task.Project is null ? null : ProjectSummary.From(task.Project));
+        Project: task.Project is null ? null : ProjectSummary.From(task.Project),
+        Milestone: task.Milestone is null ? null : MilestoneSummary.From(task.Milestone));
 }

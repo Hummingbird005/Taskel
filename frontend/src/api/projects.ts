@@ -45,6 +45,26 @@ export interface ProjectDetail extends Omit<ProjectListItem, 'memberCount' | 'gr
    * replacing someone, how many tasks went to the new person.
    */
   tasksMoved: number
+  /** Its milestones by due date (those without one last), with their progress. */
+  milestones: MilestoneProgress[]
+}
+
+/** The milestone a task is linked to. */
+export interface MilestoneSummary {
+  id: string
+  name: string
+  dueDate: string | null
+}
+
+/** A milestone with the progress of its tasks, as far as the user sees the project. */
+export interface MilestoneProgress extends MilestoneSummary {
+  open: number
+  completed: number
+  overdue: number
+  /** Completed out of all its tasks, 0–100. */
+  progress: number
+  /** Late: its due date passed with tasks open; done: it has tasks and all are completed. */
+  state: 'open' | 'late' | 'done'
 }
 
 export interface SaveProject {
@@ -68,6 +88,12 @@ export const projectsApi = {
   close: (id: string) => request<ProjectDetail>(`/projects/${id}/close`, { method: 'POST' }),
   reopen: (id: string) => request<ProjectDetail>(`/projects/${id}/reopen`, { method: 'POST' }),
   remove: (id: string) => request<void>(`/projects/${id}`, { method: 'DELETE' }),
+  addMilestone: (id: string, milestone: { name: string; dueDate: string | null }) =>
+    request<ProjectDetail>(`/projects/${id}/milestones`, { method: 'POST', body: JSON.stringify(milestone) }),
+  updateMilestone: (id: string, milestoneId: string, milestone: { name: string; dueDate: string | null }) =>
+    request<ProjectDetail>(`/projects/${id}/milestones/${milestoneId}`, { method: 'PUT', body: JSON.stringify(milestone) }),
+  /** Its tasks stay in the project, without a milestone. */
+  deleteMilestone: (id: string, milestoneId: string) => request<ProjectDetail>(`/projects/${id}/milestones/${milestoneId}`, { method: 'DELETE' }),
   /** The new person takes the other's place and everything they hold and created in the project that is still open. */
   replace: (id: string, fromId: string, toId: string, note: string | null) =>
     request<ProjectDetail>(`/projects/${id}/replace`, { method: 'POST', body: JSON.stringify({ fromId, toId, note }) }),

@@ -300,6 +300,33 @@ namespace Taskel.Api.Data.Migrations
                     b.ToTable("project_members", (string)null);
                 });
 
+            modelBuilder.Entity("Taskel.Api.Models.ProjectMilestone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("project_milestones", (string)null);
+                });
+
             modelBuilder.Entity("Taskel.Api.Models.TaskAttachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -432,6 +459,9 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("MilestoneId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("OrphanedDepartment")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -500,6 +530,9 @@ namespace Taskel.Api.Data.Migrations
                     b.HasIndex("AssigneeId");
 
                     b.HasIndex("GroupId");
+
+                    b.HasIndex("MilestoneId")
+                        .HasFilter("\"MilestoneId\" IS NOT NULL");
 
                     b.HasIndex("OrphanedSince")
                         .HasFilter("\"OrphanedSince\" IS NOT NULL");
@@ -783,6 +816,15 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Taskel.Api.Models.ProjectMilestone", b =>
+                {
+                    b.HasOne("Taskel.Api.Models.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Taskel.Api.Models.TaskAttachment", b =>
                 {
                     b.HasOne("Taskel.Api.Models.TaskMessage", null)
@@ -847,6 +889,11 @@ namespace Taskel.Api.Data.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Taskel.Api.Models.ProjectMilestone", "Milestone")
+                        .WithMany()
+                        .HasForeignKey("MilestoneId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Taskel.Api.Models.TaskItem", "ParentTask")
                         .WithMany("Distributions")
                         .HasForeignKey("ParentTaskId")
@@ -871,6 +918,8 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("Assignee");
 
                     b.Navigation("Group");
+
+                    b.Navigation("Milestone");
 
                     b.Navigation("Owner");
 

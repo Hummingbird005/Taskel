@@ -180,6 +180,13 @@ administrators get the whole project, a manager otherwise their department's tas
 in step with it. `projectId` on `Get` and `GetCalendar` filters through `InProject`. In the frontend, `Team` loads
 the projects once per department for the **Proiecte** tab (`TeamProjects`) and the project filter.
 
+**Milestones.** `project_milestones` (cascade with the project); `tasks.MilestoneId` (partial index, `SET NULL` when the
+milestone goes). `TasksController.CheckMilestoneAsync` keeps a task's milestone inside its project; `SetProject` takes
+both and also sets the milestone of a distributed task's copies. `MilestoneProgress.From` decides the state and
+`MilestoneProgress.Ordered` the order, used by `ProjectsController.MilestonesAsync` (the project page) and
+`TeamController.GetProjects`. In the frontend the milestones come with the project (`useProject`), so the task form
+offers them once a project is chosen.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

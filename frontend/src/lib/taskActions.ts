@@ -103,13 +103,17 @@ async function saveTask(task: TaskItem, draft: TaskDraft): Promise<TaskItem> {
   const currentProject = task.project?.id ?? null
   const nextProject = draft.projectId === undefined ? currentProject : draft.projectId
   const projectChanged = nextProject !== currentProject
+  const currentMilestone = task.milestone?.id ?? null
+  const nextMilestone = nextProject ? (draft.milestoneId === undefined ? currentMilestone : draft.milestoneId) : null
   if (projectChanged && currentProject) updated = await tasksApi.setProject(task.id, null)
   if (draft.assigneeId !== undefined) {
     const next: TaskTarget = { assigneeId: draft.assigneeId, groupId: draft.groupId ?? null }
     const current = currentTarget(task)
     if (next.assigneeId !== current.assigneeId || next.groupId !== current.groupId) updated = await tasksApi.assign(task.id, next)
   }
-  if (projectChanged && nextProject) updated = await tasksApi.setProject(task.id, nextProject)
+  if (projectChanged && nextProject) updated = await tasksApi.setProject(task.id, nextProject, nextMilestone)
+  else if (!projectChanged && nextProject && nextMilestone !== currentMilestone)
+    updated = await tasksApi.setProject(task.id, nextProject, nextMilestone)
   return updated
 }
 

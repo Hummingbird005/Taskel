@@ -151,7 +151,7 @@ public class ProjectsController(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         var fromName = from.DisplayName ?? from.Email;
         var toName = to.DisplayName ?? to.Email;
-        var tasks = await db.Tasks.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project)
+        var tasks = await db.Tasks.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project).Include(t => t.Milestone)
             .Where(t => t.ProjectId == id && !t.IsCompleted
                         && (t.AssigneeId == from.Id || t.UserId == from.Id || t.ReassignFromId == from.Id))
             .ToListAsync(ct);
@@ -236,6 +236,62 @@ public class ProjectsController(
         return NoContent();
     }
 
+    /// <summary>Adds a milestone to the project. Only whoever manages it, and only while it is active.</summary>
+    [HttpPost("{id:guid}/milestones")]
+    public async Task<ActionResult<ProjectDetail>> AddMilestone(Guid id, SaveMilestoneRequest request, CancellationToken ct)
+    {
+        var (error, project, me) = await ManagedAsync(id, ct);
+        if (error is not null) return error;
+        if (await db.ProjectMilestones.CountAsync(m => m.ProjectId == id, ct) >= ProjectMilestone.MaxPerProject)
+        {
+            ModelState.AddModelError(nameof(request.Name), $"A project has at most {ProjectMilestone.MaxPerProject} milestones.");
+            return ValidationProblem(ModelState);
+        }
+        db.ProjectMilestones.Add(new ProjectMilestone { ProjectId = project!.Id, Name = request.Name.Trim(), DueDate = request.DueDate });
+        await db.SaveChangesAsync(ct);
+        return Ok(await DetailAsync(id, me!.Value, ct));
+    }
+
+    /// <summary>Renames a milestone or moves its due date.</summary>
+    [HttpPut("{id:guid}/milestones/{milestoneId:guid}")]
+    public async Task<ActionResult<ProjectDetail>> UpdateMilestone(Guid id, Guid milestoneId, SaveMilestoneRequest request, CancellationToken ct)
+    {
+        var (error, _, me) = await ManagedAsync(id, ct);
+        if (error is not null) return error;
+        var milestone = await db.ProjectMilestones.FirstOrDefaultAsync(m => m.Id == milestoneId && m.ProjectId == id, ct);
+        if (milestone is null) return NotFound();
+        milestone.Name = request.Name.Trim();
+        milestone.DueDate = request.DueDate;
+        await db.SaveChangesAsync(ct);
+        return Ok(await DetailAsync(id, me!.Value, ct));
+    }
+
+    /// <summary>Deletes a milestone: its tasks stay in the project, without a milestone.</summary>
+    [HttpDelete("{id:guid}/milestones/{milestoneId:guid}")]
+    public async Task<ActionResult<ProjectDetail>> DeleteMilestone(Guid id, Guid milestoneId, CancellationToken ct)
+    {
+        var (error, _, me) = await ManagedAsync(id, ct);
+        if (error is not null) return error;
+        var milestone = await db.ProjectMilestones.FirstOrDefaultAsync(m => m.Id == milestoneId && m.ProjectId == id, ct);
+        if (milestone is null) return NotFound();
+        db.ProjectMilestones.Remove(milestone);
+        await db.SaveChangesAsync(ct);
+        return Ok(await DetailAsync(id, me!.Value, ct));
+    }
+
+    /// <summary>The project, when the caller may change it and it is active; the error otherwise.</summary>
+    private async Task<(ActionResult? Error, Project? Project, (User User, UserRole Role)? Me)> ManagedAsync(Guid id, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return (Unauthorized(), null, null);
+        var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null || !await Visible(me.Value).AnyAsync(p => p.Id == id, ct)) return (NotFound(), null, null);
+        if (!CanManage(project, me.Value)) return (CannotManage(), null, null);
+        if (project.Status == ProjectStatus.Closed)
+            return (Problem(statusCode: StatusCodes.Status409Conflict, title: "The project is closed: reopen it to change its milestones."), null, null);
+        return (null, project, me);
+    }
+
     private async Task<ActionResult<ProjectDetail>> SetStatusAsync(Guid id, ProjectStatus status, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -308,6 +364,7 @@ public class ProjectsController(
         if (project.Lead is { LeftAt: null }) people.Add(project.Lead.Id);
         var myId = me.User.Id;
         var everyone = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToListAsync(ct);
+        var milestones = await MilestonesAsync(project, me, ct);
 
         return new ProjectDetail(
             project.Id, project.Name, project.Description, project.Status,
@@ -319,7 +376,39 @@ public class ProjectsController(
             people.Count,
             project.CreatedBy is null ? null : UserSummary.From(project.CreatedBy), project.CreatedAt, project.ClosedAt,
             people.Contains(myId), CanManage(project, me),
-            everyone.Select(UserSummary.From).OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList());
+            everyone.Select(UserSummary.From).OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            Milestones: milestones);
+    }
+
+    /// <summary>
+    /// The project's milestones in order, with the progress of their tasks as far as the caller sees them: all of them
+    /// for its people, creator and administrators, the department's for a manager who is not in it.
+    /// </summary>
+    private async Task<List<MilestoneProgress>> MilestonesAsync(Project project, (User User, UserRole Role) me, CancellationToken ct)
+    {
+        var milestones = await db.ProjectMilestones.AsNoTracking().Where(m => m.ProjectId == project.Id).ToListAsync(ct);
+        if (milestones.Count == 0) return [];
+        var scope = await people.TaskScopeAsync(project.Id, me.User, me.Role, ct);
+        var department = scope?.Department;
+        var tasks = db.Tasks.Where(t => t.ProjectId == project.Id && t.MilestoneId != null);
+        if (scope is null) tasks = tasks.Where(t => false);
+        else if (department is not null) tasks = tasks.Where(t => Like.Lower(t.Department) == Like.Lower(department));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var counts = await tasks
+            .GroupBy(t => t.MilestoneId!.Value)
+            .Select(g => new
+            {
+                Id = g.Key,
+                Open = g.Count(t => !t.IsCompleted),
+                Completed = g.Count(t => t.IsCompleted),
+                Overdue = g.Count(t => !t.IsCompleted && t.DueDate < today),
+            })
+            .ToDictionaryAsync(c => c.Id, ct);
+        return MilestoneProgress.Ordered(milestones)
+            .Select(m => counts.TryGetValue(m.Id, out var c)
+                ? MilestoneProgress.From(m, c.Open, c.Completed, c.Overdue, today)
+                : MilestoneProgress.From(m, 0, 0, 0, today))
+            .ToList();
     }
 
     private ObjectResult CannotManage() =>

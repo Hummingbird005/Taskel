@@ -17,6 +17,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<ProjectGroup> ProjectGroups => Set<ProjectGroup>();
+    public DbSet<ProjectMilestone> ProjectMilestones => Set<ProjectMilestone>();
     public DbSet<TaskForward> TaskForwards => Set<TaskForward>();
     public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
     public DbSet<TaskRead> TaskReads => Set<TaskRead>();
@@ -104,6 +105,15 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             project.HasIndex(p => p.Status);
             project.HasOne(p => p.Lead).WithMany().HasForeignKey(p => p.LeadId).OnDelete(DeleteBehavior.SetNull);
             project.HasOne(p => p.CreatedBy).WithMany().HasForeignKey(p => p.CreatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ProjectMilestone>(milestone =>
+        {
+            milestone.ToTable("project_milestones");
+            milestone.HasKey(m => m.Id);
+            milestone.Property(m => m.Name).HasMaxLength(ProjectMilestone.MaxNameLength).IsRequired();
+            milestone.HasIndex(m => m.ProjectId);
+            milestone.HasOne<Project>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProjectMember>(member =>
@@ -239,6 +249,8 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.HasIndex(t => t.GroupId);
             task.HasOne(t => t.Project).WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.SetNull);
             task.HasIndex(t => t.ProjectId).HasFilter("\"ProjectId\" IS NOT NULL");
+            task.HasOne(t => t.Milestone).WithMany().HasForeignKey(t => t.MilestoneId).OnDelete(DeleteBehavior.SetNull);
+            task.HasIndex(t => t.MilestoneId).HasFilter("\"MilestoneId\" IS NOT NULL");
             task.HasIndex(t => new { t.UserId, t.CreatedAt });
             // A distributed copy outlives the task it came from; it just stops being linked to it.
             task.HasOne(t => t.ParentTask).WithMany(t => t.Distributions).HasForeignKey(t => t.ParentTaskId)

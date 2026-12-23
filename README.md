@@ -252,6 +252,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/projects`      | Proiecte role | Create a project (`name`, `description`, `leadId`, `startDate`, `endDate`, `memberIds`, `groupIds`) |
 | PUT    | `/api/projects/{id}` | lead | Change a project and its people               |
 | POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
+| POST   | `/api/projects/{id}/milestones` | lead | Adds a milestone `{name, dueDate}`; `PUT`/`DELETE` `/milestones/{milestoneId}` change or delete one |
 | POST   | `/api/projects/{id}/replace` | lead | `{fromId, toId, note}`: the new person takes the other's place and their open tasks in the project |
 | DELETE | `/api/projects/{id}` | lead | Delete a project                              |
 | GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
@@ -543,11 +544,25 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   department (`department` says which).
 - **At risk** (`Services/ProjectRisks`). *High*: the end date passed with tasks open; 3 or more tasks overdue, or a
   quarter of the open ones; or the end within 7 days with half of the tasks or more still open. *Watch*: any task
-  overdue, or the end within 14 days with a third or more still open. Closed projects are never at risk.
+  overdue, a milestone late, or the end within 14 days with a third or more still open. Closed projects are never at
+  risk.
 - **Project filter.** `projectId` on `GET /api/team` and `/api/team/calendar` (404 for a project the caller cannot
   see); **Task-urile echipei** filters its list and board by project in the browser.
 
-Milestones, Kanban, export, files and emails follow in PRs 24–27 (`docs/PLAN.md`).
+### Milestones
+
+- **Steps of a project.** Whoever manages an active project adds milestones with a name and an optional due date (at
+  most 50). `ProjectDetail.milestones` lists them by due date, those without one last, each with its tasks' `open`,
+  `completed`, `overdue`, `progress` (0–100) and `state`: `late` (due date passed, tasks open), `done` (it has tasks
+  and all are completed) or `open`. A manager who is not in the project counts only their department's tasks.
+- **Tasks in a milestone.** `milestoneId` on `POST /api/tasks` and on `PUT /api/tasks/{id}/project` (`{projectId,
+  milestoneId}`, creator only); it must be a milestone of the task's project (400 otherwise). Changing the project
+  changes or clears it; copies of a distributed task have the milestone of the original. Deleting a milestone leaves
+  its tasks in the project. `milestone` (`id`, `name`, `dueDate`) is on every task.
+- **On Echipă → Proiecte.** `nextMilestone` (the first not done) and `lateMilestones`; a late milestone puts the
+  project at least under watch (`milestoneLate`).
+
+Kanban, export, files and emails follow in PRs 25–27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

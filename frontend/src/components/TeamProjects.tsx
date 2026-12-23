@@ -24,6 +24,8 @@ function reasonText(reason: ProjectRiskReason, project: ProjectWorkload): string
       return project.overdue === 1 ? 'un task întârziat' : `${project.overdue} task-uri întârziate`
     case 'pastEnd':
       return 'termenul proiectului a trecut, cu task-uri deschise'
+    case 'milestoneLate':
+      return project.lateMilestones === 1 ? 'o etapă întârziată' : `${project.lateMilestones} etape întârziate`
     case 'endNear':
       return `${project.daysLeft === 0 ? 'se încheie azi' : project.daysLeft === 1 ? 'se încheie mâine' : `se încheie în ${project.daysLeft} zile`}, cu ${project.open} din ${project.open + project.completed} task-uri deschise`
   }
@@ -119,6 +121,16 @@ export default function TeamProjects({ projects, failed, today, onShowLoad, onOp
                     : `${project.progress}% finalizat · ${project.completed} din ${project.open + project.completed}`}
                 </span>
               </div>
+              {project.nextMilestone && (
+                <p className="team-project-milestone">
+                  <Icon name="flag" size={15} />
+                  <span>
+                    Etapa următoare: <b>{project.nextMilestone.name}</b>
+                    {project.nextMilestone.dueDate && `, ${formatDueDate(project.nextMilestone.dueDate)}`} · {project.nextMilestone.progress}% finalizat
+                    {project.nextMilestone.state === 'late' && ' · întârziată'}
+                  </span>
+                </p>
+              )}
               <dl className="team-project-figures">
                 <div>
                   <dt>Deschise</dt>

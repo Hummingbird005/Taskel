@@ -11,7 +11,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
             .Include(t => t.Owner)
             .Include(t => t.Assignee)
             .Include(t => t.Group)
-            .Include(t => t.Project)
+            .Include(t => t.Project).Include(t => t.Milestone)
             .Include(t => t.Forwards).ThenInclude(f => f.From)
             .Include(t => t.Forwards).ThenInclude(f => f.ToUser)
             .Include(t => t.Forwards).ThenInclude(f => f.ToGroup)
@@ -93,7 +93,7 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
         if (ids.Count == 0) return [];
         var tasks = await db.Tasks.AsNoTracking()
             .Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.ParentTask)
-            .Include(t => t.Project)
+            .Include(t => t.Project).Include(t => t.Milestone)
             .Where(t => ids.Contains(t.Id)).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         var forwards = (await db.TaskForwards.AsNoTracking()
                 .Include(f => f.From).Include(f => f.ToUser).Include(f => f.ToGroup)
@@ -171,6 +171,8 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
         if (item.ParentTaskId is not null) await entry.Reference(t => t.ParentTask).LoadAsync(ct);
         if (item.ProjectId is null) item.Project = null;
         else await entry.Reference(t => t.Project).LoadAsync(ct);
+        if (item.MilestoneId is null) item.Milestone = null;
+        else await entry.Reference(t => t.Milestone).LoadAsync(ct);
         await entry.Collection(t => t.Distributions).Query().Include(d => d.Assignee).Include(d => d.Group).LoadAsync(ct);
     }
 
