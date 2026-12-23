@@ -271,11 +271,11 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 
 - A Kanban board of a project, like the team's; the project report as Excel and CSV.
 
-## PR 26 · Project files (idea e) (branch feature/project-files)
+## PR 26 · Project files (idea e) (done: #59)
 
 - Documents shared by the whole project, not attached to a task; the same storage and limits as task attachments.
 
-## PR 27 · Project emails (idea f)
+## PR 27 · Project emails (idea f) (branch feature/project-emails)
 
 - An email when someone is added to a project; a weekly summary for the lead: done, overdue, coming up.
 

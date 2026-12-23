@@ -36,6 +36,8 @@ public class Project
     public User? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ClosedAt { get; set; }
+    /// <summary>When the lead's weekly summary was last considered (sent, or skipped with nothing to tell).</summary>
+    public DateTime? LastDigestAt { get; set; }
     public List<ProjectMember> Members { get; set; } = [];
     public List<ProjectGroup> Groups { get; set; } = [];
 }

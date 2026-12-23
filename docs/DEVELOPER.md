@@ -200,6 +200,12 @@ decides reading (`ProjectPeople.TaskScopeAsync`), adding and removing. `TaskAtta
 rows. In the frontend `ProjectFiles` is a section of the project page; `uploadFile` in `api/attachments.ts` is the one
 XMLHttpRequest upload with progress.
 
+**Project emails.** `Email/ProjectNotifier` composes both emails in the Soft card (`Frame`). `JoinedAsync` gets the ids
+that are new in the project (`ProjectMoves.PeopleAsync` before and after, in `ProjectsController` Create, Update and
+Replace). `SendWeeklyAsync(utcNow)` is driven by `ProjectDigestScheduler` and takes the time as an argument, so tests
+call it directly; `WeekStart` is Monday 08:00 in Europe/Bucharest. The frontend opens `?project=<id>` like `?task=`
+(`projectFromLink` in `Workspace`), reading the project's name afterwards.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

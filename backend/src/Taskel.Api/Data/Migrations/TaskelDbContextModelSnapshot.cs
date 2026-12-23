@@ -245,6 +245,9 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("LastDigestAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("LeadId")
                         .HasColumnType("uuid");
 

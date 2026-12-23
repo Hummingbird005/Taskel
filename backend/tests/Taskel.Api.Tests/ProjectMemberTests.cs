@@ -143,7 +143,10 @@ public class ProjectMemberTests(TaskelApiFactory factory)
         // Each task's history has the step, and Ion was told.
         var conversation = (await ion.GetApiAsync<List<TaskMessageResponse>>($"/api/tasks/{given.Id}/conversation"))!;
         Assert.Contains(conversation, m => m.Text?.Contains("îl înlocuiește în proiectul") == true && m.Text.Contains("Ana trece pe alt proiect."));
-        for (var i = 0; i < 100 && factory.Emails.NotificationsTo(ionUser.Email).Count < 3; i++) await Task.Delay(30);
-        Assert.Equal(3, factory.Emails.NotificationsTo(ionUser.Email).Count);
+        // Three about the tasks he received or now created, and one about joining the project.
+        for (var i = 0; i < 100 && factory.Emails.NotificationsTo(ionUser.Email).Count < 4; i++) await Task.Delay(30);
+        var emails = factory.Emails.NotificationsTo(ionUser.Email);
+        Assert.Equal(4, emails.Count);
+        Assert.Single(emails, m => m.Subject.StartsWith("Faci parte din proiectul") || m.Subject.StartsWith("Ești responsabilul"));
     }
 }

@@ -48,6 +48,8 @@ builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection
 builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<TaskNotifier>();
+builder.Services.AddScoped<ProjectNotifier>();
+builder.Services.AddHostedService<ProjectDigestScheduler>();
 builder.Services.AddSingleton<DepartmentMoveNotifier>();
 builder.Services.AddSingleton<AccountStatus>();
 builder.Services.AddScoped<Distributions>();

@@ -18,7 +18,8 @@ namespace Taskel.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 public class ProjectsController(
-    TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, TaskNotifier notifier, AttachmentStore store,
+    TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, TaskNotifier notifier, ProjectNotifier projectNotifier,
+    AttachmentStore store,
     ILogger<ProjectsController> logger) : ControllerBase
 {
     [HttpGet]
@@ -85,6 +86,7 @@ public class ProjectsController(
         db.Projects.Add(project);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("{User} created project {Project}", me.Value.User.Id, project.Id);
+        await projectNotifier.JoinedAsync(project.Id, await ProjectMoves.PeopleAsync(db, project.Id, ct), me.Value.User.Id, ct);
         return CreatedAtAction(nameof(Get), new { id = project.Id }, await DetailAsync(project.Id, me.Value, ct));
     }
 
@@ -115,6 +117,7 @@ public class ProjectsController(
         var left = 0;
         foreach (var userId in before.Except(after)) left += await ProjectMoves.LeaveAsync(db, project.Id, userId, ct);
         if (left > 0) logger.LogInformation("{Count} tasks of project {Project} wait to be reassigned", left, project.Id);
+        await projectNotifier.JoinedAsync(project.Id, after.Except(before), me.Value.User.Id, ct);
         return Ok(await DetailAsync(project.Id, me.Value, ct) with { TasksMoved = left });
     }
 
@@ -142,8 +145,9 @@ public class ProjectsController(
         else if (to.Id == request.FromId) ModelState.AddModelError(nameof(request.ToId), "Choose someone else.");
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
+        var wasIn = (await ProjectMoves.PeopleAsync(db, id, ct)).Contains(to!.Id);
         // Their place in the project.
-        if (project.LeadId == from!.Id) project.LeadId = to!.Id;
+        if (project.LeadId == from!.Id) project.LeadId = to.Id;
         project.Members.RemoveAll(m => m.UserId == from.Id);
         if (project.LeadId != to!.Id && !project.Members.Any(m => m.UserId == to.Id)
             && !await people.IsPersonAsync(id, to.Id, ct))
@@ -212,6 +216,7 @@ public class ProjectsController(
         }
         foreach (var task in created)
             await notifier.TellAsync(task, to.Id, me.Value.User.Id, TaskNotificationReason.CreatorChanged, note, ct);
+        if (!wasIn) await projectNotifier.JoinedAsync(id, [to.Id], me.Value.User.Id, ct);
         logger.LogInformation("{User} replaced {From} with {To} in project {Project}: {Count} tasks", me.Value.User.Id, from.Id, to.Id, id, ids.Count);
         return Ok(await DetailAsync(id, me.Value, ct) with { TasksMoved = ids.Count });
     }
