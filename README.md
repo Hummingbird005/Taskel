@@ -253,6 +253,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/projects/{id}` | lead | Change a project and its people               |
 | POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
 | POST   | `/api/projects/{id}/milestones` | lead | Adds a milestone `{name, dueDate}`; `PUT`/`DELETE` `/milestones/{milestoneId}` change or delete one |
+| GET    | `/api/projects/{id}/export` | as the project's tasks | The project's report: `?format=xlsx` (default; tasks and milestones) or `csv` |
 | POST   | `/api/projects/{id}/replace` | lead | `{fromId, toId, note}`: the new person takes the other's place and their open tasks in the project |
 | DELETE | `/api/projects/{id}` | lead | Delete a project                              |
 | GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
@@ -562,7 +563,20 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
 - **On Echipă → Proiecte.** `nextMilestone` (the first not done) and `lateMilestones`; a late milestone puts the
   project at least under watch (`milestoneLate`).
 
-Kanban, export, files and emails follow in PRs 25–27 (`docs/PLAN.md`).
+### Board and report
+
+- **Kanban.** A project's task list has a third mode next to Listă and Inbox: its board, by state (De preluat — on a
+  group, nobody took it yet —, De făcut, În așteptare, Finalizate) or by milestone (a column per milestone and Fără
+  etapă). On the board by milestone, whoever created a task drags it to another milestone (`PUT
+  /api/tasks/{id}/project`); a distributed copy keeps the original's.
+- **Report.** `GET /api/projects/{id}/export` gives every task of the project the caller lists (completed ones of any
+  age included; a manager outside the project gets their department's part): title, milestone, state, holder, group,
+  creator, department, priority, start, due date, overdue, created and completed dates, tags and the answer. `xlsx`
+  adds an *Etape* sheet with each milestone's counts and progress, as numbers. The workbook is written without a
+  library (`Services/Spreadsheet.cs`); every cell is text, so nothing in a task becomes a formula. CSV is UTF-8 with a
+  BOM and `;` between cells, as Excel opens it in Romania, and a cell that starts like a formula gets a leading `'`.
+
+Files and emails follow in PRs 26–27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

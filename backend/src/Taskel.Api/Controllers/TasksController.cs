@@ -71,6 +71,43 @@ public class TasksController(
         return Ok(await RespondAsync(me.Value.User.Id, tasks, ct));
     }
 
+    /// <summary>
+    /// The project's report (idea g), for whoever lists its tasks and as far as they see them: every task, completed
+    /// ones included, as an Excel workbook (with a second sheet for the milestones) or as CSV.
+    /// </summary>
+    /// <param name="format"><c>xlsx</c> (the default) or <c>csv</c>.</param>
+    [HttpGet("~/api/projects/{projectId:guid}/export")]
+    public async Task<IActionResult> ExportProject(Guid projectId, [FromQuery] string? format, CancellationToken ct)
+    {
+        var kind = (format ?? "xlsx").Trim().ToLowerInvariant();
+        if (kind is not ("xlsx" or "csv"))
+        {
+            ModelState.AddModelError(nameof(format), "The format is xlsx or csv.");
+            return ValidationProblem(ModelState);
+        }
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return Unauthorized();
+        var scope = await projects.TaskScopeAsync(projectId, me.Value.User, me.Value.Role, ct);
+        if (scope is null) return NotFound();
+        var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
+        var tasks = await repository.GetProjectTasksAsync(projectId, scope.Department, DateTime.MinValue, ct);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var sheet = ProjectReport.Tasks(tasks, today);
+        if (kind == "csv")
+            return File(Spreadsheet.Csv(sheet), Spreadsheet.CsvType, ProjectReport.FileName(project.Name, today, "csv"));
+
+        var milestones = MilestoneProgress.Ordered(await db.ProjectMilestones.AsNoTracking().Where(m => m.ProjectId == projectId).ToListAsync(ct))
+            .Select(m =>
+            {
+                var of = tasks.Where(t => t.MilestoneId == m.Id).ToList();
+                return MilestoneProgress.From(m, of.Count(t => !t.IsCompleted), of.Count(t => t.IsCompleted),
+                    of.Count(t => !t.IsCompleted && t.DueDate < today), today);
+            })
+            .ToList();
+        List<SheetData> sheets = milestones.Count > 0 ? [sheet, ProjectReport.Milestones(milestones)] : [sheet];
+        return File(Spreadsheet.Xlsx(sheets), Spreadsheet.XlsxType, ProjectReport.FileName(project.Name, today, "xlsx"));
+    }
+
     private async Task<List<TaskResponse>> RespondAsync(Guid userId, IReadOnlyList<TaskItem> tasks, CancellationToken ct)
     {
         var groups = await repository.GetGroupIdsAsync(userId, ct);

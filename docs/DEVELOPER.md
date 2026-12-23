@@ -187,6 +187,12 @@ both and also sets the milestone of a distributed task's copies. `MilestoneProgr
 `TeamController.GetProjects`. In the frontend the milestones come with the project (`useProject`), so the task form
 offers them once a project is chosen.
 
+**Board and report.** `ProjectBoard` draws a project's tasks (the list's own, already filtered by the search) in the
+team board's `.board-*` styles, by state or by milestone; `Workspace` switches to it with the third view-mode button,
+only in a project's view. `TasksController.ExportProject` reads the tasks through `ProjectPeople.TaskScopeAsync` like
+the list, then `ProjectReport` turns them into sheets and `Spreadsheet` into an `.xlsx` (a zip of SpreadsheetML parts,
+inline strings only, numbers where a sheet asks for them) or a CSV.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the
