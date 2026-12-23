@@ -92,12 +92,14 @@ another one needs only its tokens and whatever it wants to colour differently. T
 `frontend/src/theme-soft.css`: tokens for raised and pressed-in shadows (`--neu-raised`, `--neu-inset`, …) and the
 `[data-soft]` rules that apply them; for people who ask for more contrast they get their edges back.
 
-### Tags in the sidebar
+### Projects and tags in the sidebar
 
-Each tag is a view in the sidebar, under **Etichete**. With more than 8 tags the sidebar lists only the 8 with the most
-open tasks (and the open one, if it is not among them); **Încă … etichete** shows them all, with a search field
-(case and diacritics ignored) past 12. A click on the **Etichete** heading folds the section, leaving only the open
-tag; the browser remembers it. The rules are in `frontend/src/lib/sidebarTags.ts`.
+Each active project the person is in, and each tag, is a view in the sidebar, under **Proiecte** and **Etichete**.
+Closed projects are not listed there, only in **Toate proiectele**. With more than 6 projects or 8 tags a section lists
+only those with the most open tasks (and the open one, if it is not among them); **Încă … proiecte** or **Încă …
+etichete** shows them all, with a search field (case and diacritics ignored) past 10 projects or 12 tags. A click on a
+section's heading folds it, leaving only the open project or tag (and **Toate proiectele**); the browser remembers it.
+The rules are in `frontend/src/lib/sidebarLists.ts`.
 
 ### List and inbox views
 

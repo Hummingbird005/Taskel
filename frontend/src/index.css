@@ -199,7 +199,9 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
 .nav-heading-toggle:hover { color: var(--text); }
 .nav-heading-toggle > span:first-child { flex: 1; }
 .nav-heading-count { font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.nav-search { width: auto; height: 32px; margin: 0 0 var(--s1); font-size: var(--fs-sm); }
+/* .search sets a width for the toolbar; in the menu the field takes the column, like the items under it. */
+.search.nav-search { width: auto; height: 32px; margin: 0 0 var(--s1); font-size: var(--fs-sm); }
+.nav-list + .nav-search { margin-top: var(--s1); }
 .nav-search input:focus-visible { outline: none; }
 .nav-more {
   display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 30px; padding: 0 var(--s3); border: 0;
