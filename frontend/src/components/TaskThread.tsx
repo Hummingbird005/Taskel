@@ -233,7 +233,7 @@ function MailCard({
           <div>
             <b>{nameOf(message.from, currentUserId)}</b>
             {message.from.email && message.from.email !== message.from.name && (
-              <span className="muted"> &lt;{message.from.email}&gt;</span>
+              <span className="muted mail-address"> &lt;{message.from.email}&gt;</span>
             )}
             {message.badge && <span className={`mail-badge ${message.badge.tone}`}>{message.badge.text}</span>}
           </div>
