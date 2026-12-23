@@ -322,7 +322,7 @@ export default function TaskDetail({
 
       {mode === 'edit' && actions && (
         <TaskForm
-          initial={{ ...task, ...formTarget(task), projectId: task.project?.id ?? null, projectName: task.project?.name }}
+          initial={{ ...task, ...formTarget(task), projectId: task.project?.id ?? null, projectName: task.project?.name, milestoneId: task.milestone?.id ?? null }}
           // Only the creator can reassign, so only they are offered the choice.
           canAssign={task.access === 'creator'}
           projects={projects}
@@ -527,6 +527,13 @@ function MailFacts({
             {task.project.name}
           </span>
         ))}
+      {task.milestone && (
+        <span className="chip project-chip" title="Etapa proiectului">
+          <Icon name="flag" size={13} />
+          {task.milestone.name}
+          {task.milestone.dueDate && <span className="chip-detail">· {formatDueDate(task.milestone.dueDate)}</span>}
+        </span>
+      )}
       {task.tags.map((tag) =>
         onTagClick ? (
           <button key={tag} type="button" className="chip tag" onClick={() => onTagClick(tag)} title={`Arată doar #${tag}`}>

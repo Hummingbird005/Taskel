@@ -186,6 +186,14 @@
 </ol>
 <p>Butonul <b class="ui">Task-urile proiectului</b> deschide lista tuturor task-urilor lui. Dacă nu faci parte din proiect, dar ai oameni în el, vezi acolo task-urile departamentului tău. Task-urile unui proiect pot fi date, direcționate și distribuite doar oamenilor și grupurilor lui; la <b class="ui">De realocat</b>, un task de proiect poate merge doar la cineva din proiect.</p>
 <p>Pe pagina proiectului ai <b class="ui">Editează</b>, <b class="ui">Încheie</b> (proiectul nu mai primește task-uri noi; tot ce s-a lucrat rămâne) și ștergerea. Un proiect încheiat se poate redeschide. Cine pleacă din organizație iese din proiecte; dacă era responsabil, proiectul rămâne fără responsabil până alegi pe altcineva.</p>
+<h3>Etapele proiectului</h3>
+<p>Pe pagina proiectului, la <b class="ui">Etape</b>, responsabilul (și cel care a creat proiectul) împarte proiectul în etape: <b class="ui">Etapă nouă</b>, un nume și, opțional, un termen. Etapele apar în ordinea termenelor. Le poți modifica sau șterge cât timp proiectul e activ; dacă ștergi o etapă, task-urile ei rămân în proiect, fără etapă.</p>
+<p>Task-urile se leagă de o etapă din formularul task-ului, câmpul <b class="ui">Etapă</b>. Pentru fiecare etapă vezi câte task-uri s-au finalizat. O etapă cu termenul trecut și task-uri deschise e <b>Întârziată</b>; una cu toate task-urile finalizate e <b>Finalizată</b>.</p>
+<figure>
+  <img src="../../screenshots/project-milestones.png" alt="Etapele unui proiect">
+  <figcaption>Etapele unui proiect, cu progresul fiecăreia.</figcaption>
+</figure>
+
 <h3>Când cineva iese din proiect</h3>
 <p>Dacă scoți pe cineva din proiect, din <b class="ui">Editează</b> (sau scoți grupul prin care făcea parte din el), task-urile de proiect deschise pe care le lucra ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, cu mențiunea „A ieșit din proiect”. Nu le mai vede. Le poți da doar cuiva din proiect. Ce a rezolvat rămâne la el, iar celelalte task-uri ale lui nu se schimbă.</p>
 <p>Ca să treacă totul direct la altcineva, folosește <b class="ui">Înlocuiește un membru</b>, de pe pagina proiectului. Alegi pe cine înlocuiești și cine vine în locul lui și, dacă vrei, scrii un mesaj. Noul membru îi ia locul în proiect (și ca responsabil, dacă era cazul) și preia tot ce avea deschis în el: task-urile primite, cele create de el și cele rămase la <b class="ui">De realocat</b>. Primește un email pentru fiecare, iar în istoricul fiecărui task rămâne pasul.</p>
@@ -200,6 +208,7 @@
   <li>task-urile deschise, întârziate, cu termen în următoarele 7 zile și rezolvate în ultimele 30 de zile;</li>
   <li>progresul: cât din task-urile proiectului s-a finalizat;</li>
   <li>termenul proiectului și câte zile au rămas;</li>
+  <li>etapa următoare, cu progresul ei;</li>
   <li>cele mai apropiate trei termene și, pe oameni, câte task-uri deschise și întârziate are fiecare.</li>
 </ul>
 <p>Dacă faci parte din proiect (sau l-ai creat), vezi tot proiectul, din toate departamentele. Altfel vezi doar task-urile oamenilor din departamentul tău, iar pe card scrie „doar” și numele departamentului.</p>
@@ -210,7 +219,7 @@
 <h3>Proiectele în risc</h3>
 <ul>
   <li><b>În risc</b>: termenul proiectului a trecut și mai sunt task-uri deschise; sau sunt 3 sau mai multe task-uri întârziate, ori un sfert din cele deschise; sau proiectul se încheie în cel mult 7 zile și jumătate din task-uri sunt încă deschise. Numărul lor apare pe fila <b class="ui">Proiecte</b>.</li>
-  <li><b>De urmărit</b>: există task-uri întârziate, sau proiectul se încheie în cel mult 14 zile și o treime din task-uri sunt încă deschise.</li>
+  <li><b>De urmărit</b>: există task-uri întârziate sau o etapă întârziată, sau proiectul se încheie în cel mult 14 zile și o treime din task-uri sunt încă deschise.</li>
 </ul>
 <p>Sub nume scrie motivul, de exemplu „2 task-uri întârziate; se încheie în 5 zile, cu 6 din 10 task-uri deschise”. Un proiect încheiat nu e niciodată în risc.</p>
 <h3>Filtrul pe proiect</h3>

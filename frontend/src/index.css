@@ -1257,6 +1257,8 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .task-form .composer-notes { padding: var(--s3); resize: vertical; font-size: var(--fs-md); line-height: 1.5; }
 .task-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .task-form-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
+.task-form-target.with-milestone { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.task-form-target.with-milestone > :nth-child(3) { grid-column: 1 / -1; }
 .task-form .composer-files { padding: 0; }
 .task-form-attach { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .task-form .composer-error, .task-form .composer-warning { padding: 0; }
@@ -1281,7 +1283,7 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
   .task-dialog-head { padding: var(--s3) var(--s4); }
   .task-form { padding: var(--s4); min-height: calc(100dvh - 62px); }
   .task-form-grid { grid-template-columns: 1fr; }
-  .task-form-target { grid-template-columns: 1fr; }
+  .task-form-target, .task-form-target.with-milestone { grid-template-columns: 1fr; }
   .task-form-actions { margin: auto calc(var(--s4) * -1) calc(var(--s4) * -1); padding: var(--s3) var(--s4); }
   .task-form-actions .button { flex: 1; }
   .composer-target { flex-basis: 100%; grid-column: 1 / -1; }
@@ -2024,3 +2026,27 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .team-project-detail .due { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 56px; }
 .team-project-detail .due.today { color: var(--accent); font-weight: 600; }
 .tab-count.danger { background: var(--danger-soft); color: var(--danger); }
+.chip-detail { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Project milestones ---------- */
+.project-milestones { display: flex; flex-direction: column; gap: var(--s3); }
+.project-milestones-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2); }
+.project-milestones-head h3 { font-size: var(--fs-md); }
+.milestone-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
+.milestone {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 200px) auto; align-items: center; gap: var(--s2) var(--s4);
+  padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
+}
+.milestone.late { border-color: var(--danger); }
+.milestone-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); font-weight: 600; overflow-wrap: anywhere; }
+.milestone-name .muted { font-weight: 400; font-size: var(--fs-sm); }
+.milestone-progress { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); }
+.milestone-actions { display: flex; gap: var(--s1); }
+.milestone-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: var(--s2) var(--s3); }
+.milestone-form .reply-form-actions { margin: 0; }
+@media (max-width: 640px) {
+  .milestone { grid-template-columns: 1fr; }
+  .milestone-form { grid-template-columns: 1fr; }
+}
+.team-project-milestone { display: flex; align-items: flex-start; gap: var(--s2); margin: 0; font-size: var(--fs-sm); }
+.team-project-milestone .icon-svg { flex-shrink: 0; margin-top: 2px; color: var(--muted); }

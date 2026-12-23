@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Attachments;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
@@ -20,7 +21,8 @@ namespace Taskel.Api.Controllers;
 [Route("api/[controller]")]
 public class TasksController(
     ITaskRepository repository, IEmailSender emailSender, TaskNotifier notifier, AttachmentStore attachments, Distributions distributions,
-    PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings, ProjectPeople projects, CurrentUser currentUser)
+    PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings, ProjectPeople projects, CurrentUser currentUser,
+    TaskelDbContext db)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the task list; older ones are in the archive.</summary>
@@ -105,12 +107,14 @@ public class TasksController(
         var userId = User.GetUserId();
         var target = await ResolveTargetAsync(userId, request.AssigneeId, request.GroupId, ct);
         if (request.ProjectId is { } projectId && ModelState.IsValid) await CheckProjectAsync(projectId, userId, [target], ct);
+        if (ModelState.IsValid) await CheckMilestoneAsync(request.ProjectId, request.MilestoneId, ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var task = new TaskItem
         {
             UserId = userId,
             ProjectId = request.ProjectId,
+            MilestoneId = request.MilestoneId,
             AssigneeId = target.AssigneeId,
             GroupId = target.GroupId,
             Title = request.Title.Trim(),
@@ -298,16 +302,24 @@ public class TasksController(
         if (found is null) return NotFound();
         var (task, access) = found.Value;
         if (access != TaskAccess.Creator) return CreatorOnly("move to a project");
-        if (task.ProjectId == request.ProjectId) return Ok(TaskResponse.From(task, access));
-        if (task.ParentTaskId is not null || task.Distributions.Count > 0)
-            return Problem(statusCode: StatusCodes.Status409Conflict, title: "A distributed task keeps its project.");
-        if (request.ProjectId is { } projectId)
+        if (task.ProjectId == request.ProjectId && task.MilestoneId == request.MilestoneId) return Ok(TaskResponse.From(task, access));
+        if (task.ProjectId != request.ProjectId)
         {
-            await CheckProjectAsync(projectId, task.UserId, [(task.AssigneeId, task.GroupId)], ct);
-            if (!ModelState.IsValid) return ValidationProblem(ModelState);
+            if (task.ParentTaskId is not null || task.Distributions.Count > 0)
+                return Problem(statusCode: StatusCodes.Status409Conflict, title: "A distributed task keeps its project.");
+            if (request.ProjectId is { } projectId)
+                await CheckProjectAsync(projectId, task.UserId, [(task.AssigneeId, task.GroupId)], ct);
         }
+        // A copy follows the milestone of the task it came from.
+        else if (task.ParentTaskId is not null)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "A copy keeps the milestone of the task it came from.");
+        if (ModelState.IsValid) await CheckMilestoneAsync(request.ProjectId, request.MilestoneId, ct);
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         task.ProjectId = request.ProjectId;
+        task.MilestoneId = request.MilestoneId;
+        // The copies of a distributed task move with it.
+        foreach (var copy in task.Distributions) copy.MilestoneId = request.MilestoneId;
         await repository.SaveAsync(task, ct);
         return Ok(TaskResponse.From(task, access));
     }
@@ -729,6 +741,14 @@ public class TasksController(
                 return;
             }
         }
+    }
+
+    /// <summary>Adds a model error when the milestone is not one of the project's (or there is no project).</summary>
+    private async Task CheckMilestoneAsync(Guid? projectId, Guid? milestoneId, CancellationToken ct)
+    {
+        if (milestoneId is not { } id) return;
+        if (projectId is not { } project || !await db.ProjectMilestones.AnyAsync(m => m.Id == id && m.ProjectId == project, ct))
+            ModelState.AddModelError(nameof(CreateTaskRequest.MilestoneId), "The milestone is not one of the task's project.");
     }
 
     /// <summary>Adds a model error when a project's task would go to someone outside the project.</summary>

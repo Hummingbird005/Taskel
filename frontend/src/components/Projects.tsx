@@ -2,13 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
 import { groupsApi, type GroupListItem, type GroupSummary } from '../api/groups'
-import { projectsApi, type ProjectDetail, type ProjectFilter, type ProjectListItem, type SaveProject } from '../api/projects'
+import { projectsApi, type MilestoneProgress, type ProjectDetail, type ProjectFilter, type ProjectListItem, type SaveProject } from '../api/projects'
 import type { UserSummary } from '../api/users'
 import { formatDueDate, formatRange, formatTimestamp } from '../lib/dates'
 import { knownPerson, rememberPeople } from '../lib/people'
 import { forgetProject } from '../lib/projectPeople'
 import { GROUP_PREFIX } from '../lib/taskViews'
-import { countLabel } from '../lib/text'
+import { countLabel, tasksLabel } from '../lib/text'
 import Icon from './Icon'
 import TargetPicker from './TargetPicker'
 import Banner from './ui/Banner'
@@ -363,6 +363,15 @@ function ProjectView({ id, notice: initialNotice, onBack, onEdit, onChanged, onO
 
       {project.description && <p className="project-text">{project.description}</p>}
 
+      <Milestones
+        project={project}
+        onChanged={(changed) => {
+          forgetProject(project.id)
+          setProject(changed)
+        }}
+        onSessionExpired={onSessionExpired}
+      />
+
       <section className="project-people" aria-label="Oamenii proiectului">
         <div>
           <h3>Membri</h3>
@@ -400,6 +409,163 @@ function ProjectView({ id, notice: initialNotice, onBack, onEdit, onChanged, onO
         {project.closedAt && ` · încheiat pe ${formatTimestamp(project.closedAt)}`}.
       </p>
     </div>
+  )
+}
+
+interface MilestonesProps {
+  project: ProjectDetail
+  onChanged: (project: ProjectDetail) => void
+  onSessionExpired: () => void
+}
+
+/** "3 din 5 task-uri", "Niciun task încă". */
+function milestoneCount(m: MilestoneProgress): string {
+  const total = m.open + m.completed
+  return total === 0 ? 'Niciun task încă' : `${m.completed} din ${tasksLabel(total)} finalizate`
+}
+
+/**
+ * The project's steps, by due date, each with the progress of its tasks. Whoever manages an active project adds,
+ * renames, moves and deletes them; tasks are linked to one from the task form.
+ */
+function Milestones({ project, onChanged, onSessionExpired }: MilestonesProps) {
+  // The milestone being edited: 'new' for the form that adds one.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [dueDate, setDueDate] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const canEdit = project.canManage && project.status === 'active'
+  const milestones = project.milestones ?? []
+  if (milestones.length === 0 && !canEdit) return null
+
+  function start(milestone: MilestoneProgress | null) {
+    setEditing(milestone?.id ?? 'new')
+    setName(milestone?.name ?? '')
+    setDueDate(milestone?.dueDate ?? '')
+    setError(null)
+  }
+
+  async function run(action: () => Promise<ProjectDetail>, failure: string) {
+    setSaving(true)
+    setError(null)
+    try {
+      onChanged(await action())
+      setEditing(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onSessionExpired()
+      else setError(failure)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (saving) return
+    if (!name.trim()) {
+      setError('Scrie numele etapei.')
+      return
+    }
+    const body = { name: name.trim(), dueDate: dueDate || null }
+    void run(
+      () => (editing === 'new' ? projectsApi.addMilestone(project.id, body) : projectsApi.updateMilestone(project.id, editing!, body)),
+      'Etapa nu a putut fi salvată.',
+    )
+  }
+
+  const form = (
+    <form className="milestone-form" onSubmit={submit} noValidate>
+      <label className="field">
+        <span>Nume</span>
+        <input value={name} maxLength={150} onChange={(e) => (setError(null), setName(e.target.value))} placeholder="de ex. Analiză" autoFocus />
+      </label>
+      <label className="field">
+        <span>Termen (opțional)</span>
+        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      </label>
+      <div className="reply-form-actions">
+        <Button type="submit" variant="primary" loading={saving}>
+          {editing === 'new' ? 'Adaugă' : 'Salvează'}
+        </Button>
+        <button type="button" className="button ghost" onClick={() => setEditing(null)} disabled={saving}>
+          Anulează
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+
+  return (
+    <section className="project-milestones" aria-label="Etapele proiectului">
+      <div className="project-milestones-head">
+        <h3>Etape</h3>
+        {canEdit && editing !== 'new' && (
+          <Button onClick={() => start(null)} disabled={saving || milestones.length >= 50}>
+            <Icon name="plus" />
+            Etapă nouă
+          </Button>
+        )}
+      </div>
+      {milestones.length === 0 && editing !== 'new' && (
+        <p className="muted">Împarte proiectul în etape cu termen, apoi leagă task-urile de ele din formularul task-ului.</p>
+      )}
+      {editing === 'new' && form}
+      {milestones.length > 0 && (
+        <ul className="milestone-list">
+          {milestones.map((m) =>
+            editing === m.id ? (
+              <li key={m.id}>{form}</li>
+            ) : (
+              <li key={m.id} className={`milestone ${m.state}`}>
+                <span className="milestone-name">
+                  <Icon name="flag" size={15} />
+                  {m.name}
+                  {m.dueDate && <span className="muted">{formatDueDate(m.dueDate)}</span>}
+                  {m.state === 'late' && <span className="risk-badge high">Întârziată</span>}
+                  {m.state === 'done' && <span className="kind-badge">Finalizată</span>}
+                </span>
+                <span className="milestone-progress">
+                  <span className="meter-track" aria-hidden="true">
+                    <span className="meter-bar" style={{ width: `${m.progress}%` }} />
+                  </span>
+                  <span className="muted">
+                    {milestoneCount(m)}
+                    {m.overdue > 0 && ` · ${m.overdue === 1 ? 'unul întârziat' : `${m.overdue} întârziate`}`}
+                  </span>
+                </span>
+                {canEdit ? (
+                  <span className="milestone-actions">
+                    <button type="button" className="button ghost" onClick={() => start(m)} aria-label={`Modifică etapa ${m.name}`} disabled={saving}>
+                      <Icon name="edit" size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost danger"
+                      disabled={saving}
+                      aria-label={`Șterge etapa ${m.name}`}
+                      onClick={() => {
+                        if (window.confirm(`Ștergi etapa „${m.name}”? Task-urile ei rămân în proiect, fără etapă.`))
+                          void run(() => projectsApi.deleteMilestone(project.id, m.id), 'Etapa nu a putut fi ștearsă.')
+                      }}
+                    >
+                      <Icon name="trash" size={16} />
+                    </button>
+                  </span>
+                ) : (
+                  <span />
+                )}
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {error && editing === null && <Banner onClose={() => setError(null)}>{error}</Banner>}
+    </section>
   )
 }
 

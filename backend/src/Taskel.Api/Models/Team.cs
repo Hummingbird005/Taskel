@@ -119,6 +119,8 @@ public enum ProjectRiskReason
     PastEnd,
     /// <summary>The end date is near and much is still open.</summary>
     EndNear,
+    /// <summary>A milestone's due date passed with its tasks still open.</summary>
+    MilestoneLate,
 }
 
 /// <summary>An open task of a project with the nearest due dates.</summary>
@@ -139,7 +141,11 @@ public record ProjectWorkload(
     Guid Id, string Name, ProjectStatus Status, UserSummary? Lead, DateOnly? StartDate, DateOnly? EndDate,
     string? Department, int Open, int Overdue, int DueNext7Days, int Completed, int CompletedLast30Days, int Progress,
     int? DaysLeft, ProjectRisk Risk, IReadOnlyList<ProjectRiskReason> RiskReasons,
-    IReadOnlyList<ProjectUpcomingTask> Upcoming, IReadOnlyList<ProjectPersonLoad> People);
+    IReadOnlyList<ProjectUpcomingTask> Upcoming, IReadOnlyList<ProjectPersonLoad> People,
+    /// <summary>The first milestone not done yet, with its progress.</summary>
+    MilestoneProgress? NextMilestone = null,
+    /// <summary>How many milestones are late: due date passed, tasks still open.</summary>
+    int LateMilestones = 0);
 
 /// <summary>The projects on <b>Echipă → Proiecte</b>, those at risk first.</summary>
 public record TeamProjectsResponse(string? Department, IReadOnlyList<ProjectWorkload> Projects);
