@@ -35,6 +35,9 @@
   --menu-bg: #f4f3ef;
   /* The email blue needs more ink on the cream to stay AA on its tinted chip. */
   --mail-ink: color-mix(in srgb, var(--mail) 66%, var(--text));
+  /* The drop-down chevron, in the secondary grey and, on hover and focus, in the text colour. */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%2364625d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='miter'/%3E%3C/svg%3E");
+  --select-arrow-strong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%231c1c1e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='miter'/%3E%3C/svg%3E");
 
   /* The bright coral: rings, dots, icons, focus. Never small text. */
   --coral: #e85a3c;
@@ -77,6 +80,8 @@
   --radius: 14px;
   --menu-bg: #33302d;
   --mail-ink: color-mix(in srgb, var(--mail) 62%, var(--text));
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23bdb5ac' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='miter'/%3E%3C/svg%3E");
+  --select-arrow-strong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23f3efea' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='miter'/%3E%3C/svg%3E");
 
   --coral: #ff7a5c;
   --coral-soft: rgb(255 122 92 / 0.22);
@@ -152,6 +157,16 @@
 [data-soft] .task-form .target-picker.open { border-radius: var(--neu-radius-md); }
 [data-soft] .task-form .target-picker .target-menu { background: var(--bg); box-shadow: var(--neu-raised-xs); border: 0; }
 [data-soft] :is(.sort select, .team-department select, .theme-picker select, .reply-to select) { padding-inline: var(--s4) var(--s8); }
+/* The native arrow is a heavy black glyph that sits in the pill's rounded end. Every drop-down draws its own: a
+   thin SVG chevron with a sharp tip, in the secondary grey, set in from the curve. :root raises it above the field rules, whose
+   background shorthand would otherwise clear it. */
+:root[data-soft] select:not([multiple]) {
+  appearance: none; -webkit-appearance: none; padding-right: 38px;
+  background-image: var(--select-arrow); background-repeat: no-repeat; background-size: 12px 8px;
+  background-position: calc(100% - 16px) 50%;
+}
+:root[data-soft] select:not([multiple]):is(:hover, :focus):not(:disabled) { background-image: var(--select-arrow-strong); }
+:root[data-soft] select:not([multiple]):disabled { opacity: 0.6; }
 
 /* ---------- Raised: buttons that turn pressed in when pushed ---------- */
 [data-soft] .button { border-radius: var(--neu-pill); transition: box-shadow 0.15s ease, color 0.12s, background-color 0.12s; }
@@ -336,3 +351,8 @@
 [data-soft] .thread-new::before, [data-soft] .thread-new::after { background: var(--coral); height: 2px; border-radius: 2px; }
 [data-soft] .chip.source-email { background: var(--mail-soft); color: var(--mail-ink); }
 [data-soft] .chip.done { background: color-mix(in srgb, var(--go) 12%, var(--bg)); }
+
+@media (max-width: 640px) {
+  /* On a phone the sort shares its row with the view switch and "Task nou": a tighter inset keeps "După termen" whole. */
+  :root[data-soft] .main-tools .sort select { padding-inline: var(--s3) 32px; background-position: calc(100% - 13px) 50%; }
+}
