@@ -241,6 +241,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.Property(t => t.Title).HasMaxLength(200).IsRequired();
             task.Property(t => t.Department).HasMaxLength(User.MaxDepartmentLength);
             task.HasOne(t => t.ReassignFrom).WithMany().HasForeignKey(t => t.ReassignFromId).OnDelete(DeleteBehavior.SetNull);
+            task.HasOne(t => t.TakenOverFrom).WithMany().HasForeignKey(t => t.TakenOverFromId).OnDelete(DeleteBehavior.SetNull);
             // Only the few tasks waiting to be reassigned: the list of a department, and those of one person.
             task.HasIndex(t => t.ReassignFromId).HasFilter("\"ReassignFromId\" IS NOT NULL");
             task.Property(t => t.OrphanedDepartment).HasMaxLength(User.MaxDepartmentLength);

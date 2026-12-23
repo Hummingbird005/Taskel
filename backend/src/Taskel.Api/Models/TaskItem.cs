@@ -87,6 +87,21 @@ public class TaskItem
     [JsonIgnore]
     public DateTime? ReassignSince { get; set; }
     /// <summary>
+    /// Who held the task before it was taken from them by a manager: from <b>De realocat</b>, or when someone replaced
+    /// them in its project. Kept once the task is done, so lists, the archive and the project report show it had two
+    /// people; the latest such change wins. Null for a task that never changed hands that way.
+    /// </summary>
+    [JsonIgnore]
+    public Guid? TakenOverFromId { get; set; }
+    [JsonIgnore]
+    public User? TakenOverFrom { get; set; }
+    /// <summary>When <see cref="TakenOverFromId"/> was set.</summary>
+    [JsonIgnore]
+    public DateTime? TakenOverAt { get; set; }
+    /// <summary>How the task left <see cref="TakenOverFromId"/>.</summary>
+    [JsonIgnore]
+    public TakeoverKind? TakenOverHow { get; set; }
+    /// <summary>
     /// When its creator moved or left while someone else held it: it waits in <see cref="OrphanedDepartment"/>'s
     /// <b>De realocat</b> list for a new creator, who gets the answer when it is completed. Null otherwise.
     /// </summary>
@@ -291,6 +306,24 @@ public enum TaskAccess
 
 /// <summary>A user as shown to other users: for pickers and "assigned to" labels.</summary>
 /// <param name="HasLeft">Whether the person left the organization; their name then ends in "(plecat)".</param>
+/// <summary>How a task was taken from the person who held it.</summary>
+public enum TakeoverKind
+{
+    /// <summary>A manager gave it to someone else from <b>De realocat</b>, after its holder moved or left.</summary>
+    Reassigned = 0,
+    /// <summary>Its holder was replaced in the task's project.</summary>
+    ProjectReplacement = 1
+}
+
+/// <summary>Who held a task before it was taken over, when, and how.</summary>
+public record TakeoverResponse(UserSummary From, DateTime At, TakeoverKind How)
+{
+    public static TakeoverResponse? Of(TaskItem task) =>
+        task.TakenOverFrom is { } from && task.TakenOverAt is { } at
+            ? new(UserSummary.From(from), at, task.TakenOverHow ?? TakeoverKind.Reassigned)
+            : null;
+}
+
 public record UserSummary(Guid Id, string Email, string DisplayName, bool HasLeft = false)
 {
     public static UserSummary From(User user) => user.LeftAt is null
@@ -330,7 +363,8 @@ public record TaskResponse(
     int? PriorityLevel = null,
     InboxStateResponse? Inbox = null,
     ProjectSummary? Project = null,
-    MilestoneSummary? Milestone = null)
+    MilestoneSummary? Milestone = null,
+    TakeoverResponse? TakenOver = null)
 {
     /// <summary>The task's people, group and forwards must be loaded.</summary>
     /// <remarks>
@@ -379,5 +413,14 @@ public record TaskResponse(
             : null,
         task.PriorityLevel,
         Project: task.Project is null ? null : ProjectSummary.From(task.Project),
-        Milestone: task.Milestone is null ? null : MilestoneSummary.From(task.Milestone));
+        Milestone: task.Milestone is null ? null : MilestoneSummary.From(task.Milestone),
+        TakenOver: TakeoverResponse.Of(task));
+
+    /// <summary>Records that <paramref name="from"/> held the task until a manager gave it to someone else.</summary>
+    public static void MarkTakenOver(TaskItem task, Guid from, DateTime at, TakeoverKind how)
+    {
+        task.TakenOverFromId = from;
+        task.TakenOverAt = at;
+        task.TakenOverHow = how;
+    }
 }

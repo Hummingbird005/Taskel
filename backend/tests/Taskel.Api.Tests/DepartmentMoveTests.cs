@@ -128,6 +128,15 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         Assert.Equal(danUser.Id, mine.CreatedBy.Id);
         Assert.Null(mine.Assignee);
         Assert.Equal(danUser.Id, Assert.Single(reassigned, t => t.Id == second.Id).Assignee!.Id);
+        // Both say they were Ana's until now.
+        Assert.All(reassigned, t =>
+        {
+            Assert.Equal(anaUser.Id, t.TakenOver!.From.Id);
+            Assert.Equal(TakeoverKind.Reassigned, t.TakenOver.How);
+        });
+        Assert.All((await dan.GetApiAsync<List<TaskResponse>>("/api/tasks"))!.Where(t => t.Id == first.Id || t.Id == second.Id),
+            t => Assert.Equal(anaUser.Id, t.TakenOver!.From.Id));
+        Assert.Null(third.TakenOver);
         var dans = (await dan.GetApiAsync<List<TaskResponse>>("/api/tasks"))!.Select(t => t.Id).ToList();
         Assert.Contains(first.Id, dans);
         Assert.Contains(second.Id, dans);

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { TaskItem } from '../api/tasks'
 import { formatDueDate, formatRange } from '../lib/dates'
 import { emailOrigin, isUnread } from '../lib/inbox'
+import { takeoverMark } from '../lib/takeover'
 import { isOverdue } from '../lib/taskViews'
 import Icon from './Icon'
 
@@ -71,6 +72,7 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
   // Who has it now, from the reader's point of view.
   const holder = task.assignee ?? (task.group ? null : task.createdBy)
   const email = emailOrigin(task)
+  const takeover = takeoverMark(task)
   const unread = isUnread(task)
 
   return (
@@ -150,6 +152,12 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             <span className="chip person" title={`${task.isCompleted ? 'Rezolvat de' : 'Acum la'} ${holder.email}`}>
               <Icon name="user" size={13} />
               {task.isCompleted ? 'Rezolvat de' : 'Acum la'}: {holder.displayName}
+            </span>
+          )}
+          {takeover && (
+            <span className="chip takeover" title={takeover.title}>
+              <Icon name="forward" size={13} />
+              {takeover.label}
             </span>
           )}
           {task.attachments.length > 0 && (

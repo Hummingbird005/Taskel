@@ -316,6 +316,7 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .chip.person { color: var(--text); }
+.chip.takeover { color: var(--text); border-style: dashed; }
 .chip.priority-high { color: var(--danger); border-color: var(--danger); }
 .chip.overdue { background: var(--danger); border-color: var(--danger); color: var(--bg); font-weight: 500; }
 .chip.reply, .chip.waiting { color: var(--warn); border-color: var(--warn); }

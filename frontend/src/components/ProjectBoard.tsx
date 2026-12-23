@@ -4,6 +4,7 @@ import type { TaskItem } from '../api/tasks'
 import { avatar } from '../lib/avatar'
 import { formatDueDate } from '../lib/dates'
 import { isOverdue } from '../lib/taskViews'
+import { takeoverMark } from '../lib/takeover'
 import Icon from './Icon'
 
 export type ProjectBoardGrouping = 'state' | 'milestone'
@@ -173,6 +174,7 @@ function Card({ task, today, showMilestone, draggable, dragging, onDragStart, on
   const holder = task.assignee ?? (task.group ? null : task.createdBy)
   const badge = holder ? avatar({ id: holder.id, name: holder.displayName }) : null
   const overdue = !task.isCompleted && isOverdue(task, today)
+  const takeover = takeoverMark(task)
   const priority = PRIORITY[task.priority]
   return (
     <li
@@ -204,6 +206,11 @@ function Card({ task, today, showMilestone, draggable, dragging, onDragStart, on
             </span>
           )}
           {!holder && task.group && <span className="board-lozenge">{task.group.name}</span>}
+          {takeover && (
+            <span className="board-lozenge" title={takeover.title}>
+              {takeover.label}
+            </span>
+          )}
         </span>
         {task.priority !== 'medium' && (
           <span className={`board-priority ${task.priority}`} title={priority.label}>

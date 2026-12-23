@@ -172,6 +172,10 @@ project tasks they hold `ReassignFromId` (so they appear in the department's **D
 move) and adds `task_revocations`. `TeamController.WhyGone` words the history step: still in the task's department, the
 person "a ieșit din proiectul …". `ProjectsController.Replace` moves the person's place and their open project tasks
 (held, created, or waiting with `ReassignFromId`) to the new one in a single save, then revokes them from the old one.
+Both it and `TeamController.Reassign` call `TaskResponse.MarkTakenOver`, which sets `tasks.TakenOverFromId`,
+`TakenOverAt` and `TakenOverHow` on the tasks whose holder changed; they are never cleared, so the mark
+(`TaskResponse.TakenOver`, drawn by `lib/takeover.ts`, hidden when the task is back with that person) stays on done
+tasks and in the report. Queries that answer with tasks include `TakenOverFrom`.
 
 **Workload by project.** `TeamController.GetProjects` loads the projects the department's people are in (plus the
 caller's own), then their tasks in one query, and computes the figures in memory: a project's people, creator and

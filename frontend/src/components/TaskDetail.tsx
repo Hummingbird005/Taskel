@@ -13,6 +13,7 @@ import { isOverdue } from '../lib/taskViews'
 import { validateNotes } from '../lib/validation'
 import DistributeTask from './DistributeTask'
 import ForwardTask from './ForwardTask'
+import { takeoverMark } from '../lib/takeover'
 import Icon from './Icon'
 import ReplyBox from './ReplyBox'
 import RescheduleForm from './RescheduleForm'
@@ -477,6 +478,7 @@ function MailFacts({
   onProjectClick?: (project: ProjectSummary) => void
 }) {
   const overdue = isOverdue(task, today)
+  const takeover = takeoverMark(task)
   const due =
     task.startDate && task.dueDate && task.startDate !== task.dueDate
       ? `Interval ${formatRange(task.startDate, task.dueDate)}`
@@ -546,6 +548,12 @@ function MailFacts({
         ),
       )}
       <span className="mail-facts-people">{people}</span>
+      {takeover && (
+        <span className="chip takeover" title={takeover.title}>
+          <Icon name="forward" size={13} />
+          {takeover.label}
+        </span>
+      )}
     </div>
   )
 }

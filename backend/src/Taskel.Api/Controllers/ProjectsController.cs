@@ -157,7 +157,7 @@ public class ProjectsController(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         var fromName = from.DisplayName ?? from.Email;
         var toName = to.DisplayName ?? to.Email;
-        var tasks = await db.Tasks.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project).Include(t => t.Milestone)
+        var tasks = await db.Tasks.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
             .Where(t => t.ProjectId == id && !t.IsCompleted
                         && (t.AssigneeId == from.Id || t.UserId == from.Id || t.ReassignFromId == from.Id))
             .ToListAsync(ct);
@@ -183,6 +183,7 @@ public class ProjectsController(
                 if (task.AssigneeId == task.UserId) task.AssigneeId = null;
                 task.ReassignFromId = null;
                 task.ReassignSince = null;
+                TaskResponse.MarkTakenOver(task, from.Id, DateTime.UtcNow, TakeoverKind.ProjectReplacement);
                 received.Add(task);
             }
             steps.Add(holds && wasCreator

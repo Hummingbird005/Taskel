@@ -546,6 +546,11 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
 - **Replaced.** `POST /api/projects/{id}/replace` puts the new person in the other's place (as lead, or a member by
   name) and gives them everything still open that the other held, created or left waiting in **De realocat** in the
   project. Each task gets a step in its history (`Reassigned` or `CreatorChanged`), and the new person an email.
+- **Marked as taken over.** A task taken from its holder, by replacing them in the project or from **De realocat**,
+  keeps who had it, when and how (`takenOver: {from, at, how}` on the task, `how` being `projectReplacement` or
+  `reassigned`). Lists, the inbox, the project board and the task's header show **Preluat de la …**, also once it is
+  done; the project report has *Preluat de la* and *Preluat pe* columns. A task only its creator changed for is not
+  marked, since who works on it stays the same; the latest takeover wins.
 
 ### Workload by project
 
@@ -582,7 +587,8 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   /api/tasks/{id}/project`); a distributed copy keeps the original's.
 - **Report.** `GET /api/projects/{id}/export` gives every task of the project the caller lists (completed ones of any
   age included; a manager outside the project gets their department's part): title, milestone, state, holder, group,
-  creator, department, priority, start, due date, overdue, created and completed dates, tags and the answer. `xlsx`
+  creator, department, priority, start, due date, overdue, created and completed dates, tags, the answer, and who it
+  was taken over from and when. `xlsx`
   adds an *Etape* sheet with each milestone's counts and progress, as numbers. The workbook is written without a
   library (`Services/Spreadsheet.cs`); every cell is text, so nothing in a task becomes a formula. CSV is UTF-8 with a
   BOM and `;` between cells, as Excel opens it in Romania, and a cell that starts like a formula gets a leading `'`.
@@ -758,7 +764,8 @@ The manager gives the tasks to someone in the department, one or several at a ti
 (`POST /api/team/reassign`; administrators may give them to anyone), or puts those taken from a group back in the
 group (**Înapoi în grup**). A task that was the person's own becomes the new holder's entirely: they are its creator
 too, and so of the copies distributed from it. The task's history records who gave it, from whom and to whom, and
-the new holder (or the group) is emailed.
+the new holder (or the group) is emailed. The task keeps a **Preluat de la …** mark with the person's name (see
+[People leaving a project](#people-leaving-a-project)).
 
 What the person created and others hold (tasks assigned to someone, given to a group, distributed copies) stays with
 those people, but the answer would reach nobody: these tasks wait in the same tab, under **Au nevoie de un nou

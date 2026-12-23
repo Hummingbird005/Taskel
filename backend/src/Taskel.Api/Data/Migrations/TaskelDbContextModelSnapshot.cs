@@ -554,6 +554,15 @@ namespace Taskel.Api.Data.Migrations
                         .HasColumnType("text[]")
                         .HasDefaultValueSql("'{}'");
 
+                    b.Property<DateTime?>("TakenOverAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TakenOverFromId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("TakenOverHow")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -588,6 +597,8 @@ namespace Taskel.Api.Data.Migrations
 
                     b.HasIndex("ReassignFromId")
                         .HasFilter("\"ReassignFromId\" IS NOT NULL");
+
+                    b.HasIndex("TakenOverFromId");
 
                     b.HasIndex("UserId", "CreatedAt");
 
@@ -969,6 +980,11 @@ namespace Taskel.Api.Data.Migrations
                         .HasForeignKey("ReassignFromId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Taskel.Api.Models.User", "TakenOverFrom")
+                        .WithMany()
+                        .HasForeignKey("TakenOverFromId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Taskel.Api.Models.User", "Owner")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -988,6 +1004,8 @@ namespace Taskel.Api.Data.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("ReassignFrom");
+
+                    b.Navigation("TakenOverFrom");
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.TaskMessage", b =>
