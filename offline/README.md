@@ -9,6 +9,7 @@ themselves (see the end).
 | `npm/` | An npm cache with every package of `frontend/package-lock.json`, including the native parts for **Linux and Windows (x64)** (81 MB) |
 | `NuGet.Config` | Makes `dotnet` restore from `nuget/` only |
 | `windows/web.config` | The IIS configuration for running Taskel on Windows |
+| `video/Taskel-prezentare-manageri.mp4` | The presentation for managers, in Romanian with subtitles (1:54, Full HD, 28 MB), to show without the internet. Its data is fictional; nothing in the build uses it |
 | `actualizeaza-pachete.sh` | Refills `nuget/` and `npm/` after a dependency changes |
 
 The CI job **offline** restores the solution and the interface from this folder alone, into empty caches, for

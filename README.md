@@ -149,7 +149,7 @@ Taskel/
 ├── frontend/                    # React + Vite + TypeScript
 ├── integrations/outlook/        # Outlook macro: turn emails into tasks
 ├── deploy/keycloak/             # Development Keycloak realm (docker compose profile "keycloak")
-├── offline/                     # Every NuGet and npm package, to build without the internet; IIS web.config
+├── offline/                     # Every NuGet and npm package, to build without the internet; IIS web.config; presentation video
 ├── docs/                        # Developer guide, demo accounts, Keycloak setup, screenshots
 └── .github/workflows/ci.yml     # Build + test both projects
 ```
