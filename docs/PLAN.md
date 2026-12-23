@@ -267,11 +267,11 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 
 - Steps of a project with due dates; tasks linked to a milestone; progress by milestone.
 
-## PR 25 · Project board and export (ideas d, g) (branch feature/project-board)
+## PR 25 · Project board and export (ideas d, g) (done: #58)
 
 - A Kanban board of a project, like the team's; the project report as Excel and CSV.
 
-## PR 26 · Project files (idea e)
+## PR 26 · Project files (idea e) (branch feature/project-files)
 
 - Documents shared by the whole project, not attached to a task; the same storage and limits as task attachments.
 

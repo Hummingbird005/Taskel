@@ -193,6 +193,13 @@ only in a project's view. `TasksController.ExportProject` reads the tasks throug
 the list, then `ProjectReport` turns them into sheets and `Spreadsheet` into an `.xlsx` (a zip of SpreadsheetML parts,
 inline strings only, numbers where a sheet asks for them) or a CSV.
 
+**Project files.** `project_files` (cascade with the project; `UploadedById` set null). The endpoints live in
+`AttachmentsController` next to the task ones and share its streamed upload (`ReceiveAsync`); `ProjectAccessAsync`
+decides reading (`ProjectPeople.TaskScopeAsync`), adding and removing. `TaskAttachment` and `ProjectFile` both implement
+`IStoredFile`, which is all `AttachmentDownload` needs. `ProjectsController.Delete` removes the files from disk after the
+rows. In the frontend `ProjectFiles` is a section of the project page; `uploadFile` in `api/attachments.ts` is the one
+XMLHttpRequest upload with progress.
+
 **Leaving.** `User.LeftAt` marks someone who left (`AdminController.Leave`, then `DepartmentMoves.LeaveAsync`, which
 shares the move's steps, leaves every group and deletes the API tokens). Sign-in checks it (local, AD, Keycloak);
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the

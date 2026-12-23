@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Taskel.Api.Attachments;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
 using Taskel.Api.Models;
@@ -17,7 +18,8 @@ namespace Taskel.Api.Controllers;
 [Authorize]
 [Route("api/[controller]")]
 public class ProjectsController(
-    TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, TaskNotifier notifier, ILogger<ProjectsController> logger) : ControllerBase
+    TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, TaskNotifier notifier, AttachmentStore store,
+    ILogger<ProjectsController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ProjectListItem>>> GetAll([FromQuery] ProjectFilter status, CancellationToken ct)
@@ -230,8 +232,11 @@ public class ProjectsController(
         if (project is null || !await Visible(me.Value).AnyAsync(p => p.Id == id, ct)) return NotFound();
         if (!CanManage(project, me.Value)) return CannotManage();
 
+        var files = await db.ProjectFiles.Where(f => f.ProjectId == id).Select(f => f.StoredName).ToListAsync(ct);
         db.Projects.Remove(project);
         await db.SaveChangesAsync(ct);
+        // The rows went with the project; their content goes from disk.
+        foreach (var file in files) store.Delete(file);
         logger.LogInformation("{User} deleted project {Project}", me.Value.User.Id, project.Id);
         return NoContent();
     }

@@ -1,4 +1,5 @@
 import { API_BASE, request } from './client'
+import { uploadFile, type Attachment } from './attachments'
 import type { GroupSummary } from './groups'
 import type { UserSummary } from './users'
 
@@ -78,6 +79,27 @@ export interface SaveProject {
 }
 
 export type ProjectFilter = 'active' | 'closed' | 'all'
+
+/** A document of the whole project, not of one of its tasks. */
+export interface ProjectFile extends Attachment {
+  /** Whether the user may remove it: whoever added it, or whoever manages the project. */
+  canDelete: boolean
+}
+
+export interface ProjectFiles {
+  files: ProjectFile[]
+  /** Whether the user may add files: the project's people and whoever manages it, while it is active. */
+  canAdd: boolean
+  maxFiles: number
+}
+
+export const projectFilesApi = {
+  list: (projectId: string) => request<ProjectFiles>(`/projects/${projectId}/files`),
+  downloadUrl: (projectId: string, id: string) => `${API_BASE}/projects/${projectId}/files/${id}`,
+  upload: (projectId: string, file: File, onProgress?: (fraction: number) => void) =>
+    uploadFile<ProjectFile>(`${API_BASE}/projects/${projectId}/files`, file, onProgress),
+  remove: (projectId: string, id: string) => request<void>(`/projects/${projectId}/files/${id}`, { method: 'DELETE' }),
+}
 
 export const projectsApi = {
   list: (status: ProjectFilter = 'all') => request<ProjectListItem[]>(`/projects?status=${status}`),

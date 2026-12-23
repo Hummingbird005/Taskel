@@ -23,6 +23,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<TaskRead> TaskReads => Set<TaskRead>();
     public DbSet<TaskRevocation> TaskRevocations => Set<TaskRevocation>();
     public DbSet<TaskAttachment> Attachments => Set<TaskAttachment>();
+    public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<IntegrationSetting> IntegrationSettings => Set<IntegrationSetting>();
     public DbSet<DirectorySyncRun> DirectorySyncRuns => Set<DirectorySyncRun>();
@@ -114,6 +115,19 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             milestone.Property(m => m.Name).HasMaxLength(ProjectMilestone.MaxNameLength).IsRequired();
             milestone.HasIndex(m => m.ProjectId);
             milestone.HasOne<Project>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProjectFile>(file =>
+        {
+            file.ToTable("project_files");
+            file.HasKey(f => f.Id);
+            file.Property(f => f.Id).ValueGeneratedNever();
+            file.Property(f => f.FileName).HasMaxLength(255).IsRequired();
+            file.Property(f => f.ContentType).HasMaxLength(100).IsRequired();
+            file.Property(f => f.StoredName).HasMaxLength(32).IsRequired();
+            file.HasIndex(f => f.ProjectId);
+            file.HasOne<Project>().WithMany().HasForeignKey(f => f.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            file.HasOne(f => f.UploadedBy).WithMany().HasForeignKey(f => f.UploadedById).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ProjectMember>(member =>

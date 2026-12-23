@@ -4,6 +4,14 @@ using Taskel.Api.Models;
 
 namespace Taskel.Api.Attachments;
 
+/// <summary>A file kept by <see cref="AttachmentStore"/>: a task's attachment or a project's document.</summary>
+public interface IStoredFile
+{
+    Guid Id { get; }
+    string FileName { get; }
+    string StoredName { get; }
+}
+
 public static class AttachmentDownload
 {
     /// <summary>
@@ -11,7 +19,7 @@ public static class AttachmentDownload
     /// an uploaded page or script as part of Taskel; or, with <paramref name="view"/>, a PDF or a picture to be shown
     /// (<see cref="PreviewType"/>).
     /// </summary>
-    public static async Task<IActionResult> SendAsync(ControllerBase controller, AttachmentStore store, TaskAttachment attachment,
+    public static async Task<IActionResult> SendAsync(ControllerBase controller, AttachmentStore store, IStoredFile attachment,
         ILogger logger, bool view, CancellationToken ct)
     {
         var content = store.Open(attachment.StoredName);
@@ -31,7 +39,7 @@ public static class AttachmentDownload
     /// Sends a PDF or a picture to be shown in the browser rather than saved, with the type its content proves.
     /// Any other file is refused with 415: it can still be downloaded.
     /// </summary>
-    private static async Task<IActionResult> ViewAsync(ControllerBase controller, Stream content, TaskAttachment attachment, CancellationToken ct)
+    private static async Task<IActionResult> ViewAsync(ControllerBase controller, Stream content, IStoredFile attachment, CancellationToken ct)
     {
         var type = await PreviewType.OfAsync(content, ct);
         if (type is null)

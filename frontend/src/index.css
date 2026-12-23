@@ -2063,3 +2063,8 @@ dialog::backdrop { background: rgb(11 11 12 / 0.6); }
 .project-board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s3); font-size: 13px; }
 .project-export { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s3); margin: 0 0 var(--s3); color: var(--muted); font-size: 13px; }
 .project-export a { font-weight: 600; }
+
+/* A project's documents, under its milestones: the task files' list. */
+.project-files { display: flex; flex-direction: column; gap: var(--s2); }
+.project-files .attachment-list { margin-top: 0; }
+@media (max-width: 640px) { .project-file-date { display: none; } }
