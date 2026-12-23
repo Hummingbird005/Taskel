@@ -38,14 +38,19 @@ export const attachmentsApi = {
   /** The same file shown rather than saved: PDF files and pictures only, recognised by the server from their content. */
   viewUrl: (downloadUrl: string) => `${downloadUrl}?view=true`,
   remove: (taskId: string, id: string) => request<void>(`/tasks/${taskId}/attachments/${id}`, { method: 'DELETE' }),
-  /**
-   * Uploads one file. Uses XMLHttpRequest rather than fetch because it reports progress, which
-   * matters for files of tens of megabytes.
-   */
+  /** Uploads one file to a task. */
   upload: (taskId: string, file: File, onProgress?: (fraction: number) => void) =>
-    new Promise<Attachment>((resolve, reject) => {
+    uploadFile<Attachment>(`${API_BASE}/tasks/${taskId}/attachments`, file, onProgress),
+}
+
+/**
+ * Sends one file as multipart/form-data, in a part named "file". Uses XMLHttpRequest rather than fetch because it
+ * reports progress, which matters for files of tens of megabytes.
+ */
+export function uploadFile<T>(url: string, file: File, onProgress?: (fraction: number) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${API_BASE}/tasks/${taskId}/attachments`)
+      xhr.open('POST', url)
       xhr.withCredentials = true
       xhr.responseType = 'text'
       xhr.upload.onprogress = (event) => {
@@ -54,7 +59,7 @@ export const attachmentsApi = {
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            resolve(JSON.parse(xhr.responseText) as Attachment)
+            resolve(JSON.parse(xhr.responseText) as T)
           } catch {
             reject(new ApiError(xhr.status, 'Unreadable response'))
           }
@@ -75,7 +80,7 @@ export const attachmentsApi = {
       const form = new FormData()
       form.append('file', file, file.name)
       xhr.send(form)
-    }),
+    })
 }
 
 /** What to tell the user when an upload failed. */

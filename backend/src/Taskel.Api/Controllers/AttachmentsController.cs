@@ -18,7 +18,8 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api")]
-public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, AttachmentStore store, ILogger<AttachmentsController> logger)
+public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, AttachmentStore store, CurrentUser currentUser,
+    ProjectPeople projects, ILogger<AttachmentsController> logger)
     : ControllerBase
 {
     /// <summary>Room for the multipart boundaries and headers around the file itself.</summary>
@@ -108,7 +109,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
 
     /// <summary>Reads the part named "file" and writes it to disk; on failure, nothing is left behind.</summary>
     private async Task<(ReceivedFile? File, ActionResult? Failure)> ReceiveAsync(
-        Guid taskId, string boundary, long limit, CancellationToken ct)
+        Guid ownerId, string boundary, long limit, CancellationToken ct)
     {
         try
         {
@@ -142,7 +143,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or BadHttpRequestException)
         {
-            if (ex is IOException) logger.LogWarning(ex, "An upload to task {TaskId} was cut short", taskId);
+            if (ex is IOException) logger.LogWarning(ex, "An upload to task or project {OwnerId} was cut short", ownerId);
             return (null, Problem(statusCode: StatusCodes.Status400BadRequest, title: "The upload was incomplete or malformed."));
         }
     }
@@ -193,6 +194,122 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         // Distributed copies share their files with the task they came from: a file goes when nobody lists it.
         if (!await db.Attachments.AnyAsync(a => a.StoredName == attachment.StoredName, ct)) store.Delete(attachment.StoredName);
         return NoContent();
+    }
+
+    /// <summary>
+    /// A project's documents (idea e), for whoever lists its tasks: its people, whoever created it, administrators and
+    /// the managers who see it through their department.
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/files")]
+    public async Task<ActionResult<ProjectFilesResponse>> ProjectFiles(Guid projectId, CancellationToken ct)
+    {
+        if (await ProjectAccessAsync(projectId, ct) is not { } access) return NotFound();
+        var files = await db.ProjectFiles.AsNoTracking().Include(f => f.UploadedBy)
+            .Where(f => f.ProjectId == projectId).OrderByDescending(f => f.UploadedAt).ToListAsync(ct);
+        return Ok(new ProjectFilesResponse(
+            [.. files.Select(f => ProjectFileResponse.From(f, access.CanDelete(f)))], access.CanAdd, ProjectFile.MaxPerProject));
+    }
+
+    /// <summary>
+    /// Adds a document to a project, sent like a task's file (<c>multipart/form-data</c>, a part named <c>file</c>). For
+    /// the project's people and whoever manages it, while it is active.
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/files")]
+    [StreamedUpload]
+    public async Task<ActionResult<ProjectFileResponse>> UploadToProject(Guid projectId, CancellationToken ct)
+    {
+        if (await ProjectAccessAsync(projectId, ct) is not { } access) return NotFound();
+        if (!access.CanAdd)
+        {
+            return Problem(statusCode: access.Closed ? StatusCodes.Status409Conflict : StatusCodes.Status403Forbidden,
+                title: access.Closed ? "The project is closed: reopen it to add files." : "Only the project's people can add files to it.");
+        }
+        if (await db.ProjectFiles.CountAsync(f => f.ProjectId == projectId, ct) >= ProjectFile.MaxPerProject)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: $"A project can have at most {ProjectFile.MaxPerProject} files.");
+        if (MultipartBoundary() is not { } boundary)
+        {
+            return Problem(statusCode: StatusCodes.Status415UnsupportedMediaType,
+                title: "Send the file as multipart/form-data, in a part named \"file\".");
+        }
+
+        var limit = await store.GetMaxFileSizeBytesAsync(ct);
+        if (HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodySize)
+            bodySize.MaxRequestBodySize = limit + EnvelopeAllowance;
+        if (Request.ContentLength > limit + EnvelopeAllowance) return TooLarge(limit);
+
+        var (received, failure) = await ReceiveAsync(projectId, boundary, limit, ct);
+        if (received is null) return failure!;
+
+        var file = new ProjectFile
+        {
+            ProjectId = projectId,
+            FileName = received.FileName,
+            ContentType = received.ContentType,
+            Size = received.Size,
+            StoredName = received.StoredName,
+            UploadedById = access.Me.Id
+        };
+        try
+        {
+            db.ProjectFiles.Add(file);
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            store.Delete(received.StoredName);
+            throw;
+        }
+        await db.Entry(file).Reference(f => f.UploadedBy).LoadAsync(ct);
+        return CreatedAtAction(nameof(DownloadProjectFile), new { projectId, id = file.Id }, ProjectFileResponse.From(file, true));
+    }
+
+    /// <summary>Downloads a project's document or, with <c>view=true</c>, shows a PDF or a picture.</summary>
+    [HttpGet("projects/{projectId:guid}/files/{id:guid}")]
+    public async Task<IActionResult> DownloadProjectFile(Guid projectId, Guid id, [FromQuery] bool view, CancellationToken ct)
+    {
+        if (await ProjectAccessAsync(projectId, ct) is null) return NotFound();
+        var file = await db.ProjectFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && f.ProjectId == projectId, ct);
+        if (file is null) return NotFound();
+        return await AttachmentDownload.SendAsync(this, store, file, logger, view, ct);
+    }
+
+    /// <summary>Removes a project's document: whoever added it, or whoever manages the project, while it is active.</summary>
+    [HttpDelete("projects/{projectId:guid}/files/{id:guid}")]
+    public async Task<IActionResult> DeleteProjectFile(Guid projectId, Guid id, CancellationToken ct)
+    {
+        if (await ProjectAccessAsync(projectId, ct) is not { } access) return NotFound();
+        var file = await db.ProjectFiles.FirstOrDefaultAsync(f => f.Id == id && f.ProjectId == projectId, ct);
+        if (file is null) return NotFound();
+        if (!access.CanDelete(file))
+        {
+            return Problem(statusCode: access.Closed ? StatusCodes.Status409Conflict : StatusCodes.Status403Forbidden,
+                title: access.Closed
+                    ? "The project is closed: reopen it to remove files."
+                    : "Only whoever added a file, or whoever manages the project, can remove it.");
+        }
+        db.ProjectFiles.Remove(file);
+        await db.SaveChangesAsync(ct);
+        store.Delete(file.StoredName);
+        return NoContent();
+    }
+
+    /// <summary>What the caller may do with a project's files.</summary>
+    private sealed record ProjectFileAccess(User Me, bool Closed, bool Manages, bool IsPerson)
+    {
+        public bool CanAdd => !Closed && (Manages || IsPerson);
+        public bool CanDelete(ProjectFile file) => !Closed && (Manages || (IsPerson && file.UploadedById == Me.Id));
+    }
+
+    /// <summary>Null when the caller may not see the project's files (or it does not exist).</summary>
+    private async Task<ProjectFileAccess?> ProjectAccessAsync(Guid projectId, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return null;
+        if (await projects.TaskScopeAsync(projectId, me.Value.User, me.Value.Role, ct) is null) return null;
+        var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
+        return new ProjectFileAccess(me.Value.User, project.Status == ProjectStatus.Closed,
+            ProjectPeople.CanManage(project, me.Value.User, me.Value.Role),
+            await projects.IsPersonAsync(projectId, me.Value.User.Id, ct));
     }
 
     private ObjectResult TooLarge(long limit) =>

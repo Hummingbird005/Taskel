@@ -254,6 +254,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/projects/{id}/close`, `/reopen` | lead | A closed project takes no new tasks; everything in it stays |
 | POST   | `/api/projects/{id}/milestones` | lead | Adds a milestone `{name, dueDate}`; `PUT`/`DELETE` `/milestones/{milestoneId}` change or delete one |
 | GET    | `/api/projects/{id}/export` | as the project's tasks | The project's report: `?format=xlsx` (default; tasks and milestones) or `csv` |
+| GET    | `/api/projects/{id}/files` | as the project's tasks | The project's documents `{files, canAdd, maxFiles}`; `POST` adds one (multipart, part `file`), `GET`/`DELETE` `/files/{fileId}` download (`?view=true` shows a PDF or picture) or remove one |
 | POST   | `/api/projects/{id}/replace` | lead | `{fromId, toId, note}`: the new person takes the other's place and their open tasks in the project |
 | DELETE | `/api/projects/{id}` | lead | Delete a project                              |
 | GET    | `/api/tasks`         | ✓    | List the tasks you can see: open, and completed in the last 30 days |
@@ -576,7 +577,16 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   library (`Services/Spreadsheet.cs`); every cell is text, so nothing in a task becomes a formula. CSV is UTF-8 with a
   BOM and `;` between cells, as Excel opens it in Romania, and a cell that starts like a formula gets a leading `'`.
 
-Files and emails follow in PRs 26–27 (`docs/PLAN.md`).
+### Project files
+
+- **Documents of the whole project** (a brief, contracts, presentations), not of one task. Whoever lists the
+  project's tasks reads them, a manager who sees it through their department included. Its people and whoever
+  manages it add them; whoever added a file, or manages the project, removes it. A closed project keeps its files
+  and takes no changes (409).
+- Stored like task attachments (`AttachmentStore`), with the same size limit; at most 100 per project. Downloads and
+  previews go through the same `AttachmentDownload` (`IStoredFile`). Deleting the project deletes its files.
+
+Emails follow in PR 27 (`docs/PLAN.md`).
 
 ## Groups and forwarding
 

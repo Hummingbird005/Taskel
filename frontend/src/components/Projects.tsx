@@ -10,6 +10,7 @@ import { forgetProject } from '../lib/projectPeople'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { countLabel, tasksLabel } from '../lib/text'
 import Icon from './Icon'
+import ProjectFiles from './ProjectFiles'
 import TargetPicker from './TargetPicker'
 import Banner from './ui/Banner'
 import Button from './ui/Button'
@@ -371,6 +372,8 @@ function ProjectView({ id, notice: initialNotice, onBack, onEdit, onChanged, onO
         }}
         onSessionExpired={onSessionExpired}
       />
+
+      <ProjectFiles projectId={project.id} onSessionExpired={onSessionExpired} />
 
       <section className="project-people" aria-label="Oamenii proiectului">
         <div>
