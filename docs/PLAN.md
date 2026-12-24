@@ -281,7 +281,8 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 
 ## Audit log
 
-Who did what, to what, when and from where. Decisions: entries are kept 12 months, which an administrator can change;
+Who did what, to what, when and from where. Decisions: entries are kept 12 months, which an administrator can change to
+any number of months or years, or to never deleting them;
 only administrators see the log; opening a task is not recorded. Passwords, tokens, other secrets and the text of
 tasks and messages never reach it.
 
@@ -290,15 +291,16 @@ tasks and messages never reach it.
 - Table `audit_log`, written in the same save as the change it records: sign-ins (successful, failed, refused) and
   sign-outs, accounts, settings, directory syncs and Keycloak imports, API tokens.
 
-### PR 29 · The Jurnal page
+### PR 29 · The Jurnal page (done: #72)
 
 - For administrators: filters by person, action and period, search, the values before and after; export as Excel and
   CSV, itself recorded.
 
 ### PR 30 · The rest, and the clean-up
 
-- Files, exports, projects, groups, reassignments, deleted tasks; entries older than the retention period are deleted
-  automatically.
+- Files (added, downloaded, opened, deleted), project exports, projects, groups, reassignments, deleted tasks.
+- Entries older than the retention period are deleted once a day; the deletion is itself recorded.
+- A deleted task is told by its creator, holder, project and date, never by its title: a title is text of the task.
 
 ## For every PR
 

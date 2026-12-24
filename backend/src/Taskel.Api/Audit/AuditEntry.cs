@@ -35,8 +35,28 @@ public static class AuditActions
     public const string KeycloakImported = "keycloak.imported";
     public const string TokenCreated = "token.created";
     public const string TokenRevoked = "token.revoked";
+    public const string FileAdded = "file.added";
+    public const string FileDownloaded = "file.downloaded";
+    /// <summary>A PDF or a picture shown in Taskel, without being saved.</summary>
+    public const string FileOpened = "file.opened";
+    public const string FileDeleted = "file.deleted";
+    public const string ProjectCreated = "project.created";
+    public const string ProjectUpdated = "project.updated";
+    public const string ProjectClosed = "project.closed";
+    public const string ProjectReopened = "project.reopened";
+    public const string ProjectMemberReplaced = "project.member-replaced";
+    public const string ProjectDeleted = "project.deleted";
+    public const string ProjectExported = "project.exported";
+    public const string GroupCreated = "group.created";
+    public const string GroupUpdated = "group.updated";
+    public const string GroupDeleted = "group.deleted";
+    public const string TasksReassigned = "task.reassigned";
+    public const string TaskCreatorChanged = "task.creator-changed";
+    public const string TaskDeleted = "task.deleted";
     /// <summary>The log itself was exported.</summary>
     public const string LogExported = "audit.exported";
+    /// <summary>Entries older than the retention period were deleted (<see cref="AuditRetention"/>).</summary>
+    public const string LogCleaned = "audit.cleaned";
 }
 
 public static class AuditTargets
@@ -44,6 +64,11 @@ public static class AuditTargets
     public const string Account = "account";
     public const string Settings = "settings";
     public const string Token = "token";
+    public const string File = "file";
+    public const string Project = "project";
+    public const string Group = "group";
+    /// <summary>Tasks are never named: a title is text of the task.</summary>
+    public const string Task = "task";
     public const string Log = "audit-log";
 }
 
@@ -56,8 +81,9 @@ public static class AuditVia
 }
 
 /// <summary>
-/// One line of the audit log. Written once, in the same save as what it records, and never changed or deleted by the
-/// application (<see cref="AuditTrail"/>). Ids are plain values, not foreign keys, and names are copied, so an entry
+/// One line of the audit log. Written once, in the same save as what it records, and never changed by the application
+/// (<see cref="AuditTrail"/>), which deletes it only when it is older than the retention period
+/// (<see cref="AuditRetention"/>). Ids are plain values, not foreign keys, and names are copied, so an entry
 /// stays readable whatever happens to the account. Never holds a password, a token, another secret, or the text of
 /// a task or message.
 /// </summary>
@@ -94,7 +120,7 @@ public class AuditEntry
     public string SearchText { get; private set; } = string.Empty;
 }
 
-/// <summary>One changed value. For a secret, neither value is given: only that it was changed or removed.</summary>
+/// <summary>One changed value. For a secret, or a text of its own such as a description, neither value is given: only that it was changed or removed.</summary>
 /// <param name="Secret">"changed" or "removed" for a secret, otherwise null.</param>
 public record AuditChange(string Field, string? From = null, string? To = null, string? Secret = null)
 {

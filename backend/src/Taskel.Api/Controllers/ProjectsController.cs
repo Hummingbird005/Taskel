@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Taskel.Api.Audit;
 using Taskel.Api.Attachments;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
@@ -198,6 +199,11 @@ public class ProjectsController(
                 Text = note is null ? steps[0] : $"{steps[0]}\nMesaj: {note}"
             });
         }
+        db.Audit.Add(AuditActions.ProjectMemberReplaced, targetType: AuditTargets.Project, targetId: id, targetName: project.Name, changes:
+        [
+            new AuditChange("member", AuditTrail.NameOf(from), AuditTrail.NameOf(to)),
+            new AuditChange("tasks", To: tasks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        ]);
         await db.SaveChangesAsync(ct);
 
         var ids = tasks.Select(t => t.Id).ToList();

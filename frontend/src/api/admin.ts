@@ -27,7 +27,17 @@ export interface AttachmentSettings {
   maxConfigurableMb: number
 }
 
+export interface AuditSettings {
+  /** For how many months the audit log is kept; null when nothing is ever deleted. */
+  keepMonths: number | null
+  defaultKeepMonths: number
+  maxKeepMonths: number
+}
+
 export const adminApi = {
+  auditSettings: () => request<AuditSettings>('/admin/settings/audit'),
+  saveAuditSettings: (keepMonths: number | null) =>
+    request<AuditSettings>('/admin/settings/audit', { method: 'PUT', body: JSON.stringify({ keepMonths }) }),
   attachmentSettings: () => request<AttachmentSettings>('/admin/settings/attachments'),
   saveAttachmentSettings: (maxFileSizeMb: number) =>
     request<AttachmentSettings>('/admin/settings/attachments', { method: 'PUT', body: JSON.stringify({ maxFileSizeMb }) }),

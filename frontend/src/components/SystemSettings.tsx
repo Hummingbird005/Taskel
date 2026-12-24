@@ -1,4 +1,5 @@
 import AttachmentSettingsPanel from './AttachmentSettingsPanel'
+import AuditSettingsPanel from './AuditSettingsPanel'
 import DirectorySettingsPanel from './settings/DirectorySettingsPanel'
 import EmailSettingsPanel from './settings/EmailSettingsPanel'
 import KeycloakSettingsPanel from './settings/KeycloakSettingsPanel'
@@ -10,8 +11,8 @@ interface Props {
 }
 
 /**
- * The administrator's server settings: the mail server, Active Directory, Keycloak and the
- * attachment limit. What is saved here replaces the server configuration and applies at once.
+ * The administrator's server settings: the mail server, Active Directory, Keycloak, the
+ * attachment limit and how long the audit log is kept. What is saved here replaces the server configuration and applies at once.
  */
 export default function SystemSettings({ onSessionExpired, onAttachmentLimitChanged }: Props) {
   return (
@@ -24,6 +25,7 @@ export default function SystemSettings({ onSessionExpired, onAttachmentLimitChan
       <DirectorySettingsPanel onSessionExpired={onSessionExpired} />
       <KeycloakSettingsPanel onSessionExpired={onSessionExpired} />
       <AttachmentSettingsPanel onSessionExpired={onSessionExpired} onChanged={onAttachmentLimitChanged} />
+      <AuditSettingsPanel onSessionExpired={onSessionExpired} />
     </div>
   )
 }

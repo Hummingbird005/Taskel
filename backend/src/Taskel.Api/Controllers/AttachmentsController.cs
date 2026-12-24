@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using Taskel.Api.Attachments;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
 using Taskel.Api.Services;
@@ -71,6 +72,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         try
         {
             db.Attachments.Add(attachment);
+            db.Audit.AddFile(AuditActions.FileAdded, attachment, await db.Audit.OfTaskAsync(task.UserId, ct));
             await db.SaveChangesAsync(ct);
         }
         catch
@@ -170,9 +172,9 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
     {
         var task = await tasks.GetAsync(User.GetUserId(), taskId, ct);
         var attachment = task?.Attachments.FirstOrDefault(a => a.Id == id);
-        if (attachment is null) return NotFound();
+        if (task is null || attachment is null) return NotFound();
 
-        return await AttachmentDownload.SendAsync(this, store, attachment, logger, view, ct);
+        return await AttachmentDownload.SendAsync(this, store, attachment, db, await db.Audit.OfTaskAsync(task.UserId, ct), logger, view, ct);
     }
 
     [HttpDelete("tasks/{taskId:guid}/attachments/{id:guid}")]
@@ -190,6 +192,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         }
 
         db.Attachments.Remove(attachment);
+        db.Audit.AddFile(AuditActions.FileDeleted, attachment, await db.Audit.OfTaskAsync(task.UserId, ct));
         await db.SaveChangesAsync(ct);
         // Distributed copies share their files with the task they came from: a file goes when nobody lists it.
         if (!await db.Attachments.AnyAsync(a => a.StoredName == attachment.StoredName, ct)) store.Delete(attachment.StoredName);
@@ -252,6 +255,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         try
         {
             db.ProjectFiles.Add(file);
+            db.Audit.AddFile(AuditActions.FileAdded, file, access.Where);
             await db.SaveChangesAsync(ct);
         }
         catch
@@ -267,10 +271,10 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
     [HttpGet("projects/{projectId:guid}/files/{id:guid}")]
     public async Task<IActionResult> DownloadProjectFile(Guid projectId, Guid id, [FromQuery] bool view, CancellationToken ct)
     {
-        if (await ProjectAccessAsync(projectId, ct) is null) return NotFound();
+        if (await ProjectAccessAsync(projectId, ct) is not { } access) return NotFound();
         var file = await db.ProjectFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && f.ProjectId == projectId, ct);
         if (file is null) return NotFound();
-        return await AttachmentDownload.SendAsync(this, store, file, logger, view, ct);
+        return await AttachmentDownload.SendAsync(this, store, file, db, access.Where, logger, view, ct);
     }
 
     /// <summary>Removes a project's document: whoever added it, or whoever manages the project, while it is active.</summary>
@@ -288,14 +292,17 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
                     : "Only whoever added a file, or whoever manages the project, can remove it.");
         }
         db.ProjectFiles.Remove(file);
+        db.Audit.AddFile(AuditActions.FileDeleted, file, access.Where);
         await db.SaveChangesAsync(ct);
         store.Delete(file.StoredName);
         return NoContent();
     }
 
     /// <summary>What the caller may do with a project's files.</summary>
-    private sealed record ProjectFileAccess(User Me, bool Closed, bool Manages, bool IsPerson)
+    private sealed record ProjectFileAccess(User Me, string ProjectName, bool Closed, bool Manages, bool IsPerson)
     {
+        /// <summary>Which project the file is in, for the audit log.</summary>
+        public AuditChange Where => new("fileOfProject", To: ProjectName);
         public bool CanAdd => !Closed && (Manages || IsPerson);
         public bool CanDelete(ProjectFile file) => !Closed && (Manages || (IsPerson && file.UploadedById == Me.Id));
     }
@@ -307,7 +314,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         if (me is null) return null;
         if (await projects.TaskScopeAsync(projectId, me.Value.User, me.Value.Role, ct) is null) return null;
         var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
-        return new ProjectFileAccess(me.Value.User, project.Status == ProjectStatus.Closed,
+        return new ProjectFileAccess(me.Value.User, project.Name, project.Status == ProjectStatus.Closed,
             ProjectPeople.CanManage(project, me.Value.User, me.Value.Role),
             await projects.IsPersonAsync(projectId, me.Value.User.Id, ct));
     }
