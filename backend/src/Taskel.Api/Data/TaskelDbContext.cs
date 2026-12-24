@@ -256,6 +256,13 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             entry.Property(e => e.TargetName).HasMaxLength(AuditEntry.MaxNameLength);
             entry.Property(e => e.Changes).HasColumnType("jsonb");
             entry.Property(e => e.IpAddress).HasMaxLength(64);
+            // As for people, a separator nobody types keeps a search from matching across two values.
+            entry.Property(e => e.SearchText).HasComputedColumnSql(
+                "lower(translate(coalesce(\"ActorName\", '') || chr(1) || coalesce(\"TargetName\", '') || chr(1) || coalesce(\"IpAddress\", '')"
+                + " || chr(1) || coalesce(jsonb_path_query_array(\"Changes\", '$[*].from')::text, '')"
+                + " || chr(1) || coalesce(jsonb_path_query_array(\"Changes\", '$[*].to')::text, '')"
+                + $", '{Like.Accented}', '{Like.Plain}'))",
+                stored: true);
             // No foreign keys: an entry outlives the account it names. The log is read by time, for a person or an action.
             entry.HasIndex(e => e.At);
             entry.HasIndex(e => new { e.ActorId, e.At });

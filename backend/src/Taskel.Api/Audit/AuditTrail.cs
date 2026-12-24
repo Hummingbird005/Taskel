@@ -148,9 +148,8 @@ public sealed class AuditTrail(TaskelDbContext db, IServiceProvider? services)
         if (action is null) return null;
         var token = entry.Entity;
         var owner = await NameOfAsync(token.UserId, ct);
-        var change = action == AuditActions.TokenCreated ? new AuditChange("owner", To: owner) : new AuditChange("owner", From: owner);
         var (actor, actorId, actorName) = CurrentActor();
-        return Entry(action, AuditResult.Succeeded, null, Following, AuditTargets.Token, token.Id, token.Name, [change], actor, actorId, actorName);
+        return Entry(action, AuditResult.Succeeded, null, Following, AuditTargets.Token, token.Id, token.Name, [new AuditChange("owner", To: owner)], actor, actorId, actorName);
     }
 
     private AuditEntry Entry(string action, AuditResult result, string? reason, string? via, string? targetType, Guid? targetId,

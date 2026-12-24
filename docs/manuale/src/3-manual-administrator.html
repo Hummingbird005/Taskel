@@ -22,6 +22,7 @@
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din orice departament și modifici orice grup de aplicație.</td></tr>
   <tr><td><b class="ui">Proiecte</b></td><td>Vezi și modifici toate proiectele; dai rolul <b>Proiecte</b> celor care trebuie să creeze proiecte fără să fie manageri.</td></tr>
   <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak și limita fișierelor atașate.</td></tr>
+  <tr><td><b class="ui">Jurnal</b></td><td>Vezi cine s-a conectat și ce s-a schimbat la conturi, setări și tokenuri.</td></tr>
 </table>
 <h3>Ce nu poate face nici administratorul</h3>
 <ul>
@@ -269,6 +270,31 @@
   <li>Fișierele nu sunt scanate antivirus. PDF-urile și pozele (recunoscute după conținut, nu după nume) se pot deschide în aplicație; orice alt fișier doar se descarcă.</li>
 </ul>
 
+<h2>Jurnalul de audit</h2>
+<p>Deschide <b class="ui">Organizare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>
+<figure>
+  <img src="../../screenshots/audit-log.png" alt="Pagina Jurnal">
+  <figcaption>Pagina <b>Jurnal</b>: filtrele și înregistrările, cele mai noi primele.</figcaption>
+</figure>
+<h3>Ce se înregistrează</h3>
+<table>
+  <tr><th style="width:26%">Ce</th><th>Detalii</th></tr>
+  <tr><td>Conectări</td><td>Reușite, eșuate și refuzate, cu motivul; și deconectările. Parolele greșite de pe pagina Keycloak se găsesc doar în Keycloak.</td></tr>
+  <tr><td>Conturi</td><td>Creare, plecare, reactivare și schimbări de nume, email, rol sau departament, cu valoarea veche și cea nouă.</td></tr>
+  <tr><td>Setări</td><td>Ce câmpuri s-au schimbat în Setări sistem; sincronizările și importurile.</td></tr>
+  <tr><td>Tokenuri API</td><td>Creare și revocare.</td></tr>
+  <tr><td>Jurnal</td><td>Fiecare export al jurnalului, cu filtrele folosite.</td></tr>
+</table>
+<p>În coloana Persoană, <b>Sistem</b> înseamnă o schimbare automată, de exemplu un departament preluat din Active Directory, iar <b>Neconectat</b> o încercare de conectare nereușită.</p>
+<h3>Căutarea și exportul</h3>
+<ul>
+  <li><b class="ui">Persoană</b> arată și ce a făcut omul, și ce i s-a schimbat la cont.</li>
+  <li><b class="ui">Rezultat → Eșuate sau refuzate</b> scoate la iveală încercările de conectare nereușite.</li>
+  <li><b class="ui">Căutare</b> caută în nume, în valorile schimbate și în adresa IP. Diacriticele nu contează.</li>
+  <li><b class="ui">Excel</b> și <b class="ui">CSV</b> descarcă tot ce se potrivește cu filtrele, nu doar ce se vede pe pagină, cel mult 50.000 de înregistrări.</li>
+</ul>
+<div class="note"><strong>De știut</strong>Parolele, tokenurile și textul task-urilor nu ajung în jurnal; despre o parolă scrie doar că a fost schimbată. Când cineva încearcă un cont care nu există, numele scris nu se notează, pentru că poate fi o parolă pusă în câmpul greșit. Înregistrările nu se pot modifica sau șterge din aplicație.</div>
+
 <h2>Add-in-ul Outlook pentru toată firma</h2>
 <p>Add-in-ul Outlook pune un panou Taskel lângă email, în orice Outlook: clasic și nou pe Windows, pe web și pe Mac. Utilizatorii și-l pot adăuga singuri, dar îl poți instala tu pentru toți.</p>
 <ol class="steps">
@@ -300,6 +326,7 @@
 <ul>
   <li>După schimbarea parolei căsuței de email: actualizeaz-o în panoul de email și trimite un test.</li>
   <li>După reînnoirea secretului clientului Keycloak: actualizează-l și apasă Testează conexiunea.</li>
+  <li>Lunar: încercările de conectare nereușite din <b class="ui">Jurnal</b>.</li>
   <li>Lunar: lista de utilizatori (conturi fără departament, roluri rămase de la foști colegi) și lista de grupuri.</li>
 </ul>
 

@@ -239,6 +239,9 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/tasks/{id}/attachments/{fileId}` | ✓ | Download a file; with `?view=true`, show a PDF or a picture |
 | DELETE | `/api/tasks/{id}/attachments/{fileId}` | ✓ | Remove a file                        |
 | GET    | `/api/team/members/{id}/tasks/{taskId}/attachments/{fileId}` | manager | Download a file of a team member's task (`?view=true` as above) |
+| GET    | `/api/admin/audit` | admin | The [audit log](#audit-log), newest first: `person`, `action`, `result`, `from`, `to`, `timeZone`, `search`, `before` |
+| GET    | `/api/admin/audit/options` | admin | The actions and people to filter by |
+| GET    | `/api/admin/audit/export?format=xlsx\|csv` | admin | The entries that match the same filters, as a file |
 | GET    | `/api/admin/settings/attachments` | admin | The attachment size limit              |
 | PUT    | `/api/admin/settings/attachments` | admin | Change the attachment size limit       |
 | GET/PUT/DELETE | `/api/admin/integrations/email` | admin | Mail server and notifications: read, save, back to the server configuration |
@@ -887,13 +890,15 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 - Behind a reverse proxy, the address is right only with forwarded headers configured (the Linux installation guide
   does it); IIS passes it by itself.
 
-There is no page for it yet (planned, for administrators only, together with the automatic deletion of old entries).
-Until then, an administrator of the server can read it in the database:
+Administrators read it under **Organizare → Jurnal**:
 
-```sql
-SELECT "At", coalesce("ActorName", "Actor") AS who, "Action", "Result", "Reason", "TargetName", "Changes", "IpAddress"
-FROM audit_log ORDER BY "Id" DESC LIMIT 100;
-```
+![Jurnal: filters by person, action, result, period and text above the list of entries, with the values before and after](docs/screenshots/audit-log.png)
+
+- **Filters** work together: a person (what they did, and what was done to their account), an action, the result, a
+  period in the browser's time zone, and a text looked for in names, changed values and addresses.
+- **Excel** and **CSV** export everything that matches, up to 50,000 entries. The export is itself recorded, with its
+  filters.
+- Old entries are not deleted automatically yet (planned: after 12 months, which can be changed).
 
 ## Active Directory sign-in
 

@@ -32,6 +32,9 @@ public static partial class SettingsDiff
             .ToList();
     }
 
+    /// <summary>The names under which the settings can appear in the log.</summary>
+    public static IReadOnlyCollection<string> Fields<T>(T settings) => Flatten(settings).Keys;
+
     private static Dictionary<string, string?> Flatten<T>(T value)
     {
         var values = new Dictionary<string, string?>();

@@ -35,6 +35,8 @@ public static class AuditActions
     public const string KeycloakImported = "keycloak.imported";
     public const string TokenCreated = "token.created";
     public const string TokenRevoked = "token.revoked";
+    /// <summary>The log itself was exported.</summary>
+    public const string LogExported = "audit.exported";
 }
 
 public static class AuditTargets
@@ -42,6 +44,7 @@ public static class AuditTargets
     public const string Account = "account";
     public const string Settings = "settings";
     public const string Token = "token";
+    public const string Log = "audit-log";
 }
 
 /// <summary>Which way something came in: how the person signed in, or the provider an automatic change follows.</summary>
@@ -84,6 +87,11 @@ public class AuditEntry
     public string? Changes { get; init; }
     /// <summary>The address the request came from; null when there was no request.</summary>
     public string? IpAddress { get; init; }
+    /// <summary>
+    /// The names, the address and the changed values, lower-cased and without diacritics, for searching. Computed and
+    /// stored by PostgreSQL (see <c>TaskelDbContext</c>); never set in code.
+    /// </summary>
+    public string SearchText { get; private set; } = string.Empty;
 }
 
 /// <summary>One changed value. For a secret, neither value is given: only that it was changed or removed.</summary>

@@ -121,6 +121,7 @@ export default function Sidebar({ user, view, counts, tags, projects = [], onSel
               {item({ kind: 'groups' }, 'hand', 'Grupuri')}
               {user.role === 'admin' && item({ kind: 'admin' }, 'shield', 'Utilizatori')}
               {user.role === 'admin' && item({ kind: 'settings' }, 'settings', 'Setări sistem')}
+              {user.role === 'admin' && item({ kind: 'audit' }, 'clock', 'Jurnal')}
             </ul>
           </>
         )}

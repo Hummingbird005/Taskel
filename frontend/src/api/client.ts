@@ -42,3 +42,17 @@ async function apiError(res: Response): Promise<ApiError> {
   }
   return new ApiError(res.status, `Request failed (${res.status})`)
 }
+
+/** Downloads a file the API makes, so a refusal can be shown on the page instead of replacing it. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const res = await fetch(`${API_BASE}${path}`, { credentials: 'include' })
+  if (!res.ok) throw await apiError(res)
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  // The browser may still be reading it when click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

@@ -20,6 +20,7 @@ export type View =
   | { kind: 'projects' }
   | { kind: 'admin' }
   | { kind: 'settings' }
+  | { kind: 'audit' }
 
 export type SortBy = 'dueDate' | 'priority' | 'created'
 
@@ -71,6 +72,7 @@ export function tasksInView(tasks: TaskItem[], view: View, today: string): TaskI
     case 'projects':
     case 'admin':
     case 'settings':
+    case 'audit':
       return []
     default:
       // 'all', 'delegated', 'claimable' and 'forwarded' show everything they are given.
@@ -191,7 +193,7 @@ export function sourceOf(
 }
 
 /** Views that show a page of their own rather than a list of tasks. */
-export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'team', 'teamTasks', 'groups', 'projects', 'admin', 'settings'])
+export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'team', 'teamTasks', 'groups', 'projects', 'admin', 'settings', 'audit'])
 
 export function viewTitle(view: View): string {
   switch (view.kind) {
@@ -231,6 +233,8 @@ export function viewTitle(view: View): string {
       return 'Utilizatori'
     case 'settings':
       return 'Setări sistem'
+    case 'audit':
+      return 'Jurnal'
   }
 }
 

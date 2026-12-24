@@ -285,7 +285,7 @@ Who did what, to what, when and from where. Decisions: entries are kept 12 month
 only administrators see the log; opening a task is not recorded. Passwords, tokens, other secrets and the text of
 tasks and messages never reach it.
 
-### PR 28 · The base
+### PR 28 · The base (done: #71)
 
 - Table `audit_log`, written in the same save as the change it records: sign-ins (successful, failed, refused) and
   sign-outs, accounts, settings, directory syncs and Keycloak imports, API tokens.
