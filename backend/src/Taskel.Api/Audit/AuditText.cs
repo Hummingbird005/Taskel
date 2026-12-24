@@ -18,7 +18,28 @@ public static class AuditText
             (AuditActions.DirectorySynced, "Sincronizare Active Directory"), (AuditActions.KeycloakImported, "Import din Keycloak")
         ]),
         ("Tokenuri API", [(AuditActions.TokenCreated, "Token creat"), (AuditActions.TokenRevoked, "Token revocat")]),
-        ("Jurnal", [(AuditActions.LogExported, "Jurnal exportat")]),
+        ("Fișiere",
+        [
+            (AuditActions.FileAdded, "Fișier adăugat"), (AuditActions.FileDownloaded, "Fișier descărcat"),
+            (AuditActions.FileOpened, "Fișier deschis"), (AuditActions.FileDeleted, "Fișier șters")
+        ]),
+        ("Proiecte",
+        [
+            (AuditActions.ProjectCreated, "Proiect creat"), (AuditActions.ProjectUpdated, "Proiect modificat"),
+            (AuditActions.ProjectMemberReplaced, "Membru înlocuit în proiect"), (AuditActions.ProjectClosed, "Proiect închis"),
+            (AuditActions.ProjectReopened, "Proiect redeschis"), (AuditActions.ProjectDeleted, "Proiect șters"),
+            (AuditActions.ProjectExported, "Proiect exportat")
+        ]),
+        ("Grupuri",
+        [
+            (AuditActions.GroupCreated, "Grup creat"), (AuditActions.GroupUpdated, "Grup modificat"), (AuditActions.GroupDeleted, "Grup șters")
+        ]),
+        ("Task-uri",
+        [
+            (AuditActions.TasksReassigned, "Task-uri realocate"), (AuditActions.TaskCreatorChanged, "Creator nou la task-uri"),
+            (AuditActions.TaskDeleted, "Task șters")
+        ]),
+        ("Jurnal", [(AuditActions.LogExported, "Jurnal exportat"), (AuditActions.LogCleaned, "Înregistrări vechi șterse")]),
     ];
 
     private static readonly Dictionary<string, string> ActionTexts =
@@ -47,6 +68,7 @@ public static class AuditText
         ["directory"] = "Active Directory",
         ["keycloak"] = "Keycloak",
         ["attachments"] = "Fișiere atașate",
+        ["audit"] = "Jurnal de audit",
     };
 
     // As the settings panels name them; a field missing here is shown by its own name.
@@ -104,6 +126,29 @@ public static class AuditText
         ["reactivated"] = "Reactivate",
         ["created"] = "Create",
         ["skipped"] = "Omise",
+        ["keepMonths"] = "Păstrarea înregistrărilor",
+        ["fileOfTask"] = "Task creat de",
+        ["fileOfProject"] = "Proiect",
+        ["project"] = "Proiect",
+        ["description"] = "Descriere",
+        ["lead"] = "Responsabil",
+        ["startDate"] = "Început",
+        ["endDate"] = "Sfârșit",
+        ["member"] = "Membru",
+        ["members"] = "Membri",
+        ["membersAdded"] = "Membri adăugați",
+        ["membersRemoved"] = "Membri scoși",
+        ["groups"] = "Grupuri",
+        ["groupsAdded"] = "Grupuri adăugate",
+        ["groupsRemoved"] = "Grupuri scoase",
+        ["tasks"] = "Task-uri",
+        ["takenFrom"] = "De la",
+        ["toGroup"] = "Înapoi în grupul",
+        ["creator"] = "Creator",
+        ["holder"] = "La",
+        ["createdOn"] = "Creat pe",
+        ["files"] = "Fișiere",
+        ["olderThan"] = "Mai vechi de",
         ["format"] = "Format",
         ["rows"] = "Rânduri",
         ["filter.person"] = "Persoană",
@@ -145,6 +190,9 @@ public static class AuditText
     {
         AuditTargets.Settings => SettingsNames.GetValueOrDefault(entry.TargetName ?? "", entry.TargetName ?? ""),
         AuditTargets.Token => $"Tokenul „{entry.TargetName}”",
+        AuditTargets.File => $"Fișierul „{entry.TargetName}”",
+        AuditTargets.Project => $"Proiectul „{entry.TargetName}”",
+        AuditTargets.Group => $"Grupul „{entry.TargetName}”",
         _ => entry.TargetName
     };
 
@@ -156,10 +204,18 @@ public static class AuditText
         ("role", "admin") => "Administrator",
         ("signInWith", _) => Via(value),
         ("filter.action", not null) => Action(value),
+        ("keepMonths", not null) => Period(value),
         ("canManageProjects" or "enabled" or "syncGroups" or "syncEnabled" or "requireHttpsMetadata" or "smtp.requireTls"
             or "notifications.enabled", "true" or "false") => value == "true" ? "Da" : "Nu",
         _ => value
     };
+
+    private static string Period(string value)
+    {
+        if (!int.TryParse(value, out var months)) return "Nu se șterg niciodată";
+        var (count, one, many) = months % 12 == 0 ? (months / 12, "an", "ani") : (months, "lună", "luni");
+        return count == 1 ? $"1 {one}" : count % 100 is >= 1 and <= 19 ? $"{count} {many}" : $"{count} de {many}";
+    }
 
     /// <summary>One change in a line of text: "Departament: Vânzări → Marketing".</summary>
     public static string Line(AuditChange change)

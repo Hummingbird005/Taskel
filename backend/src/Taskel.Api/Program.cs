@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Attachments;
+using Taskel.Api.Audit;
 using Taskel.Api.Auth;
 using System.Threading.RateLimiting;
 using Taskel.Api.Controllers;
@@ -92,6 +93,8 @@ else dataProtection.PersistKeysToDbContext<TaskelDbContext>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.Configure<AttachmentOptions>(builder.Configuration.GetSection(AttachmentOptions.Section));
 builder.Services.AddScoped<AttachmentStore>();
+builder.Services.AddScoped<AuditRetention>();
+builder.Services.AddHostedService<AuditCleaner>();
 
 // Sign-in attempts are limited per client address, to slow password guessing and to keep
 // repeated failures from locking accounts in Active Directory.

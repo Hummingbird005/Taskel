@@ -5,7 +5,8 @@ public static class Like
 {
     /// <summary>
     /// A pattern that matches <paramref name="value"/> exactly, ignoring case: its wildcard and escape
-    /// characters are escaped, so <c>EF.Functions.ILike(column, Like.Exactly(value))</c> means "equal, any case".
+    /// characters are escaped, so <c>EF.Functions.ILike(column, Like.Exactly(value), @"\")</c> means "equal, any case".
+    /// The escape character must be given: without it, Npgsql turns escaping off.
     /// </summary>
     public static string Exactly(string value) =>
         value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");

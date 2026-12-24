@@ -55,7 +55,7 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 | `Data/` | `TaskelDbContext` (table and column mapping), `Migrations/`, and `DemoData` |
 | `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task), `TaskInbox` (read state and last activity for the inbox view), `ProjectReport` and `Spreadsheet` (the project report as Excel or CSV) |
 | `Auth/` | The API token authentication handler |
-| `Audit/` | The audit log: `AuditEntry` (a row), `AuditTrail` (writes them, reached as `db.Audit`), `SettingsDiff` (which settings changed), `AuditText` (its words in Romanian) |
+| `Audit/` | The audit log: `AuditEntry` (a row), `AuditTrail` (writes them, reached as `db.Audit`), `SettingsDiff` (which settings changed), `AuditText` (its words in Romanian), `AuditRetention` (how long it is kept) and `AuditCleaner` (deletes older entries daily) |
 | `Directory/` | Active Directory sign-in over LDAP and the mapping of directory accounts, roles and groups |
 | `Keycloak/` | Keycloak sign-in: the OpenID Connect handler's setup and events, reading the tokens, linking accounts, the admin API client for the test and the import, the sign-out address |
 | `Integrations/` | The integration settings an administrator saves (`IntegrationSettings`), what Active Directory and Keycloak accounts share (`ExternalAccounts`: roles and groups), and the public address of the interface |
@@ -333,9 +333,11 @@ have rows. The API applies migrations at startup in Development; elsewhere, set
 
 Entries are saved by the same `SaveChangesAsync` as the change they record, so both are kept or neither.
 
-- **Accounts and API tokens** need nothing: `AuditTrail.PrepareAsync` finds their changes in every save. A new field of
+- **Accounts, API tokens, groups, projects and deleted tasks** need nothing: `AuditTrail.PrepareAsync` finds their changes in every save. A new field of
   `User` that matters (not a personal preference) gets a `Compare` line in `AuditTrail.OfAccount`. Do not change them
-  with `ExecuteUpdate` / `ExecuteDelete`, which it cannot see.
+  with `ExecuteUpdate` / `ExecuteDelete`, which it cannot see; where a bulk write is needed, record it in the same
+  transaction, as `DepartmentMoves.RecordedAsync` does.
+- **Files** are recorded with `AuditTrail.AddFile`; every download goes through `AttachmentDownload.SendAsync`, which does it.
 - **Integration settings** need nothing for a new property. A new *secret* must be added to `SettingsDiff.Secrets` and
   saved apart, like the others.
 - **Anything else**: add a constant to `AuditActions` and call `db.Audit.Add(...)` before the save.

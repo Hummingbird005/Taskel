@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Attachments;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
 using Taskel.Api.Models;
@@ -211,6 +212,7 @@ public class TeamController(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         var now = DateTime.UtcNow;
         var creatorsGone = await CreatorsGoneAsync(tasks, ct);
+        var leavers = tasks.Select(t => AuditTrail.NameOf(t.ReassignFrom!)).ToList();
         var copiesOf = new List<(Guid ParentId, Guid OldOwner, Guid NewOwner)>();
         foreach (var task in tasks)
         {
@@ -261,6 +263,8 @@ public class TeamController(
             });
             await levels.FitOrDropAsync(task, ct);
         }
+        RecordReassigned(AuditActions.TasksReassigned, assignee, tasks.Count, tasks[0].Department,
+            leavers, assignee is null ? tasks.Select(t => t.Group!.Name) : []);
         await db.SaveChangesAsync(ct);
         // Given back to someone who had lost them with a move: they see them again (also as their creator).
         if (assignee is not null)
@@ -352,6 +356,10 @@ public class TeamController(
         }
 
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        var owners = tasks.Select(t => t.UserId).Distinct().ToList();
+        var before = await db.Users.AsNoTracking().Where(u => owners.Contains(u.Id)).ToListAsync(ct);
+        // Saved with the change, by GiveCreatorAsync.
+        RecordReassigned(AuditActions.TaskCreatorChanged, creator, tasks.Count, tasks[0].OrphanedDepartment, before.Select(AuditTrail.NameOf), []);
         await GiveCreatorAsync(db.Tasks.Where(t => ids.Contains(t.Id)), creator.Id, user.Id, note, ct);
         logger.LogInformation("{Manager} made {Creator} the creator of {Count} tasks", user.Id, creator.Id, ids.Count);
 
@@ -360,6 +368,18 @@ public class TeamController(
             await notifier.TellAsync(task, creator.Id, user.Id, TaskNotificationReason.CreatorChanged, note, ct);
         return Ok(given.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
     }
+
+    /// <summary>One entry for the whole request: how many tasks, from whom and to whom. Each task's own history has the rest.</summary>
+    private void RecordReassigned(string action, User? to, int count, string? department, IEnumerable<string> from, IEnumerable<string> groups) =>
+        db.Audit.Add(action, targetType: to is null ? AuditTargets.Task : AuditTargets.Account, targetId: to?.Id,
+            targetName: to is null ? null : AuditTrail.NameOf(to),
+            changes: new[]
+            {
+                new AuditChange("tasks", To: count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                new AuditChange("takenFrom", To: AuditTrail.List(from)),
+                new AuditChange("toGroup", To: AuditTrail.List(groups)),
+                new AuditChange("department", To: department)
+            }.Where(c => c.To is not null).ToList());
 
     /// <summary>Makes <paramref name="creatorId"/> the creator of the tasks, with a step in each one's history.</summary>
     private async Task GiveCreatorAsync(IQueryable<TaskItem> which, Guid creatorId, Guid byId, string? note, CancellationToken ct)
@@ -495,7 +515,7 @@ public class TeamController(
         var toReassign = await WaitingIn(requested).CountAsync(ct) + await OrphanedIn(requested).CountAsync(ct);
 
         var people = await db.Users.AsNoTracking()
-            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
+            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested), @"\"))
             .ToListAsync(ct);
         // Open tasks, and those completed in the period the figures cover; the rest is the archive's.
         var now = DateTime.UtcNow;
@@ -548,7 +568,7 @@ public class TeamController(
         if (requested is null) return Ok(new TeamCalendarResponse(null, from.Value, to.Value, []));
 
         var people = await db.Users.AsNoTracking()
-            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested)))
+            .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested), @"\"))
             .ToListAsync(ct);
         var open = await InProject(HeldIn(requested), projectId).AsNoTracking()
             .Where(t => !t.IsCompleted)
@@ -867,7 +887,9 @@ public class TeamController(
             a.Id == attachmentId && a.TaskId == taskId
             && db.Tasks.Any(t => t.Id == taskId && (t.AssigneeId ?? t.UserId) == id
                 && (role == UserRole.Admin || Like.Lower(t.Department) == Like.Lower(mine))), ct);
-        return attachment is null ? NotFound() : await AttachmentDownload.SendAsync(this, attachments, attachment, logger, view, ct);
+        if (attachment is null) return NotFound();
+        var ownerId = await db.Tasks.Where(t => t.Id == taskId).Select(t => t.UserId).FirstAsync(ct);
+        return await AttachmentDownload.SendAsync(this, attachments, attachment, db, await db.Audit.OfTaskAsync(ownerId, ct), logger, view, ct);
     }
 
     private async Task<List<string>> AllDepartmentsAsync(CancellationToken ct)

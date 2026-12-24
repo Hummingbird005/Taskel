@@ -242,6 +242,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/admin/audit` | admin | The [audit log](#audit-log), newest first: `person`, `action`, `result`, `from`, `to`, `timeZone`, `search`, `before` |
 | GET    | `/api/admin/audit/options` | admin | The actions and people to filter by |
 | GET    | `/api/admin/audit/export?format=xlsx\|csv` | admin | The entries that match the same filters, as a file |
+| GET, PUT | `/api/admin/settings/audit` | admin | How long the audit log is kept: `keepMonths`, or null for never deleting |
 | GET    | `/api/admin/settings/attachments` | admin | The attachment size limit              |
 | PUT    | `/api/admin/settings/attachments` | admin | Change the attachment size limit       |
 | GET/PUT/DELETE | `/api/admin/integrations/email` | admin | Mail server and notifications: read, save, back to the server configuration |
@@ -877,6 +878,11 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 | Accounts | Creation; changes of name, email, role, department, the **Proiecte** role and the way of signing in, with both values; left and reactivated |
 | Settings | Email, Active Directory, Keycloak, attachment limit: which fields changed, with both values; directory syncs and Keycloak imports, with their counts |
 | API tokens | Created and revoked, with the token's name and owner |
+| Files | Added, downloaded, opened in Taskel and deleted, on tasks and projects, with the file's name |
+| Projects | Created, changed (name, lead, dates, members, groups; of the description, only that it changed), a member replaced, closed, reopened, deleted, exported. Not their milestones |
+| Groups | Created, renamed, deleted, members added and removed, also when that follows Active Directory or Keycloak |
+| Tasks | Reassigned from **De realocat** (how many, from whom, to whom), given a new creator, deleted. Not opened, edited, forwarded or completed: the task's own history has those |
+| The log | Exported; old entries deleted; its retention period changed |
 
 - An entry is saved together with the change: if one cannot be written, neither is.
 - **Never recorded**: passwords, tokens and other secrets (only that one was changed or removed), and the text of
@@ -886,7 +892,10 @@ Taskel records who did what, when and from which address, in the table `audit_lo
   done by the system.
 - A password mistyped on Keycloak's own page is in Keycloak's events, not here: Taskel never sees it. Attempts
   stopped by the sign-in rate limit are not recorded either.
-- The application cannot change or delete entries. Someone with access to the database can.
+- A deleted task is told by its creator, who held it, its project and the day it was created, never by its title, which
+  is text of the task. For the same reason a task's file is told by the task's creator.
+- The application never changes an entry, and deletes one only when it is older than the retention period. Someone with
+  access to the database can do both.
 - Behind a reverse proxy, the address is right only with forwarded headers configured (the Linux installation guide
   does it); IIS passes it by itself.
 
@@ -898,7 +907,11 @@ Administrators read it under **Organizare → Jurnal**:
   period in the browser's time zone, and a text looked for in names, changed values and addresses.
 - **Excel** and **CSV** export everything that matches, up to 50,000 entries. The export is itself recorded, with its
   filters.
-- Old entries are not deleted automatically yet (planned: after 12 months, which can be changed).
+- **How long it is kept** is set under **Setări sistem → Jurnal de audit**: 12 months at first, then any number of months
+  or years (up to 100 years), or **Nu se șterg niciodată**. Older entries are deleted once a day, for good; the log
+  records how many. It holds personal data, so choose the period your organization is allowed to keep.
+
+![Setări sistem: how long the audit log is kept, in months or years, or never deleted](docs/screenshots/settings-audit.png)
 
 ## Active Directory sign-in
 

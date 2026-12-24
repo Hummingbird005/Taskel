@@ -21,8 +21,8 @@
   <tr><td><b class="ui">Echipă</b></td><td>Vezi încărcarea și calendarul <b>oricărui</b> departament, ales dintr-o listă.</td></tr>
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din orice departament și modifici orice grup de aplicație.</td></tr>
   <tr><td><b class="ui">Proiecte</b></td><td>Vezi și modifici toate proiectele; dai rolul <b>Proiecte</b> celor care trebuie să creeze proiecte fără să fie manageri.</td></tr>
-  <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak și limita fișierelor atașate.</td></tr>
-  <tr><td><b class="ui">Jurnal</b></td><td>Vezi cine s-a conectat și ce s-a schimbat la conturi, setări și tokenuri.</td></tr>
+  <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak, limita fișierelor atașate și cât se păstrează jurnalul.</td></tr>
+  <tr><td><b class="ui">Jurnal</b></td><td>Vezi cine s-a conectat, ce s-a schimbat și ce fișiere s-au descărcat.</td></tr>
 </table>
 <h3>Ce nu poate face nici administratorul</h3>
 <ul>
@@ -283,7 +283,11 @@
   <tr><td>Conturi</td><td>Creare, plecare, reactivare și schimbări de nume, email, rol sau departament, cu valoarea veche și cea nouă.</td></tr>
   <tr><td>Setări</td><td>Ce câmpuri s-au schimbat în Setări sistem; sincronizările și importurile.</td></tr>
   <tr><td>Tokenuri API</td><td>Creare și revocare.</td></tr>
-  <tr><td>Jurnal</td><td>Fiecare export al jurnalului, cu filtrele folosite.</td></tr>
+  <tr><td>Fișiere</td><td>Adăugare, descărcare, deschidere în Taskel și ștergere, la task-uri și la proiecte.</td></tr>
+  <tr><td>Proiecte</td><td>Creare, modificare, membri înlocuiți, închidere, redeschidere, ștergere și export. Etapele nu se înregistrează.</td></tr>
+  <tr><td>Grupuri</td><td>Creare, redenumire, ștergere și membrii adăugați sau scoși, inclusiv de Active Directory ori Keycloak.</td></tr>
+  <tr><td>Task-uri</td><td>Realocările din De realocat, alegerea unui creator nou și ștergerea. Restul se vede în istoricul fiecărui task.</td></tr>
+  <tr><td>Jurnal</td><td>Fiecare export al jurnalului, cu filtrele folosite, și ștergerea înregistrărilor vechi.</td></tr>
 </table>
 <p>În coloana Persoană, <b>Sistem</b> înseamnă o schimbare automată, de exemplu un departament preluat din Active Directory, iar <b>Neconectat</b> o încercare de conectare nereușită.</p>
 <h3>Căutarea și exportul</h3>
@@ -293,7 +297,14 @@
   <li><b class="ui">Căutare</b> caută în nume, în valorile schimbate și în adresa IP. Diacriticele nu contează.</li>
   <li><b class="ui">Excel</b> și <b class="ui">CSV</b> descarcă tot ce se potrivește cu filtrele, nu doar ce se vede pe pagină, cel mult 50.000 de înregistrări.</li>
 </ul>
-<div class="note"><strong>De știut</strong>Parolele, tokenurile și textul task-urilor nu ajung în jurnal; despre o parolă scrie doar că a fost schimbată. Când cineva încearcă un cont care nu există, numele scris nu se notează, pentru că poate fi o parolă pusă în câmpul greșit. Înregistrările nu se pot modifica sau șterge din aplicație.</div>
+<div class="note"><strong>De știut</strong>Parolele, tokenurile și textul task-urilor nu ajung în jurnal; despre o parolă scrie doar că a fost schimbată. Când cineva încearcă un cont care nu există, numele scris nu se notează, pentru că poate fi o parolă pusă în câmpul greșit. Titlul face parte din textul task-ului, așa că un task șters apare fără el: vezi cine l-a creat, la cine era, proiectul și data creării.</div>
+<h3>Cât se păstrează</h3>
+<figure>
+  <img src="../../screenshots/settings-audit.png" alt="Panoul Jurnal de audit">
+  <figcaption>Panoul <b>Jurnal de audit</b> din Setări sistem.</figcaption>
+</figure>
+<p>În <b class="ui">Setări sistem → Jurnal de audit</b> alegi câte luni sau câți ani se păstrează înregistrările (la început, 1 an) ori bifezi <b class="ui">Nu se șterg niciodată</b>. Cele mai vechi se șterg automat, o dată pe zi. Altfel, înregistrările nu se pot modifica sau șterge din aplicație.</p>
+<div class="warn"><strong>Atenție</strong>Ce s-a șters din jurnal nu mai poate fi recuperat din aplicație. Înainte să scurtezi perioada, exportă înregistrările de care ai nevoie. Jurnalul conține date personale: stabilește perioada împreună cu responsabilul de protecția datelor din firmă.</div>
 
 <h2>Add-in-ul Outlook pentru toată firma</h2>
 <p>Add-in-ul Outlook pune un panou Taskel lângă email, în orice Outlook: clasic și nou pe Windows, pe web și pe Mac. Utilizatorii și-l pot adăuga singuri, dar îl poți instala tu pentru toți.</p>

@@ -125,7 +125,7 @@ export default function AuditLog({ today, onSessionExpired }: Props) {
         <div>
           <h2>Jurnalul de audit</h2>
           <p className="muted">
-            Cine s-a conectat și ce s-a schimbat la conturi, setări și tokenuri. Înregistrările nu se pot modifica sau șterge de aici.
+            Cine s-a conectat, ce s-a schimbat și ce fișiere s-au descărcat. Înregistrările nu se pot modifica sau șterge de aici; cât se păstrează alegi în Setări sistem.
           </p>
         </div>
         <div className="audit-actions">
@@ -185,7 +185,7 @@ export default function AuditLog({ today, onSessionExpired }: Props) {
         </label>
         <label className="field audit-search">
           <span>Căutare</span>
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nume, valoare sau adresă IP" maxLength={200} />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nume, fișier, proiect, valoare sau adresă IP" maxLength={200} />
         </label>
         {(filtered || search !== '') && (
           <Button

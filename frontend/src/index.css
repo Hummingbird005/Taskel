@@ -924,6 +924,7 @@ button.composer-attach { background: transparent; cursor: pointer; }
 .limit-form { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
 .limit-form .field input { width: 160px; }
 .limit-form .saved { align-self: center; }
+.retention-form { display: flex; flex-direction: column; gap: var(--s4); }
 .team > .panel { max-width: none; }
 @media (max-width: 640px) {
   .attachment-remove { width: 44px; height: 44px; }
@@ -2113,7 +2114,7 @@ dialog::backdrop { background: var(--dialog-backdrop); }
 .audit-log .team-table td, .audit-log .team-table tbody th { vertical-align: top; }
 .audit-log .team-table .audit-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 180px; }
 .audit-log .team-table .audit-what { white-space: normal; min-width: 150px; }
-.audit-log .team-table tbody th.audit-wrap { min-width: 230px; font-weight: 500; }
+.audit-log .team-table tbody th.audit-wrap { min-width: 250px; font-weight: 500; }
 .audit-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .audit-failed { color: var(--danger); border-color: var(--danger); }
 .audit-refused { color: var(--warn); border-color: var(--warn); }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Taskel.Api.Audit;
 using Taskel.Api.Models;
 
 namespace Taskel.Api.Data;
@@ -106,8 +107,22 @@ public static class DepartmentMoves
             await db.SaveChangesAsync(ct);
         }
         // Out of their projects; one they led waits for a new lead.
-        await db.ProjectMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
-        await db.Projects.Where(p => p.LeadId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LeadId, (Guid?)null), ct);
+        var name = AuditTrail.NameOf(user);
+        await RecordedAsync(db, async () =>
+        {
+            foreach (var project in await db.Projects.AsNoTracking()
+                         .Where(p => p.LeadId == user.Id || p.Members.Any(m => m.UserId == user.Id))
+                         .Select(p => new { p.Id, p.Name, Led = p.LeadId == user.Id, Member = p.Members.Any(m => m.UserId == user.Id) }).ToListAsync(ct))
+            {
+                var changes = new List<AuditChange>();
+                if (project.Led) changes.Add(new AuditChange("lead", name));
+                if (project.Member) changes.Add(new AuditChange("membersRemoved", To: name));
+                db.Audit.Add(AuditActions.ProjectUpdated, targetType: AuditTargets.Project, targetId: project.Id, targetName: project.Name,
+                    via: db.Audit.Following, changes: changes);
+            }
+            await db.ProjectMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
+            await db.Projects.Where(p => p.LeadId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LeadId, (Guid?)null), ct);
+        }, ct);
         return new DepartmentMove(user.Id, department ?? "", null, waiting, Left: true, Created: created);
     }
 
@@ -150,10 +165,34 @@ public static class DepartmentMoves
 
         // Groups made in Taskel belong to a department's way of working; directory groups follow the directory,
         // except for someone leaving, who leaves them all.
-        await db.GroupMembers
-            .Where(m => m.UserId == userId && db.Groups.Any(g => g.Id == m.GroupId && (onlyKind == null || g.Kind == onlyKind)))
-            .ExecuteDeleteAsync(ct);
+        await RecordedAsync(db, async () =>
+        {
+            var left = await db.Groups.AsNoTracking()
+                .Where(g => (onlyKind == null || g.Kind == onlyKind) && g.Members.Any(m => m.UserId == userId))
+                .Select(g => new { g.Id, g.Name }).ToListAsync(ct);
+            if (left.Count == 0) return;
+            var name = AuditTrail.NameOf(await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId, ct));
+            foreach (var group in left)
+            {
+                db.Audit.Add(AuditActions.GroupUpdated, targetType: AuditTargets.Group, targetId: group.Id, targetName: group.Name,
+                    via: db.Audit.Following, changes: [new AuditChange("membersRemoved", To: name)]);
+            }
+            var ids = left.Select(g => g.Id).ToList();
+            await db.GroupMembers.Where(m => m.UserId == userId && ids.Contains(m.GroupId)).ExecuteDeleteAsync(ct);
+        }, ct);
         return (waiting, created);
+    }
+
+    /// <summary>
+    /// A bulk write, which the audit log cannot see in a save, together with the entries that record it: in one
+    /// transaction, so both are kept or neither.
+    /// </summary>
+    private static async Task RecordedAsync(TaskelDbContext db, Func<Task> write, CancellationToken ct)
+    {
+        await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await write();
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
     private static bool Changed<T>(EntityEntry<TaskItem> entry, System.Linq.Expressions.Expression<Func<TaskItem, T>> property)

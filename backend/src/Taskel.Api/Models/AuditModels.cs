@@ -51,3 +51,10 @@ public record AuditOptionsResponse(IReadOnlyList<AuditActionGroup> Actions, IRea
 public record AuditActionGroup(string Group, IReadOnlyList<AuditActionOption> Actions);
 public record AuditActionOption(string Action, string Text);
 public record AuditPerson(Guid Id, string DisplayName, string Email, bool HasLeft);
+
+/// <param name="KeepMonths">For how many months entries are kept; null when they are never deleted.</param>
+public record AuditSettingsResponse(int? KeepMonths, int DefaultKeepMonths, int MaxKeepMonths);
+
+/// <param name="KeepMonths">Required, so that leaving it out is not taken for "never": null must be said.</param>
+public record UpdateAuditSettingsRequest(
+    [property: System.Text.Json.Serialization.JsonRequired][Range(1, AuditRetention.MaxMonths)] int? KeepMonths);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Taskel.Api.Audit;
 using Taskel.Api.Attachments;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
@@ -92,6 +93,15 @@ public class TasksController(
         var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
         var tasks = await repository.GetProjectTasksAsync(projectId, scope.Department, DateTime.MinValue, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.Audit.Add(AuditActions.ProjectExported, targetType: AuditTargets.Project, targetId: project.Id, targetName: project.Name,
+            changes: new[]
+            {
+                new AuditChange("format", To: kind),
+                new AuditChange("rows", To: tasks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                // A manager gets only their department's tasks.
+                new AuditChange("department", To: scope.Department)
+            }.Where(c => c.To is not null).ToList());
+        await db.SaveChangesAsync(ct);
         var sheet = ProjectReport.Tasks(tasks, today);
         if (kind == "csv")
             return File(Spreadsheet.Csv(sheet), Spreadsheet.CsvType, ProjectReport.FileName(project.Name, today, "csv"));
