@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Keycloak;
@@ -82,6 +83,15 @@ public class KeycloakSettingsController(
             else if (link.Created) created++;
             else updated++;
         }
+        // The accounts are the system's, one entry each; the import is the administrator's.
+        Db.Audit.Following = null;
+        Db.Audit.Add(AuditActions.KeycloakImported, via: AuditVia.Keycloak, targetType: AuditTargets.Settings, targetName: IntegrationKinds.Keycloak,
+            changes:
+            [
+                new AuditChange("created", To: created.ToString()), new AuditChange("updated", To: updated.ToString()),
+                new AuditChange("skipped", To: skipped.Count.ToString())
+            ]);
+        await Db.SaveChangesAsync(ct);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Keycloak import: {Created} created, {Updated} updated, {Skipped} skipped", created, updated, skipped.Count);
         return Ok(new KeycloakImportResponse(users.Count, created, updated, skipped.Count, skipped.Take(MaxSkippedListed).ToList()));

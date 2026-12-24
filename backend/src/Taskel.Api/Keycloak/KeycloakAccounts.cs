@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -72,6 +73,7 @@ public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
     /// </summary>
     private async Task<KeycloakLink> LinkAsync(KeycloakUser account, CancellationToken ct)
     {
+        db.Audit.Following = AuditVia.Keycloak;
         var user = await db.Users.FirstOrDefaultAsync(u => u.KeycloakSubject == account.Subject, ct);
         if (account.Email is null)
             return user is null ? new KeycloakLink(null, KeycloakRefusal.NoEmail) : new KeycloakLink(user, null);

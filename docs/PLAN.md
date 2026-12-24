@@ -279,6 +279,27 @@ Tasks stay as they are; a task can also belong to a project, and then goes only 
 
 - An email when someone is added to a project; a weekly summary for the lead: done, overdue, coming up.
 
+## Audit log
+
+Who did what, to what, when and from where. Decisions: entries are kept 12 months, which an administrator can change;
+only administrators see the log; opening a task is not recorded. Passwords, tokens, other secrets and the text of
+tasks and messages never reach it.
+
+### PR 28 · The base
+
+- Table `audit_log`, written in the same save as the change it records: sign-ins (successful, failed, refused) and
+  sign-outs, accounts, settings, directory syncs and Keycloak imports, API tokens.
+
+### PR 29 · The Jurnal page
+
+- For administrators: filters by person, action and period, search, the values before and after; export as Excel and
+  CSV, itself recorded.
+
+### PR 30 · The rest, and the clean-up
+
+- Files, exports, projects, groups, reassignments, deleted tasks; entries older than the retention period are deleted
+  automatically.
+
 ## For every PR
 
 API tests, a browser check, READMEs, manuals (PDF) and screenshots updated. The VBA code cannot run here: its

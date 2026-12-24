@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Directory;
 using Taskel.Api.Email;
@@ -226,7 +227,15 @@ public sealed class IntegrationSettings
         using (var scope = _scopes.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TaskelDbContext>();
-            await db.IntegrationSettings.Where(s => s.Kind == kind).ExecuteDeleteAsync(ct);
+            var row = await db.IntegrationSettings.FirstOrDefaultAsync(s => s.Kind == kind, ct);
+            if (row is not null)
+            {
+                db.IntegrationSettings.Remove(row);
+                var changes = Changes(kind, row.Settings, null);
+                if (row.ProtectedSecret is not null) changes.Add(AuditChange.OfSecret(SecretField(kind), removed: true));
+                db.Audit.Add(AuditActions.SettingsReset, targetType: AuditTargets.Settings, targetName: kind, changes: changes);
+                await db.SaveChangesAsync(ct);
+            }
         }
         await ReloadAsync(ct);
     }
@@ -238,6 +247,15 @@ public sealed class IntegrationSettings
         {
             var db = scope.ServiceProvider.GetRequiredService<TaskelDbContext>();
             var row = await db.IntegrationSettings.FirstOrDefaultAsync(s => s.Kind == kind, ct);
+            var changes = Changes(kind, row?.Settings, json);
+            if (secret is { Length: 0 } && row?.ProtectedSecret is not null)
+                changes.Add(AuditChange.OfSecret(SecretField(kind), removed: true));
+            else if (secret is { Length: > 0 } && Unprotect(kind, row?.ProtectedSecret).Secret != secret)
+                changes.Add(AuditChange.OfSecret(SecretField(kind), removed: false));
+            // Saving a form as it was changes nothing.
+            if (row is null || changes.Count > 0)
+                db.Audit.Add(AuditActions.SettingsUpdated, targetType: AuditTargets.Settings, targetName: kind, changes: changes);
+
             if (row is null)
             {
                 row = new IntegrationSetting { Kind = kind };
@@ -251,6 +269,44 @@ public sealed class IntegrationSettings
         }
         await ReloadAsync(ct);
     }
+
+    /// <summary>
+    /// What differs between two saved versions of an integration's settings, for the audit log. Null stands for the
+    /// server configuration, and so does a version that cannot be read (as in <see cref="Build"/>).
+    /// </summary>
+    private List<AuditChange> Changes(string kind, string? from, string? to)
+    {
+        return kind switch
+        {
+            IntegrationKinds.Email => Between(_configuredEmail),
+            IntegrationKinds.Directory => Between(_configuredDirectory),
+            IntegrationKinds.Keycloak => Between(_configuredKeycloak),
+            _ => []
+        };
+
+        List<AuditChange> Between<T>(T configured) where T : new() => SettingsDiff.Between(Read(from, configured), Read(to, configured));
+
+        static T Read<T>(string? json, T configured) where T : new()
+        {
+            if (json is null) return configured;
+            try
+            {
+                return Deserialize<T>(json);
+            }
+            catch (JsonException)
+            {
+                return configured;
+            }
+        }
+    }
+
+    /// <summary>The name of an integration's secret in the audit log, as in <see cref="SettingsDiff"/>'s paths.</summary>
+    private static string SecretField(string kind) => kind switch
+    {
+        IntegrationKinds.Email => "smtp.password",
+        IntegrationKinds.Directory => "syncPassword",
+        _ => "clientSecret"
+    };
 
     private Snapshot FromConfiguration() => new(
         Clone(_configuredEmail), Clone(_configuredDirectory), Clone(_configuredKeycloak),

@@ -1,0 +1,94 @@
+namespace Taskel.Api.Audit;
+
+/// <summary>Who did what an entry records.</summary>
+public enum AuditActor
+{
+    /// <summary>Taskel itself: the directory sync, an account brought in step with Active Directory or Keycloak, sample data.</summary>
+    System,
+    /// <summary>A person with an account: <see cref="AuditEntry.ActorId"/>.</summary>
+    Person,
+    /// <summary>Someone not signed in, e.g. a failed sign-in: what they claim to be is only the entry's target.</summary>
+    Anonymous
+}
+
+public enum AuditResult
+{
+    Succeeded,
+    /// <summary>It was tried and did not work: a wrong password, a directory that does not answer.</summary>
+    Failed,
+    /// <summary>Taskel did not allow it: a deactivated account, a sync above its safety limit.</summary>
+    Refused
+}
+
+/// <summary>What an entry records. Stored as text: a published value is never renamed.</summary>
+public static class AuditActions
+{
+    public const string SignIn = "sign-in";
+    public const string SignOut = "sign-out";
+    public const string AccountCreated = "account.created";
+    public const string AccountUpdated = "account.updated";
+    public const string AccountLeft = "account.left";
+    public const string AccountReactivated = "account.reactivated";
+    public const string SettingsUpdated = "settings.updated";
+    public const string SettingsReset = "settings.reset";
+    public const string DirectorySynced = "directory.synced";
+    public const string KeycloakImported = "keycloak.imported";
+    public const string TokenCreated = "token.created";
+    public const string TokenRevoked = "token.revoked";
+}
+
+public static class AuditTargets
+{
+    public const string Account = "account";
+    public const string Settings = "settings";
+    public const string Token = "token";
+}
+
+/// <summary>Which way something came in: how the person signed in, or the provider an automatic change follows.</summary>
+public static class AuditVia
+{
+    public const string Local = "local";
+    public const string Directory = "directory";
+    public const string Keycloak = "keycloak";
+}
+
+/// <summary>
+/// One line of the audit log. Written once, in the same save as what it records, and never changed or deleted by the
+/// application (<see cref="AuditTrail"/>). Ids are plain values, not foreign keys, and names are copied, so an entry
+/// stays readable whatever happens to the account. Never holds a password, a token, another secret, or the text of
+/// a task or message.
+/// </summary>
+public class AuditEntry
+{
+    public const int MaxNameLength = 520;
+
+    /// <summary>Given by the database, in order.</summary>
+    public long Id { get; init; }
+    public DateTime At { get; init; } = DateTime.UtcNow;
+    public AuditActor Actor { get; init; }
+    public Guid? ActorId { get; init; }
+    /// <summary>The person's name and email as they were then; null unless <see cref="Actor"/> is a person.</summary>
+    public string? ActorName { get; set; }
+    /// <summary>One of <see cref="AuditActions"/>.</summary>
+    public string Action { get; init; } = string.Empty;
+    public AuditResult Result { get; init; }
+    /// <summary>Why it failed or was refused, as a code, e.g. <c>wrong-password</c>.</summary>
+    public string? Reason { get; init; }
+    /// <summary>One of <see cref="AuditVia"/>, or null.</summary>
+    public string? Via { get; init; }
+    /// <summary>One of <see cref="AuditTargets"/>, or null.</summary>
+    public string? TargetType { get; init; }
+    public Guid? TargetId { get; init; }
+    public string? TargetName { get; init; }
+    /// <summary>What changed, as a JSON list of <see cref="AuditChange"/>; null when there is nothing to list.</summary>
+    public string? Changes { get; init; }
+    /// <summary>The address the request came from; null when there was no request.</summary>
+    public string? IpAddress { get; init; }
+}
+
+/// <summary>One changed value. For a secret, neither value is given: only that it was changed or removed.</summary>
+/// <param name="Secret">"changed" or "removed" for a secret, otherwise null.</param>
+public record AuditChange(string Field, string? From = null, string? To = null, string? Secret = null)
+{
+    public static AuditChange OfSecret(string field, bool removed) => new(field, Secret: removed ? "removed" : "changed");
+}

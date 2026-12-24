@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Taskel.Api.Auth;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -60,6 +62,7 @@ public class DirectorySync(
 
     private async Task<DirectorySyncRun> RunLockedAsync(DirectorySyncTrigger trigger, Guid? startedBy, bool force, CancellationToken ct)
     {
+        db.Audit.Following = AuditVia.Directory;
         // A run still marked as running was cut short: no run can be in progress while this one holds the lock.
         await db.DirectorySyncRuns.Where(r => r.Outcome == DirectorySyncOutcome.Running)
             .ExecuteUpdateAsync(s => s
@@ -87,12 +90,32 @@ public class DirectorySync(
         }
 
         run.FinishedAt = DateTime.UtcNow;
+        await RecordAsync(run);
         await db.SaveChangesAsync(CancellationToken.None);
         await ForgetOldRunsAsync();
         logger.LogInformation(
             "Directory sync {Outcome}: {Checked} checked, {Updated} updated, {Moved} moved, {Left} left, {Reactivated} back",
             run.Outcome, run.Checked, run.Updated, run.Moved, run.Left, run.Reactivated);
         return run;
+    }
+
+    /// <summary>The run itself, in the audit log: started by an administrator, or by the schedule.</summary>
+    private async Task RecordAsync(DirectorySyncRun run)
+    {
+        var startedBy = run.StartedById is { } id ? await db.Users.FirstOrDefaultAsync(u => u.Id == id, CancellationToken.None) : null;
+        // The counts of what was applied; a blocked run applied nothing.
+        var changes = run.Outcome == DirectorySyncOutcome.Blocked ? [] : new[]
+        {
+            ("checked", run.Checked), ("updated", run.Updated), ("moved", run.Moved), ("left", run.Left), ("reactivated", run.Reactivated)
+        }.Where(c => c.Item2 > 0).Select(c => new AuditChange(c.Item1, To: c.Item2.ToString(CultureInfo.InvariantCulture))).ToList();
+        var (result, reason) = run.Outcome switch
+        {
+            DirectorySyncOutcome.Succeeded => (AuditResult.Succeeded, (string?)null),
+            DirectorySyncOutcome.Blocked => (AuditResult.Refused, "above-safety-limit"),
+            _ => (AuditResult.Failed, "sync-failed")
+        };
+        db.Audit.Add(AuditActions.DirectorySynced, result, reason, AuditVia.Directory, AuditTargets.Settings,
+            targetName: IntegrationKinds.Directory, changes: changes, by: startedBy);
     }
 
     private async Task CompareAndApplyAsync(DirectorySyncRun run, DirectoryOptions options, bool force, CancellationToken ct)

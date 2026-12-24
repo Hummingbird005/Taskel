@@ -96,7 +96,7 @@ Email__Notifications__PublicUrl=https://taskel.firma.ro</code></pre>
 <pre><code>sudo chown root:taskel /etc/taskel/taskel.env
 sudo chmod 640 /etc/taskel/taskel.env        # conține parola bazei de date</code></pre>
 <div class="warn"><strong>Trei setări care nu trebuie uitate</strong>
-<p><code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code> face ca aplicația să știe, de la nginx, că cererea a venit prin HTTPS și de la ce adresă. Fără ea, limitarea încercărilor de conectare ar trata toți utilizatorii ca pe unul singur.</p>
+<p><code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code> face ca aplicația să știe, de la nginx, că cererea a venit prin HTTPS și de la ce adresă. Fără ea, limitarea încercărilor de conectare ar trata toți utilizatorii ca pe unul singur, iar jurnalul de audit ar nota la toți adresa proxy-ului.</p>
 <p><code>Email__Notifications__PublicUrl</code> este adresa la care oamenii deschid aplicația. Se folosește în emailuri și la conectarea cu Keycloak.</p>
 <p><code>Auth__AdminEmails__0</code> numește primul administrator. Fără ea, nimeni nu are acces la setări.</p></div>
 

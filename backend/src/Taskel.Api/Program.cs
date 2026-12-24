@@ -40,6 +40,8 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 builder.Services.AddOpenApi();
 var connectionString = builder.Configuration.GetConnectionString("Taskel")
     ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:Taskel' is not configured.");
+// The audit log records who made the request and from which address.
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<TaskelDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<ITaskRepository, EfTaskRepository>();
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));

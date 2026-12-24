@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Taskel.Api.Audit;
+using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 
 namespace Taskel.Api.Keycloak;
@@ -63,6 +65,7 @@ public sealed class KeycloakOidcSetup(IntegrationSettings settings, IWebHostEnvi
 public sealed class KeycloakOidcEvents(
     IntegrationSettings settings,
     KeycloakAccounts accounts,
+    TaskelDbContext db,
     ILogger<KeycloakOidcEvents> logger) : OpenIdConnectEvents
 {
     /// <summary>Marks a session that came from Keycloak, so signing out can end the Keycloak session too.</summary>
@@ -91,7 +94,7 @@ public sealed class KeycloakOidcEvents(
         if (account is null)
         {
             logger.LogWarning("Keycloak returned an ID token without a usable subject");
-            Refuse(context, KeycloakRefusal.NoEmail);
+            await RefuseAsync(context, KeycloakRefusal.NoEmail, null);
             return;
         }
 
@@ -99,18 +102,22 @@ public sealed class KeycloakOidcEvents(
         if (link.User is not { } user)
         {
             logger.LogWarning("Keycloak sign-in of {Subject} refused: {Reason}", account.Subject, link.Refusal);
-            Refuse(context, link.Refusal ?? KeycloakRefusal.NoEmail);
+            await RefuseAsync(context, link.Refusal ?? KeycloakRefusal.NoEmail, account);
             return;
         }
 
         if (user.LeftAt is not null)
         {
             logger.LogWarning("Keycloak sign-in of {UserId} refused: the account is deactivated", user.Id);
+            db.Audit.AddSignIn(AuditVia.Keycloak, user, AuditResult.Refused, "account-deactivated");
+            await db.SaveChangesAsync(context.HttpContext.RequestAborted);
             context.Response.Redirect(ErrorAddress(context.Request, "account-deactivated"));
             context.HandleResponse();
             return;
         }
 
+        db.Audit.AddSignIn(AuditVia.Keycloak, user);
+        await db.SaveChangesAsync(context.HttpContext.RequestAborted);
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -125,6 +132,10 @@ public sealed class KeycloakOidcEvents(
         context.Properties.RedirectUri = PublicAddress.HomeOf(context.Request, settings);
     }
 
+    /// <summary>
+    /// Not in the audit log, like a cancelled sign-in: Keycloak has not said who it is, wrong passwords are in its own
+    /// events, and anyone could fill the log by opening this address.
+    /// </summary>
     public override Task RemoteFailure(RemoteFailureContext context)
     {
         logger.LogWarning(context.Failure, "Keycloak sign-in failed");
@@ -144,7 +155,7 @@ public sealed class KeycloakOidcEvents(
     public static string RedirectUri(HttpRequest request, IntegrationSettings settings) =>
         PublicAddress.Of(request, settings) + KeycloakOptions.CallbackPath;
 
-    private void Refuse(TokenValidatedContext context, KeycloakRefusal refusal)
+    private async Task RefuseAsync(TokenValidatedContext context, KeycloakRefusal refusal, KeycloakUser? account)
     {
         var code = refusal switch
         {
@@ -153,6 +164,8 @@ public sealed class KeycloakOidcEvents(
             KeycloakRefusal.RoleMissing => "keycloak-role",
             _ => "keycloak-no-email"
         };
+        db.Audit.AddSignIn(AuditVia.Keycloak, null, AuditResult.Refused, code, account?.Email ?? account?.DisplayName);
+        await db.SaveChangesAsync(context.HttpContext.RequestAborted);
         context.Response.Redirect(ErrorAddress(context.Request, code));
         context.HandleResponse();
     }
