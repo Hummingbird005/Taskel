@@ -86,6 +86,12 @@ namespace Taskel.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(translate(coalesce(\"ActorName\", '') || chr(1) || coalesce(\"TargetName\", '') || chr(1) || coalesce(\"IpAddress\", '') || chr(1) || coalesce(jsonb_path_query_array(\"Changes\", '$[*].from')::text, '') || chr(1) || coalesce(jsonb_path_query_array(\"Changes\", '$[*].to')::text, ''), 'ĂÂÎȘŞȚŢÁÀÄÉÈËÍÏÓÖÚÜÇăâîșşțţáàäéèëíïóöúüç', 'AAISSTTAAAEEEIIOOUUCaaissttaaaeeeiioouuc'))", true);
+
                     b.Property<Guid?>("TargetId")
                         .HasColumnType("uuid");
 

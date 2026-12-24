@@ -186,7 +186,7 @@ public class AuditTests(AuditApiFactory factory) : IClassFixture<AuditApiFactory
         // Leaving revokes the person's API tokens.
         Assert.Equal([AuditActions.AccountLeft, AuditActions.TokenRevoked], left.Select(e => e.Action));
         Assert.All(left, e => Assert.Equal(adminUser.Id, e.ActorId));
-        Assert.Equal(new AuditChange("owner", user.Email), Change(left[1], "owner"));
+        Assert.Equal(new AuditChange("owner", null, user.Email), Change(left[1], "owner"));
 
         var refused = Assert.Single(await RecordedAsync(() => LoginAsync(factory.CreateClient(), user.Email, LocalPassword)));
         Assert.Equal((AuditResult.Refused, "account-deactivated"), (refused.Result, refused.Reason));

@@ -1,6 +1,7 @@
 import type { User } from '../api/auth'
 import type { View } from '../lib/taskViews'
 import AdminUsers from './AdminUsers'
+import AuditLog from './AuditLog'
 import EmailNotifications from './EmailNotifications'
 import Groups from './Groups'
 import Integrations from './Integrations'
@@ -61,6 +62,8 @@ export default function PageView({
       return <AdminUsers user={user} onSessionExpired={onSessionExpired} onOwnAccountChanged={onUserChanged} />
     case 'settings':
       return <SystemSettings onSessionExpired={onSessionExpired} onAttachmentLimitChanged={onAttachmentLimitChanged} />
+    case 'audit':
+      return <AuditLog today={today} onSessionExpired={onSessionExpired} />
     default:
       return null
   }
