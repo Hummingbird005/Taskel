@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
 
@@ -44,9 +45,15 @@ public class AttachmentStore(TaskelDbContext db, IOptions<AttachmentOptions> opt
 
     public async Task SetMaxFileSizeMbAsync(int megabytes, CancellationToken ct = default)
     {
+        var before = await GetMaxFileSizeMbAsync(ct);
         var saved = await db.Settings.FirstOrDefaultAsync(s => s.Key == MaxSizeSetting, ct);
         if (saved is null) db.Settings.Add(new AppSetting { Key = MaxSizeSetting, Value = megabytes.ToString() });
         else saved.Value = megabytes.ToString();
+        if (before != megabytes)
+        {
+            db.Audit.Add(AuditActions.SettingsUpdated, targetType: AuditTargets.Settings, targetName: "attachments",
+                changes: [new AuditChange("maxFileSizeMb", before.ToString(), megabytes.ToString())]);
+        }
         await db.SaveChangesAsync(ct);
     }
 

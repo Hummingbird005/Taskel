@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Taskel.Api.Audit;
 using Taskel.Api.Email;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -27,14 +28,21 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<IntegrationSetting> IntegrationSettings => Set<IntegrationSetting>();
     public DbSet<DirectorySyncRun> DirectorySyncRuns => Set<DirectorySyncRun>();
+    /// <summary>The audit log. Written through <see cref="Audit"/>; its rows are never changed.</summary>
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     /// <summary>The keys that protect sign-in cookies and the stored integration secrets (ASP.NET Core Data Protection).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    /// <summary>Records in the audit log, with the next save.</summary>
+    public AuditTrail Audit => field ??= new AuditTrail(this, ApplicationServices);
 
     // Only Data Protection saves synchronously (its keys); tasks and users always go through SaveChangesAsync.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         if (TaskDepartments.HasWork(this))
             throw new NotSupportedException("Save tasks and users with SaveChangesAsync: their departments are looked up first.");
+        if (Audit.HasWork())
+            throw new NotSupportedException("Save what the audit log records with SaveChangesAsync.");
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -42,7 +50,17 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     {
         var moved = await TaskDepartments.StampAsync(this, cancellationToken);
         var given = DepartmentMoves.Prepare(this);
-        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var recorded = await Audit.PrepareAsync(cancellationToken);
+        int saved;
+        try
+        {
+            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch
+        {
+            Audit.Drop(recorded);
+            throw;
+        }
         if (given.Count > 0) await DepartmentMoves.RestoreAsync(this, given, cancellationToken);
         if (moved.Count > 0)
         {
@@ -222,6 +240,27 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             run.HasIndex(r => r.StartedAt);
             run.Property(r => r.Message).HasMaxLength(1000);
             run.HasOne<User>().WithMany().HasForeignKey(r => r.StartedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AuditEntry>(entry =>
+        {
+            entry.ToTable("audit_log");
+            entry.HasKey(e => e.Id);
+            entry.Property(e => e.Actor).HasConversion<string>().HasMaxLength(20);
+            entry.Property(e => e.ActorName).HasMaxLength(AuditEntry.MaxNameLength);
+            entry.Property(e => e.Action).HasMaxLength(50).IsRequired();
+            entry.Property(e => e.Result).HasConversion<string>().HasMaxLength(20);
+            entry.Property(e => e.Reason).HasMaxLength(50);
+            entry.Property(e => e.Via).HasMaxLength(20);
+            entry.Property(e => e.TargetType).HasMaxLength(20);
+            entry.Property(e => e.TargetName).HasMaxLength(AuditEntry.MaxNameLength);
+            entry.Property(e => e.Changes).HasColumnType("jsonb");
+            entry.Property(e => e.IpAddress).HasMaxLength(64);
+            // No foreign keys: an entry outlives the account it names. The log is read by time, for a person or an action.
+            entry.HasIndex(e => e.At);
+            entry.HasIndex(e => new { e.ActorId, e.At });
+            entry.HasIndex(e => new { e.TargetId, e.At });
+            entry.HasIndex(e => new { e.Action, e.At });
         });
 
         modelBuilder.Entity<AppSetting>(setting =>

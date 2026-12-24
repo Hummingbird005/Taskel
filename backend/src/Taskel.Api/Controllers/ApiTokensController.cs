@@ -52,7 +52,19 @@ public class ApiTokensController(TaskelDbContext db) : ControllerBase
     public async Task<IActionResult> Revoke(Guid id, CancellationToken ct)
     {
         var userId = User.GetUserId();
-        var deleted = await db.ApiTokens.Where(t => t.Id == id && t.UserId == userId).ExecuteDeleteAsync(ct);
-        return deleted > 0 ? NoContent() : NotFound();
+        var token = await db.ApiTokens.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct);
+        if (token is null) return NotFound();
+        // Not a bulk delete: the audit log records the revocation from the save.
+        db.ApiTokens.Remove(token);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Revoked by another request in the meantime.
+            return NotFound();
+        }
+        return NoContent();
     }
 }

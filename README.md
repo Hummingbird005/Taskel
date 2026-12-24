@@ -864,6 +864,37 @@ How the settings work:
 - Only administrators can read or change these settings (`403` otherwise). The tests reach the servers the form
   names, so they are rate limited like sign-ins.
 
+## Audit log
+
+Taskel records who did what, when and from which address, in the table `audit_log`:
+
+| What | Recorded |
+|---|---|
+| Sign-in, sign-out | Local, Active Directory and Keycloak: successful, failed (wrong password, unknown account, directory not answering) and refused (deactivated account, missing Keycloak role) |
+| Accounts | Creation; changes of name, email, role, department, the **Proiecte** role and the way of signing in, with both values; left and reactivated |
+| Settings | Email, Active Directory, Keycloak, attachment limit: which fields changed, with both values; directory syncs and Keycloak imports, with their counts |
+| API tokens | Created and revoked, with the token's name and owner |
+
+- An entry is saved together with the change: if one cannot be written, neither is.
+- **Never recorded**: passwords, tokens and other secrets (only that one was changed or removed), and the text of
+  tasks and messages. For a sign-in to an unknown account the name typed is left out too, because people sometimes
+  type their password there; the time and the address are kept.
+- What the directory sync, or a sign-in through Active Directory or Keycloak, changes on an account is recorded as
+  done by the system.
+- A password mistyped on Keycloak's own page is in Keycloak's events, not here: Taskel never sees it. Attempts
+  stopped by the sign-in rate limit are not recorded either.
+- The application cannot change or delete entries. Someone with access to the database can.
+- Behind a reverse proxy, the address is right only with forwarded headers configured (the Linux installation guide
+  does it); IIS passes it by itself.
+
+There is no page for it yet (planned, for administrators only, together with the automatic deletion of old entries).
+Until then, an administrator of the server can read it in the database:
+
+```sql
+SELECT "At", coalesce("ActorName", "Actor") AS who, "Action", "Result", "Reason", "TargetName", "Changes", "IpAddress"
+FROM audit_log ORDER BY "Id" DESC LIMIT 100;
+```
+
 ## Active Directory sign-in
 
 Users can sign in with their domain account. Taskel checks the password by binding to Active Directory over

@@ -55,6 +55,7 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 | `Data/` | `TaskelDbContext` (table and column mapping), `Migrations/`, and `DemoData` |
 | `Services/` | `ITaskRepository` / `EfTaskRepository` (which tasks a user can reach), `EmailTaskFactory` (email → task), `TaskInbox` (read state and last activity for the inbox view), `ProjectReport` and `Spreadsheet` (the project report as Excel or CSV) |
 | `Auth/` | The API token authentication handler |
+| `Audit/` | The audit log: `AuditEntry` (a row), `AuditTrail` (writes them, reached as `db.Audit`), `SettingsDiff` (which settings changed) |
 | `Directory/` | Active Directory sign-in over LDAP and the mapping of directory accounts, roles and groups |
 | `Keycloak/` | Keycloak sign-in: the OpenID Connect handler's setup and events, reading the tokens, linking accounts, the admin API client for the test and the import, the sign-out address |
 | `Integrations/` | The integration settings an administrator saves (`IntegrationSettings`), what Active Directory and Keycloak accounts share (`ExternalAccounts`: roles and groups), and the public address of the interface |
@@ -263,6 +264,7 @@ completes, the creator's own address otherwise (an assignee's answer goes to who
 - `app_settings`: single values an administrator changes from the interface (the attachment size limit).
 - `integration_settings`: one row per integration (`email`, `directory`, `keycloak`) saved in **Setări sistem**:
   the settings as JSON, and the secret apart, encrypted with Data Protection.
+- `audit_log`: who did what (`AuditEntry`). No foreign keys: names are copied, so an entry outlives the account.
 - `data_protection_keys`: the Data Protection key ring (session cookies, those secrets).
 - `task_reads`: per user and task (`UserId`, `TaskId`), when the user last opened it (`ReadAt`) and whether they
   marked it unread (`MarkedUnread`). `users.InboxSince` is when the inbox starts counting for an account, so old
@@ -326,6 +328,20 @@ dotnet ef migrations add <Name> --project src/Taskel.Api -o Data/Migrations
 Check the generated `Up` method, especially default values for new non-nullable columns on tables that already
 have rows. The API applies migrations at startup in Development; elsewhere, set
 `Database:MigrateOnStartup=true` or apply them as part of deployment.
+
+### Recording something in the audit log
+
+Entries are saved by the same `SaveChangesAsync` as the change they record, so both are kept or neither.
+
+- **Accounts and API tokens** need nothing: `AuditTrail.PrepareAsync` finds their changes in every save. A new field of
+  `User` that matters (not a personal preference) gets a `Compare` line in `AuditTrail.OfAccount`. Do not change them
+  with `ExecuteUpdate` / `ExecuteDelete`, which it cannot see.
+- **Integration settings** need nothing for a new property. A new *secret* must be added to `SettingsDiff.Secrets` and
+  saved apart, like the others.
+- **Anything else**: add a constant to `AuditActions` and call `db.Audit.Add(...)` before the save.
+- Code that brings accounts in step with a provider sets `db.Audit.Following`, so the changes are the system's.
+- Never pass a secret, text a person typed in a sign-in form, or the text of a task or message. `AuditTests` signs in,
+  saves every kind of settings and creates tokens, then looks for the secrets in the whole table.
 
 ### Adding an endpoint
 

@@ -93,7 +93,18 @@ public static class DepartmentMoves
     {
         var department = string.IsNullOrWhiteSpace(user.Department) ? null : user.Department.Trim();
         var (waiting, created) = await LeaveBehindAsync(db, user.Id, department, null, ct);
-        await db.ApiTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(ct);
+        // Not a bulk delete: the audit log records each revocation from the save.
+        db.ApiTokens.RemoveRange(await db.ApiTokens.Where(t => t.UserId == user.Id).ToListAsync(ct));
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // Some were revoked by their owner in the meantime; the others still have to go.
+            foreach (var gone in ex.Entries) gone.State = EntityState.Detached;
+            await db.SaveChangesAsync(ct);
+        }
         // Out of their projects; one they led waits for a new lead.
         await db.ProjectMembers.Where(m => m.UserId == user.Id).ExecuteDeleteAsync(ct);
         await db.Projects.Where(p => p.LeadId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LeadId, (Guid?)null), ct);

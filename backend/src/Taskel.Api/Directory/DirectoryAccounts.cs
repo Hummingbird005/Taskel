@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Auth;
+using Taskel.Api.Audit;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
@@ -17,6 +18,7 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external, Ac
     /// </summary>
     public async Task<User?> GetOrCreateAsync(DirectoryUser directoryUser, CancellationToken ct = default)
     {
+        db.Audit.Following = AuditVia.Directory;
         var user = await db.Users.FirstOrDefaultAsync(u => u.DirectoryId == directoryUser.DirectoryId, ct);
         var sameEmail = await db.Users.FirstOrDefaultAsync(u => u.Email == directoryUser.Email, ct);
         // Deactivated by the directory sync, and the directory lets them in again: they are back.
