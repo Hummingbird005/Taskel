@@ -12,8 +12,8 @@ namespace Taskel.Api.Controllers;
 
 /// <summary>
 /// Projects: larger pieces of work with their own people and groups. Everyone sees the projects they are in; managers
-/// also those with people of their department; administrators all. Created by people with the <b>Proiecte</b> role;
-/// managed by their lead, whoever created them, and administrators.
+/// also those with people of their department. Created by people with the <b>Proiecte</b> role; managed by their lead and
+/// whoever created them. Administrators have the list of all in <see cref="AdminProjectsController"/>.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -71,7 +71,7 @@ public class ProjectsController(
     {
         var me = await currentUser.GetAsync(User, ct);
         if (me is null) return Unauthorized();
-        if (!ProjectRoles.CanCreate(me.Value.User, me.Value.Role))
+        if (!ProjectRoles.CanCreate(me.Value.User))
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only people with the Proiecte role can create projects.");
 
         var (members, groups) = await ValidateAsync(request, null, [], ct);
@@ -338,7 +338,7 @@ public class ProjectsController(
     private IQueryable<Project> Visible((User User, UserRole Role) me) => people.Visible(me.User, me.Role);
 
     private static bool CanManage(Project project, (User User, UserRole Role) me) =>
-        ProjectPeople.CanManage(project, me.User, me.Role);
+        ProjectPeople.CanManage(project, me.User);
 
     private static void Apply(Project project, SaveProjectRequest request, Guid? defaultLead)
     {
@@ -408,7 +408,7 @@ public class ProjectsController(
 
     /// <summary>
     /// The project's milestones in order, with the progress of their tasks as far as the caller sees them: all of them
-    /// for its people, creator and administrators, the department's for a manager who is not in it.
+    /// for its people and creator, the department's for a manager who is not in it.
     /// </summary>
     private async Task<List<MilestoneProgress>> MilestonesAsync(Project project, (User User, UserRole Role) me, CancellationToken ct)
     {
@@ -439,5 +439,5 @@ public class ProjectsController(
 
     private ObjectResult CannotManage() =>
         Problem(statusCode: StatusCodes.Status403Forbidden,
-            title: "Only the project's lead, whoever created it and administrators can change it.");
+            title: "Only the project's lead and whoever created it can change it.");
 }

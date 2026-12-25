@@ -1,5 +1,7 @@
 import { request } from './client'
 import type { UserRole } from './auth'
+import type { ProjectStatus } from './projects'
+import type { UserSummary } from './users'
 
 /** An account as the administrator sees it. */
 export interface AdminUser {
@@ -15,7 +17,7 @@ export interface AdminUser {
   adminIsFixed: boolean
   /** When the person left the organization; null while they are in it. */
   leftAt: string | null
-  /** The Proiecte role as given to the account; managers and administrators have it anyway. */
+  /** The Proiecte role as given to the account; managers have it anyway. */
   canManageProjects: boolean
 }
 
@@ -125,7 +127,36 @@ export interface OutgoingEmails {
   failedEmails: FailedEmail[]
 }
 
+/** A project as the administrators see it: who answers for it, and nothing of its tasks. */
+export interface AdminProject {
+  id: string
+  name: string
+  status: ProjectStatus
+  /** Null when the lead left the organization. */
+  lead: UserSummary | null
+  createdBy: UserSummary | null
+  startDate: string | null
+  endDate: string | null
+  memberCount: number
+  groupCount: number
+}
+
+/** How many tasks wait in a department's „De realocat”. */
+export interface WaitingDepartment {
+  /** Null: of people who had no department. */
+  department: string | null
+  count: number
+  /** Whether the department has a manager, who sees them too. */
+  hasManager: boolean
+}
+
 export const adminApi = {
+  projects: () => request<AdminProject[]>('/admin/projects'),
+  /** Whoever led it until now stays in the project as a member. */
+  changeLead: (projectId: string, leadId: string) =>
+    request<AdminProject>(`/admin/projects/${projectId}/lead`, { method: 'PUT', body: JSON.stringify({ leadId }) }),
+  /** The departments where something waits to be reassigned. */
+  waitingDepartments: () => request<WaitingDepartment[]>('/admin/reassign/departments'),
   backups: () => request<Backups>('/admin/backups'),
   backupWarnings: () => request<BackupWarnings>('/admin/backups/warnings'),
   /** Starts a copy, which is made in the background. */

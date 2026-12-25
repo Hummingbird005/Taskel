@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { attachmentsApi } from '../api/attachments'
 import { ApiError } from '../api/client'
-import { teamApi, type ReassignEntry, type TeamMember } from '../api/team'
+import { adminReassignApi, teamReassignApi, type ReassignApi, type ReassignEntry, type TeamMember } from '../api/team'
 import type { TaskItem } from '../api/tasks'
 import { formatTimestamp } from '../lib/dates'
 import { outsideProjectMessage } from '../lib/reassign'
@@ -18,12 +17,10 @@ import EmptyState from './ui/EmptyState'
 import { TaskListSkeleton } from './ui/Skeleton'
 
 interface Props {
-  /** The department; null for the tasks of people who had none, which administrators give to anyone. */
+  /** The department; null for the tasks of people who had none. */
   department: string | null
-  /** The department's people, to give the tasks to. */
-  members: TeamMember[]
-  /** Administrators may give the tasks to anyone, found by searching. */
-  anyone?: boolean
+  /** The department's people, to give the tasks to; null in the administration: anyone, found by searching. */
+  members: TeamMember[] | null
   today: string
   onSessionExpired: () => void
   /** How many tasks still wait, after a reassignment. */
@@ -66,13 +63,14 @@ function sameDepartment(nowIn: string | null, department: string | null): boolea
   return (nowIn?.trim().toLocaleLowerCase('ro') ?? '') === (department?.trim().toLocaleLowerCase('ro') ?? '')
 }
 
-export default function TeamReassign({ department, members, anyone = false, today, onSessionExpired, onCountChanged }: Props) {
+export default function TeamReassign({ department, members, today, onSessionExpired, onCountChanged }: Props) {
+  const api = members ? teamReassignApi : adminReassignApi
   const [state, setState] = useState<Lists>({ status: 'loading' })
   const [opened, setOpened] = useState<TaskItem | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([teamApi.toReassign(department), teamApi.creatorsToChoose(department)])
+    Promise.all([api.held(department), api.created(department)])
       .then(([held, created]) => !cancelled && setState({ status: 'ready', held, created }))
       .catch((err) => {
         if (cancelled) return
@@ -82,7 +80,7 @@ export default function TeamReassign({ department, members, anyone = false, toda
     return () => {
       cancelled = true
     }
-  }, [department, onSessionExpired])
+  }, [api, department, onSessionExpired])
 
   if (state.status === 'loading') return <TaskListSkeleton rows={4} />
   if (state.status === 'error') {
@@ -103,19 +101,21 @@ export default function TeamReassign({ department, members, anyone = false, toda
     setState({ status: 'ready', ...next })
     onCountChanged(next.held.length + next.created.length)
   }
-  const shared = { members, department, anyone, today, onSessionExpired, onOpen: setOpened }
+  const shared = { api, members, department, today, onSessionExpired, onOpen: setOpened }
 
   return (
     <div className="team-reassign">
       {held.length === 0 && created.length === 0 ? (
         <EmptyState icon="checkCircle" title="Nimic de realocat">
-          Când cineva se mută în alt departament, pleacă din organizație sau iese dintr-un proiect, task-urile lui deschise ajung aici, ca să le dai altcuiva din echipă.
+          Când cineva se mută în alt departament, pleacă din organizație sau iese dintr-un proiect, task-urile lui deschise ajung aici, ca să le dai altcuiva{members ? ' din echipă' : ''}.
         </EmptyState>
       ) : (
         <p className="muted">
           {department === null
             ? 'Task-urile deschise ale oamenilor fără departament care s-au mutat sau au plecat.'
-            : 'Task-urile deschise ale colegilor care s-au mutat în alt departament, au plecat din organizație sau au ieșit dintr-un proiect. Ce au rezolvat aici rămâne în „Arhivă”.'}
+            : members
+              ? 'Task-urile deschise ale colegilor care s-au mutat în alt departament, au plecat din organizație sau au ieșit dintr-un proiect. Ce au rezolvat aici rămâne în „Arhivă”.'
+              : 'Task-urile deschise ale oamenilor care s-au mutat în alt departament, au plecat din organizație sau au ieșit dintr-un proiect.'}
         </p>
       )}
 
@@ -123,7 +123,7 @@ export default function TeamReassign({ department, members, anyone = false, toda
         <ReassignList
           kind="held"
           title="De dat cuiva"
-          hint="Le lucrau ei. Nu le mai lucrează nimeni până nu le dai cuiva din echipă sau înapoi în grupul din care au fost preluate."
+          hint={`Le lucrau ei. Nu le mai lucrează nimeni până nu le dai cuiva${members ? ' din echipă' : ''} sau înapoi în grupul din care au fost preluate.`}
           entries={held}
           onHandled={(ids) => handled('held', ids)}
           {...shared}
@@ -144,7 +144,7 @@ export default function TeamReassign({ department, members, anyone = false, toda
         <TaskDetail
           task={opened}
           today={today}
-          attachmentUrl={(file) => attachmentsApi.memberDownloadUrl(opened.assignee?.id ?? opened.createdBy.id, opened.id, file.id)}
+          attachmentUrl={(file) => api.attachmentUrl(opened, file.id)}
           onClose={() => setOpened(null)}
         />
       )}
@@ -157,10 +157,10 @@ interface ListProps {
   title: string
   hint: string
   entries: ReassignEntry[]
-  members: TeamMember[]
-  /** The department whose lists these are (null: the administrators'). */
+  api: ReassignApi
+  members: TeamMember[] | null
+  /** The department whose lists these are (null: of people who had none). */
   department: string | null
-  anyone: boolean
   today: string
   onSessionExpired: () => void
   onOpen: (task: TaskItem) => void
@@ -169,7 +169,7 @@ interface ListProps {
 }
 
 /** One of the two lists, with its own selection and the bar that gives the chosen tasks. */
-function ReassignList({ kind, title, hint, entries, members, department, anyone, today, onSessionExpired, onOpen, onHandled }: ListProps) {
+function ReassignList({ kind, title, hint, entries, api, members, department, today, onSessionExpired, onOpen, onHandled }: ListProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [person, setPerson] = useState('')
   const [note, setNote] = useState('')
@@ -193,7 +193,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
   const prefix = kind === 'held' ? 'reassign' : 'creator'
 
   const personName = () =>
-    members.find((m) => m.user.id === person)?.user.displayName ?? knownPerson(person)?.displayName ?? 'persoana aleasă'
+    members?.find((m) => m.user.id === person)?.user.displayName ?? knownPerson(person)?.displayName ?? 'persoana aleasă'
 
   async function give(to: 'person' | 'group') {
     if (selected.size === 0 || (to === 'person' && !person)) return
@@ -204,8 +204,8 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
       const ids = [...selected]
       const given =
         kind === 'created'
-          ? await teamApi.chooseCreator(ids, person, note)
-          : await teamApi.reassign(ids, to === 'group' ? 'group' : person, note)
+          ? await api.chooseCreator(ids, person, note)
+          : await api.give(ids, to === 'group' ? 'group' : person, note)
       const name = personName()
       const count = given.length === 1 ? 'Un task' : tasksLabel(given.length)
       setSelected(new Set())
@@ -222,7 +222,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
       const refused = err instanceof ApiError ? (err.fieldErrors.OutsideProject ?? []) : []
       const outside = entries.filter((e) => refused.includes(e.task.id)).map((e) => e.task)
       if (err instanceof ApiError && err.status === 401) onSessionExpired()
-      else if (outside.length > 0) setError(outsideProjectMessage(outside, selected.size, personName()))
+      else if (outside.length > 0) setError(outsideProjectMessage(outside, selected.size, personName(), !members))
       else if (err instanceof ApiError && err.status === 409) setError('Unele task-uri nu mai sunt în listă. Reîncarcă pagina.')
       else setError('Task-urile nu au putut fi realocate. Încearcă din nou.')
     } finally {
@@ -297,7 +297,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
         <span className="reassign-count">
           {selected.size === 0 ? 'Alege task-urile' : `${tasksLabel(selected.size)} ${selected.size === 1 ? 'ales' : 'alese'}`}
         </span>
-        {anyone ? (
+        {!members ? (
           <div className="field reassign-to">
             <span>{label}</span>
             <TargetPicker groups={[]} value={person} onChange={setPerson} label={label} placeholder="Caută o persoană" />

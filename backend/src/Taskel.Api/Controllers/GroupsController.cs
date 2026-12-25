@@ -8,18 +8,21 @@ namespace Taskel.Api.Controllers;
 
 /// <summary>
 /// Groups a task can be given to. Everyone can see the list and use it; application groups are
-/// managed by administrators (all of them) and managers (the ones they created, with people from
-/// their own department). Active Directory groups are read-only here.
+/// managed by managers (the ones they created, with people from their own department) and, all of them, by
+/// administrators in <b>Administrare</b> (<see cref="AdminGroupsController"/>). Active Directory groups are read-only here.
 /// </summary>
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
 public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : ControllerBase
 {
+    /// <summary>Who is asking, and what they act as here.</summary>
+    protected virtual Task<(User User, UserRole Role)?> CallerAsync(CancellationToken ct) => currentUser.GetAsync(User, ct);
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GroupListItem>>> GetAll(CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
 
         var groups = await db.Groups.AsNoTracking()
@@ -31,11 +34,11 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
             .ThenBy(g => g.Kind));
     }
 
-    /// <summary>A group with its members. For managers and administrators.</summary>
+    /// <summary>A group with its members. For managers.</summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<GroupDetail>> Get(Guid id, CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
         if (me.Value.Role == UserRole.User) return ManagersOnly();
 
@@ -47,7 +50,7 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
     [HttpGet("candidates")]
     public async Task<ActionResult<IEnumerable<UserSummary>>> GetCandidates(CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
         if (me.Value.Role == UserRole.User) return ManagersOnly();
 
@@ -58,7 +61,7 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
     [HttpPost]
     public async Task<ActionResult<GroupDetail>> Create(SaveGroupRequest request, CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
         if (me.Value.Role == UserRole.User) return ManagersOnly();
 
@@ -81,7 +84,7 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<GroupDetail>> Update(Guid id, SaveGroupRequest request, CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
 
         var group = await db.Groups.Include(g => g.Members).FirstOrDefaultAsync(g => g.Id == id, ct);
@@ -105,7 +108,7 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var me = await currentUser.GetAsync(User, ct);
+        var me = await CallerAsync(ct);
         if (me is null) return Unauthorized();
 
         var group = await db.Groups.FirstOrDefaultAsync(g => g.Id == id, ct);
@@ -165,7 +168,7 @@ public class GroupsController(TaskelDbContext db, CurrentUser currentUser) : Con
     }
 
     private ObjectResult ManagersOnly() =>
-        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only managers and administrators can manage groups.");
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only managers can manage groups.");
 
     private ObjectResult CannotManage(Group group) =>
         Problem(statusCode: StatusCodes.Status403Forbidden, title: group.Kind switch

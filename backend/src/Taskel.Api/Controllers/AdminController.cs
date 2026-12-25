@@ -86,6 +86,6 @@ public class AdminController(
 
     private AdminUserResponse ToResponse(User user) => new(
         user.Id, user.Email, user.DisplayName ?? user.Email, user.Role,
-        authOptions.Value.EffectiveRole(user) == UserRole.Admin, user.Department,
+        authOptions.Value.IsAdmin(user), user.Department,
         user.DirectoryId is not null, authOptions.Value.IsConfiguredAdmin(user), user.KeycloakSubject is not null, user.LeftAt, user.CanManageProjects);
 }

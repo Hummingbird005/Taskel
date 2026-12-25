@@ -12,7 +12,6 @@ import ReassignHeldForm from './ReassignHeldForm'
 
 interface Props {
   member: UserSummary
-  department: string | null
   /** The department's people, to give the tasks to. */
   people: UserSummary[]
   onSessionExpired: () => void
@@ -31,7 +30,7 @@ function details(task: TaskItem): string {
 }
 
 /** One person's open tasks, for their manager to choose which ones a colleague takes over. */
-export default function MemberReassignDialog({ member, department, people, onSessionExpired, onChanged, onClose }: Props) {
+export default function MemberReassignDialog({ member, people, onSessionExpired, onChanged, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tasks, setTasks] = useState<TaskItem[] | null>(null)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
@@ -46,7 +45,7 @@ export default function MemberReassignDialog({ member, department, people, onSes
   useEffect(() => {
     let cancelled = false
     teamApi
-      .memberTasks(member.id, department)
+      .memberTasks(member.id)
       .then((loaded) => {
         if (!cancelled) setTasks(loaded.filter((t) => !t.isCompleted).sort(byDay))
       })
@@ -58,7 +57,7 @@ export default function MemberReassignDialog({ member, department, people, onSes
     return () => {
       cancelled = true
     }
-  }, [member.id, department, onSessionExpired])
+  }, [member.id, onSessionExpired])
 
   const free = tasks?.filter((t) => !waitsForAnswers(t)) ?? []
   const all = free.length > 0 && free.every((t) => chosen.has(t.id))

@@ -53,7 +53,7 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         var (ana, anaUser) = await CreateAsync(UserRole.User, sales);
         var (dan, danUser) = await CreateAsync(UserRole.User, sales);
         var (admin, _) = await CreateAsync(UserRole.Admin, null);
-        var groupResponse = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Echipa {Guid.NewGuid():N}"[..20], [anaUser.Id, danUser.Id]));
+        var groupResponse = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Echipa {Guid.NewGuid():N}"[..20], [anaUser.Id, danUser.Id]));
         var group = (await groupResponse.Content.ReadApiAsync<GroupDetail>())!;
 
         var own = await CreateTaskAsync(ana, "Raport lunar");
@@ -71,7 +71,7 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         foreach (var id in new[] { own.Id, given.Id, asked.Id, forGroup.Id, done.Id })
             Assert.Equal(HttpStatusCode.NotFound, (await ana.GetAsync($"/api/tasks/{id}")).StatusCode);
         // She left the group made in Taskel; Dan keeps the task he was asked for and the group's.
-        var groupNow = (await admin.GetApiAsync<GroupDetail>($"/api/groups/{group.Id}"))!;
+        var groupNow = (await admin.GetApiAsync<GroupDetail>($"/api/admin/groups/{group.Id}"))!;
         Assert.DoesNotContain(groupNow.Members, m => m.Id == anaUser.Id);
         var dansTasks = (await dan.GetApiAsync<List<TaskResponse>>("/api/tasks"))!.Select(t => t.Id).ToList();
         Assert.Contains(asked.Id, dansTasks);
@@ -178,8 +178,8 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         Assert.Contains((await manager.GetApiAsync<TaskArchivePage>("/api/team/archive"))!.Tasks, t => t.Id == first.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await ana.GetAsync($"/api/tasks/{first.Id}")).StatusCode);
 
-        // An administrator may give a task to anyone, also back to Ana: then she sees it again.
-        Assert.Equal(HttpStatusCode.OK, (await ReassignAsync(admin, anaUser.Id, null, third.Id)).StatusCode);
+        // An administrator may, on their own page, give a task to anyone, also back to Ana: then she sees it again.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/admin/reassign", new ReassignRequest([third.Id], anaUser.Id, null))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await ana.GetAsync($"/api/tasks/{third.Id}")).StatusCode);
         Assert.Empty(await WaitingAsync(manager));
     }
@@ -212,5 +212,6 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
 
         var mail = Assert.Single(await EmailsAsync(adminUser.Email, 1), m => m.Subject.StartsWith("De realocat"));
         Assert.Contains("Un task deschis", mail.Body);
+        Assert.Contains("Administrare → De realocat", mail.Body);
     }
 }

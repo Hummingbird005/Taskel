@@ -1,4 +1,5 @@
 import type { Absence, AbsencePeriod } from './absence'
+import { attachmentsApi } from './attachments'
 import { request } from './client'
 import type { TaskArchivePage, TaskItem, TaskPriority } from './tasks'
 import type { MilestoneProgress } from './projects'
@@ -25,14 +26,10 @@ export interface TeamMember {
 export interface Team {
   /** The department shown; null when the manager has none set. */
   department: string | null
-  /** The departments the caller may look at. */
-  departments: string[]
   members: TeamMember[]
   totals: TeamStats
   /** Open tasks left by people who moved or left, waiting for the manager. */
   toReassign: number
-  /** For administrators: open tasks left by people who had no department. */
-  toReassignWithoutDepartment: number
 }
 
 export type ProjectRisk = 'none' | 'watch' | 'high'
@@ -123,6 +120,45 @@ export interface Reschedule {
   reason: string
 }
 
+/** Where the lists of „De realocat” are read and handled. */
+const reassignAt = (path: string, attachmentUrl: (task: TaskItem, id: string) => string) => ({
+  /** The open tasks left by people who moved or left, oldest first. `null`: those of people who had no department. */
+  held: (department: string | null) => request<ReassignEntry[]>(`${path}${departmentQuery(department)}`),
+  /**
+   * The open tasks whose creator moved or left while someone else held them: they wait for a new creator, who gets
+   * the answer. `null`: those of creators who had no department.
+   */
+  created: (department: string | null) => request<ReassignEntry[]>(`${path}/creators${departmentQuery(department)}`),
+  /** Gives waiting tasks to one person, or (`'group'`) back to the group each was taken from, with a message (optional). */
+  give: (taskIds: string[], to: string | 'group', note: string) =>
+    request<TaskItem[]>(path, {
+      method: 'POST',
+      body: JSON.stringify(
+        to === 'group'
+          ? { taskIds, toGroup: true, note: note.trim() || null }
+          : { taskIds, assigneeId: to, note: note.trim() || null },
+      ),
+    }),
+  /** Makes one person the creator of tasks waiting for one. */
+  chooseCreator: (taskIds: string[], creatorId: string, note: string) =>
+    request<TaskItem[]>(`${path}/creator`, {
+      method: 'POST',
+      body: JSON.stringify({ taskIds, creatorId, note: note.trim() || null }),
+    }),
+  attachmentUrl,
+})
+
+const departmentQuery = (department: string | null) => (department === null ? '' : `?${new URLSearchParams({ department })}`)
+
+export type ReassignApi = ReturnType<typeof reassignAt>
+
+/** The department's own lists, for its manager, who gives the tasks to people in it. */
+export const teamReassignApi = reassignAt('/team/reassign', (task, id) =>
+  attachmentsApi.memberDownloadUrl(task.assignee?.id ?? task.createdBy.id, task.id, id),
+)
+/** Every department's lists, for the administrators, who give the tasks to anyone. */
+export const adminReassignApi = reassignAt('/admin/reassign', (task, id) => attachmentsApi.waitingDownloadUrl(task.id, id))
+
 export const teamApi = {
   /** The leave of someone in the manager's department. */
   memberAbsence: (userId: string) => request<Absence>(`/team/members/${userId}/absence`),
@@ -137,22 +173,19 @@ export const teamApi = {
     return request<TeamCalendar>(`/team/calendar?${query}`)
   },
   /** @param today The viewer's local date (YYYY-MM-DD), so "overdue" matches what they see elsewhere. */
-  get: (today: string, department?: string | null, projectId?: string | null) => {
+  get: (today: string, projectId?: string | null) => {
     const query = new URLSearchParams({ today })
-    if (department) query.set('department', department)
     if (projectId) query.set('projectId', projectId)
     return request<Team>(`/team?${query}`)
   },
   /** The projects of the department's people, with their workload and risk, those at risk first. */
-  projects: (today: string, department?: string | null, closed = false) => {
+  projects: (today: string, closed = false) => {
     const query = new URLSearchParams({ today })
-    if (department) query.set('department', department)
     if (closed) query.set('closed', 'true')
     return request<{ department: string | null; projects: ProjectWorkload[] }>(`/team/projects?${query}`)
   },
   /** Every task the department's people are responsible for: open ones, and those completed in the last two weeks. */
-  tasks: (department?: string | null) =>
-    request<TaskItem[]>(`/team/tasks${department ? `?${new URLSearchParams({ department })}` : ''}`),
+  tasks: () => request<TaskItem[]>('/team/tasks'),
   /**
    * Moves a task one of the manager's people is responsible for to a day (null: none) and a level (null: none), for
    * a reason the person is told and that stays in the task's history. A taken level pushes the others down.
@@ -172,8 +205,7 @@ export const teamApi = {
    * The tasks a person is responsible for in the department, in full, for reading: open ones and those completed in
    * the last 30 days. Also for someone who has moved to another department, for what they did in this one.
    */
-  memberTasks: (userId: string, department?: string | null) =>
-    request<TaskItem[]>(`/team/members/${userId}/tasks${department ? `?${new URLSearchParams({ department })}` : ''}`),
+  memberTasks: (userId: string) => request<TaskItem[]>(`/team/members/${userId}/tasks`),
   /** The department's completed tasks, 50 at a time, newest first; `before` is the previous page's `next`. */
   archive: (department: string | null, options: { before?: string | null; person?: string | null; search?: string }) => {
     const query = new URLSearchParams()
@@ -183,41 +215,6 @@ export const teamApi = {
     if (options.search?.trim()) query.set('search', options.search.trim())
     return request<TaskArchivePage>(`/team/archive?${query}`)
   },
-  /**
-   * The open tasks left by people who moved or left, oldest first. `null`: those of people who had no department
-   * (administrators only).
-   */
-  toReassign: (department: string | null) =>
-    request<ReassignEntry[]>(
-      `/team/reassign?${department === null ? 'withoutDepartment=true' : new URLSearchParams({ department })}`,
-    ),
-  /**
-   * Gives waiting tasks to one person of the department, or (`'group'`) back to the group each was taken from, with
-   * a message (optional).
-   */
-  reassign: (taskIds: string[], to: string | 'group', note: string) =>
-    request<TaskItem[]>('/team/reassign', {
-      method: 'POST',
-      body: JSON.stringify(
-        to === 'group'
-          ? { taskIds, toGroup: true, note: note.trim() || null }
-          : { taskIds, assigneeId: to, note: note.trim() || null },
-      ),
-    }),
-  /**
-   * The open tasks whose creator moved or left while someone else held them: they wait for a new creator, who gets
-   * the answer. `null`: those of creators who had no department (administrators only).
-   */
-  creatorsToChoose: (department: string | null) =>
-    request<ReassignEntry[]>(
-      `/team/reassign/creators?${department === null ? 'withoutDepartment=true' : new URLSearchParams({ department })}`,
-    ),
-  /** Makes one person of the department the creator of tasks waiting for one. */
-  chooseCreator: (taskIds: string[], creatorId: string, note: string) =>
-    request<TaskItem[]>('/team/reassign/creator', {
-      method: 'POST',
-      body: JSON.stringify({ taskIds, creatorId, note: note.trim() || null }),
-    }),
   /** Whose work the archive holds: the department's people, and those who have since moved. */
   archivePeople: (department: string | null) =>
     request<ArchivePerson[]>(`/team/archive/people${department ? `?${new URLSearchParams({ department })}` : ''}`),

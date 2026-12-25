@@ -85,7 +85,7 @@ public class ConcurrentChangesTests(TaskelApiFactory factory)
         await factory.SetRoleAsync(adminUser.Id, UserRole.Admin, null);
         var members = new List<(HttpClient Client, UserResponse User)>();
         for (var i = 0; i < 5; i++) members.Add(await factory.CreateUserAsync());
-        var group = await OkAsync<GroupDetail>(admin.PostApiAsync("/api/groups",
+        var group = await OkAsync<GroupDetail>(admin.PostApiAsync("/api/admin/groups",
             new SaveGroupRequest($"G {Guid.NewGuid():N}"[..20], [.. members.Select(m => m.User.Id)])));
 
         for (var round = 0; round < 4; round++)

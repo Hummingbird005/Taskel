@@ -3,7 +3,6 @@ import DataTable from './ui/DataTable'
 import EmptyState from './ui/EmptyState'
 import { TableSkeleton, TaskListSkeleton } from './ui/Skeleton'
 import { useEffect, useState } from 'react'
-import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
 import type { TaskItem } from '../api/tasks'
 import { teamApi, type ProjectWorkload, type Team as TeamData, type TeamMember } from '../api/team'
@@ -23,7 +22,6 @@ import TeamReassign from './TeamReassign'
 export type TeamTab = 'load' | 'calendar' | 'projects' | 'archive' | 'reassign'
 
 interface Props {
-  user: User
   today: string
   onSessionExpired: () => void
   /** The tab to open with: "De realocat" from the link in the email about a colleague's move. */
@@ -37,17 +35,8 @@ type MemberTasks = { status: 'loading' } | { status: 'error' } | { status: 'read
 const ROLE_LABEL = { user: '', manager: 'Manager' } as const
 
 /** The manager's screen: how loaded each person in the department is, and what they are working on. */
-/** Why there is no team to show yet, and what to do about it. */
-function noTeamText(isAdmin: boolean, hasDepartments: boolean): string {
-  if (!isAdmin) return 'Nu ai un departament setat, așa că nu există o echipă de afișat. Cere unui administrator să îl seteze.'
-  return hasDepartments
-    ? 'Alege un departament ca să îi vezi încărcarea.'
-    : 'Niciun utilizator nu are încă un departament. Setează departamentele din „Utilizatori”.'
-}
-
-export default function Team({ user, today, onSessionExpired, initialTab = 'load', onOpenProject }: Props) {
+export default function Team({ today, onSessionExpired, initialTab = 'load', onOpenProject }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
-  const [department, setDepartment] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openMember, setOpenMember] = useState<string | null>(null)
   const [memberTasks, setMemberTasks] = useState<MemberTasks>({ status: 'loading' })
@@ -56,15 +45,13 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   const [projects, setProjects] = useState<ProjectWorkload[] | null>(null)
   const [projectsFailed, setProjectsFailed] = useState(false)
   const [projectId, setProjectId] = useState<string | null>(null)
-  // An administrator's list of the tasks left by people who had no department.
-  const [showUnplaced, setShowUnplaced] = useState(false)
   // Raised when a task changed hands, to count everyone's again.
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     teamApi
-      .get(today, department, projectId)
+      .get(today, projectId)
       .then((loaded) => {
         if (cancelled) return
         setTeam(loaded)
@@ -79,12 +66,12 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
     return () => {
       cancelled = true
     }
-  }, [today, department, projectId, version, onSessionExpired])
+  }, [today, projectId, version, onSessionExpired])
 
   useEffect(() => {
     let cancelled = false
     teamApi
-      .projects(today, department)
+      .projects(today)
       .then((loaded) => !cancelled && (setProjects(loaded.projects), setProjectsFailed(false)))
       .catch((err) => {
         if (cancelled) return
@@ -94,7 +81,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
     return () => {
       cancelled = true
     }
-  }, [today, department, onSessionExpired])
+  }, [today, onSessionExpired])
 
   function toggleMember(member: TeamMember) {
     if (openMember === member.user.id) {
@@ -104,7 +91,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
     setOpenMember(member.user.id)
     setMemberTasks({ status: 'loading' })
     teamApi
-      .memberTasks(member.user.id, team?.department)
+      .memberTasks(member.user.id)
       .then((tasks) => setMemberTasks({ status: 'ready', tasks }))
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) onSessionExpired()
@@ -121,62 +108,11 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   }
   if (!team) return <TableSkeleton />
 
-  const canChooseDepartment = user.isAdmin && team.departments.length > 0
-  const departmentPicker = canChooseDepartment && (
-    <label className="team-department">
-      <span>Departament</span>
-      <select
-        value={team.department ?? ''}
-        onChange={(e) => {
-          setOpenMember(null)
-          setProjectId(null)
-          setDepartment(e.target.value || null)
-        }}
-        aria-label="Departament"
-      >
-        {!team.department && <option value="">Alege un departament</option>}
-        {team.departments.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-
-  const unplaced = team.toReassignWithoutDepartment > 0 && (
-    <div className="reassign-unplaced">
-      <div className="reassign-notice" role="status">
-        <Icon name="forward" />
-        <span>
-          {team.toReassignWithoutDepartment === 1
-            ? 'Un task al cuiva fără departament, mutat sau plecat, așteaptă să-l dai cuiva.'
-            : `${tasksLabel(team.toReassignWithoutDepartment)} ale unor oameni fără departament, mutați sau plecați, așteaptă să le dai cuiva.`}
-        </span>
-        <button type="button" className="link" onClick={() => setShowUnplaced((v) => !v)} aria-expanded={showUnplaced}>
-          {showUnplaced ? 'Ascunde lista' : 'Vezi lista'}
-        </button>
-      </div>
-      {showUnplaced && (
-        <TeamReassign
-          department={null}
-          members={[]}
-          anyone
-          today={today}
-          onSessionExpired={onSessionExpired}
-          onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassignWithoutDepartment: count } : prev))}
-        />
-      )}
-    </div>
-  )
-
   if (!team.department) {
     return (
       <div className="team">
-        {departmentPicker}
-        {unplaced}
         <EmptyState icon="users" title="Nicio echipă de afișat">
-          {noTeamText(user.isAdmin, team.departments.length > 0)}
+          Nu ai un departament setat, așa că nu există o echipă de afișat. Cere unui administrator să îl seteze.
         </EmptyState>
       </div>
     )
@@ -230,10 +166,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
             {totals.open === 1 ? 'deschis' : 'deschise'}
           </p>
         </div>
-        {departmentPicker}
       </div>
-
-      {unplaced}
 
       <div className="tabs" role="tablist" aria-label="Vederea echipei">
         <button type="button" role="tab" aria-selected={tab === 'load'} onClick={() => setTab('load')}>
@@ -291,7 +224,6 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
           key={team.department}
           department={team.department}
           members={members}
-          anyone={user.isAdmin}
           today={today}
           onSessionExpired={onSessionExpired}
           onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassign: count } : prev))}

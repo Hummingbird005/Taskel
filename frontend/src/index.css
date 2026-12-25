@@ -907,6 +907,11 @@ button.chip.project-chip:hover { background: var(--hover); }
   .cards .team-table td[data-label='Rol'] { flex-wrap: wrap; gap: var(--s2) var(--s4); }
   .cards .team-table td[data-label='Rol'] select { flex: 0 0 62%; }
   .cards .team-table td[data-label='Rol'] .role-extra { margin-top: 0; }
+  /* The picker for a project's new lead, under its label. */
+  .cards .team-table td:has(> .lead-form) { flex-wrap: wrap; }
+  .cards .team-table .lead-form { flex: 1 1 100%; text-align: left; }
+  .cards .team-table .lead-form > .target-picker { flex: 1 1 100%; }
+  .cards .team-table .lead-form input { max-width: none; }
   .cards .team-table tbody tr.member-tasks {
     padding: 0; margin-bottom: var(--s3); border-top: 0; border-color: var(--border-strong); border-radius: 0 0 var(--radius) var(--radius);
   }
@@ -2035,11 +2040,12 @@ dialog::backdrop { background: var(--dialog-backdrop); }
 }
 .reassign-bar label { min-width: 0; }
 .reassign-bar .reassign-to { flex: 0 1 280px; }
+/* The bar sits at the bottom of the screen: its list of people opens upwards. */
+.reassign-bar .target-menu { top: auto; bottom: calc(100% + var(--s1)); }
 .reassign-bar .reassign-note { flex: 1 1 220px; }
 .reassign-bar .reassign-count { align-self: center; font-weight: 600; flex: 1 0 100%; }
 @media (min-width: 900px) { .reassign-bar .reassign-count { flex: 0 0 auto; } }
 @media (max-width: 640px) { .reassign-bar { position: static; } .reassign-bar label { flex: 1 1 100%; } }
-.reassign-unplaced { display: flex; flex-direction: column; gap: var(--s4); }
 .role-extra { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; cursor: pointer; }
 .role-extra input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
 
@@ -2079,6 +2085,8 @@ dialog::backdrop { background: var(--dialog-backdrop); }
 .reassign-list-head p { margin-top: 2px; }
 .reassign-bar .reassign-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .account-left th, .account-left td:not([data-label='Stare']) { opacity: 0.6; }
+.lead-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.lead-form > :first-child { flex: 1 1 220px; }
 .account-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .sync-state { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s6); padding-top: var(--s6); border-top: 1px solid var(--border); }
 .sync-state h3 { margin: 0; font-size: 1rem; }

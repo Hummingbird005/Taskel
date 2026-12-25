@@ -39,7 +39,7 @@ public class NotificationTests(TaskelApiFactory factory)
     {
         var (admin, adminUser) = await factory.CreateUserAsync();
         await factory.SetRoleAsync(adminUser.Id, UserRole.Admin, null);
-        var response = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. memberIds]));
+        var response = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. memberIds]));
         return (await response.Content.ReadApiAsync<GroupDetail>())!.Id;
     }
 

@@ -4,12 +4,11 @@ using Taskel.Api.Services;
 
 namespace Taskel.Api.Controllers;
 
-/// <summary>What a manager may look at: their own department; an administrator, any.</summary>
+/// <summary>What a manager may look at: their own department.</summary>
 public abstract class DepartmentController : ControllerBase
 {
     /// <summary>
-    /// The department a manager may look at: the one named (an administrator, any; a manager, only theirs), or the
-    /// caller's own. Null when there is none.
+    /// The department the caller manages, which is also the only one they may name. Null when they have none.
     /// </summary>
     protected async Task<(ActionResult? Error, string? Department)> DepartmentToShowAsync(
         CurrentUser currentUser, string? department, CancellationToken ct)
@@ -19,7 +18,7 @@ public abstract class DepartmentController : ControllerBase
         var (user, role) = me.Value;
         if (role == UserRole.User) return (NotAManager(), null);
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        if (named is not null && role != UserRole.Admin && !TeamTasks.SameDepartment(named, user.Department)) return (OtherDepartment(), null);
+        if (named is not null && !TeamTasks.SameDepartment(named, user.Department)) return (OtherDepartment(), null);
         return (null, named ?? user.Department);
     }
 

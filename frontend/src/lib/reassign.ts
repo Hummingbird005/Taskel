@@ -6,16 +6,18 @@ import { tasksLabel } from './text'
 const NAMED_TASKS = 3
 
 /** Why nothing was given: the tasks in projects the chosen person is not in, and what to do about them. */
-export function outsideProjectMessage(tasks: TaskItem[], chosen: number, person: string): string {
+export function outsideProjectMessage(tasks: TaskItem[], chosen: number, person: string, asAdmin = false): string {
+  // Administrators do not change a project's people.
+  const add = asAdmin ? 'Cere responsabilului să adauge persoana în proiect' : 'Adaugă persoana în proiect'
   const nothing = chosen > 1 ? ' Niciun task nu a fost dat.' : ''
   if (tasks.length === 1) {
     const [{ title, project }] = tasks
-    const fix = chosen > 1 ? 'Adaugă persoana în proiect sau debifează task-ul.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
+    const fix = `${add} sau ${chosen > 1 ? 'debifează task-ul' : 'alege pe altcineva'}.`
     return `„${title}” e în proiectul „${project?.name}”, din care ${person} nu face parte.${nothing} ${fix}`
   }
   const named = tasks.slice(0, NAMED_TASKS).map((t) => `„${t.title}” (${t.project?.name})`).join(', ')
   const more = tasks.length > NAMED_TASKS ? ` și încă ${tasks.length - NAMED_TASKS}` : ''
-  const fix = chosen > tasks.length ? 'Adaugă persoana în proiect sau debifează aceste task-uri.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
+  const fix = `${add} sau ${chosen > tasks.length ? 'debifează aceste task-uri' : 'alege pe altcineva'}.`
   return `${tasksLabel(tasks.length)} sunt în proiecte din care ${person} nu face parte: ${named}${more}.${nothing} ${fix}`
 }
 

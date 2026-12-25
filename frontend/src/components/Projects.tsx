@@ -118,7 +118,7 @@ export default function Projects({ user, onSessionExpired, onChanged, onOpenTask
           <h2>Proiecte</h2>
           <p className="muted">
             Lucrări mai mari, cu oamenii și grupurile lor. Vezi proiectele din care faci parte
-            {user.isAdmin ? '; ca administrator le vezi pe toate' : user.role === 'manager' ? ' și pe cele cu oameni din departamentul tău' : ''}.
+            {user.role === 'manager' ? ' și pe cele cu oameni din departamentul tău' : ''}.
           </p>
         </div>
         {user.canCreateProjects && (

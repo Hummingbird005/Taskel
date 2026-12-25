@@ -189,7 +189,7 @@ public class AttachmentTests(TaskelApiFactory factory)
         var admin = await CreateAdminAsync();
         var (alice, _) = await factory.CreateUserAsync();
         var (bob, bobUser) = await factory.CreateUserAsync();
-        var created = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Fișiere {Guid.NewGuid():N}"[..20], [bobUser.Id]));
+        var created = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Fișiere {Guid.NewGuid():N}"[..20], [bobUser.Id]));
         var group = (await created.Content.ReadApiAsync<GroupDetail>())!;
         var task = await CreateAsync(alice, "Pentru grup", groupId: group.Id);
         var attachment = await UploadedAsync(alice, task.Id, Bytes(80));

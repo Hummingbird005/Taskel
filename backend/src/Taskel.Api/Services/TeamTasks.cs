@@ -11,7 +11,7 @@ public static class TeamTasks
     public static IQueryable<TaskItem> WaitingIn(this IQueryable<TaskItem> tasks, string department) =>
         tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && Like.Lower(t.Department) == Like.Lower(department));
 
-    /// <summary>The waiting tasks of people who had no department: the administrators' to reassign.</summary>
+    /// <summary>The waiting tasks of people who had no department: only the administrators can reassign them.</summary>
     public static IQueryable<TaskItem> WaitingWithoutDepartment(this IQueryable<TaskItem> tasks) =>
         tasks.Where(t => t.ReassignFromId != null && !t.IsCompleted && t.Department == null);
 
@@ -19,7 +19,7 @@ public static class TeamTasks
     public static IQueryable<TaskItem> OrphanedIn(this IQueryable<TaskItem> tasks, string department) =>
         tasks.Where(t => t.OrphanedSince != null && !t.IsCompleted && Like.Lower(t.OrphanedDepartment) == Like.Lower(department));
 
-    /// <summary>The same, for creators who had no department: the administrators'.</summary>
+    /// <summary>The same, for creators who had no department.</summary>
     public static IQueryable<TaskItem> OrphanedWithoutDepartment(this IQueryable<TaskItem> tasks) =>
         tasks.Where(t => t.OrphanedSince != null && !t.IsCompleted && t.OrphanedDepartment == null);
 

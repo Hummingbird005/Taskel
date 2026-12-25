@@ -183,21 +183,24 @@ the open tasks follow the person.
 
 Open tasks the person created and someone else holds (assigned, in a group's pool, distributed copies) get
 `OrphanedSince` and `OrphanedDepartment` (the department they left; null for the administrators), with a partial
-index: the second list of **De realocat**. `ReassignmentController.ChooseCreator` changes `UserId`, which clears both, adds a
+index: the second list of **De realocat**. `WaitingTasksController.ChooseCreator` changes `UserId`, which clears both, adds a
 `CreatorChanged` message and lifts the new creator's revocation. `Reassign` with `toGroup` keeps `GroupId` and clears
 `AssigneeId`; given to a person, a task the leaver owned changes `UserId` too, and so do its distributed copies.
 `Prepare` treats a new `UserId` as a hand-over (it lifts that person's revocation and clears `OrphanedSince`).
 
 **Roles.** `User.Role` is what someone does in their department (user or manager) and `User.IsAdmin` whether they have
-the administration, so one account can be both. `UserRole.Admin` is never stored: it is what
-`AuthOptions.EffectiveRole` returns for an administrator, marked or named in `Auth:AdminEmails`, and what the
-controllers check. The API sends `role` and `isAdmin`, and refuses `"admin"` as a role. Active Directory and Keycloak
+the administration, so one account can be both. `AuthOptions.IsAdmin` says it for an administrator, marked or named in
+`Auth:AdminEmails`, and only `[AdminOnly]` controllers, under `/api/admin`, ask: `CurrentUser.GetAsync` returns the
+work role alone, so in Taskel an administrator is a user or a manager like any other. Keep it so: a right only
+administrators have belongs to a controller of theirs. `AdminGroupsController` and `AdminReassignmentController` inherit
+the managers' controllers (`GroupsController`, `WaitingTasksController`) and act as `UserRole.Admin`, which is never
+stored; `AdminProjectsController` has the list of projects and the change of lead. `AdminRightsTests` covers it. The API sends `role` and `isAdmin`, and refuses `"admin"` as a role. Active Directory and Keycloak
 set the two apart (`ExternalAccounts.ApplyRoles`).
 
 **Projects.** `Models/Project.cs`: `projects`, `project_members` (people), `project_groups` (groups, whose members
 belong while they are in the group). `ProjectRoles.CanCreate` is the **Proiecte** role: `User.CanManageProjects`, or a
-manager or an administrator. `ProjectsController.Visible` is the one place that decides who sees a project
-(lead, creator, member by name or through a group; managers by their department's people; administrators all);
+manager. `ProjectsController.Visible` is the one place that decides who sees a project
+(lead, creator, member by name or through a group; managers by their department's people);
 `CanManage` who changes it. `DepartmentMoves.LeaveAsync` removes the person from `project_members` and clears
 `LeadId` where they led. These rules live in `Services/ProjectPeople`, which the tasks use too: `CannotJoinAsync` (a
 task may go into the project), `CannotReceiveAsync` (a person or group may get its task), `TaskScopeAsync` (who lists
@@ -225,8 +228,8 @@ tasks and in the report. Queries that answer with tasks include `TakenOverFrom`.
 `ReassignNotifier` writes one email per person; a single received task keeps the detailed one of `TaskNotifier`.
 
 **Workload by project.** `TeamController.GetProjects` loads the projects the department's people are in (plus the
-caller's own), then their tasks in one query, and computes the figures in memory: a project's people, creator and
-administrators get the whole project, a manager otherwise their department's tasks (`ProjectWorkload.Department`).
+caller's own), then their tasks in one query, and computes the figures in memory: a project's people and creator
+get the whole project, a manager otherwise their department's tasks (`ProjectWorkload.Department`).
 `Services/ProjectRisks.Assess` is the risk rule, a pure function covered by a theory test; keep the manual's wording
 in step with it. `projectId` on `Get` and `GetCalendar` filters through `InProject`. In the frontend, `Team` loads
 the projects once per department for the **Proiecte** tab (`TeamProjects`) and the project filter.
@@ -272,7 +275,7 @@ shares the move's steps, leaves every group and deletes the API tokens). Sign-in
 open sessions and API tokens go through `Auth/AccountStatus` on every request (cookie `OnValidatePrincipal`, the
 token handler), which keeps each answer 30 seconds and is cleared by the admin actions. `UserSummary.From` appends
 "(plecat)"; people search, team members, group candidates and new assignments leave them out. Waiting tasks of
-people without a department have `Department` null: administrators list them with `withoutDepartment=true`. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
+people without a department have `Department` null: administrators list them with `GET /api/admin/reassign`, without `department`. `SaveChanges` (synchronous) refuses to save tasks or users, since the lookup is async.
 `TeamController` filters by it (`HeldIn`), comparing with `Like.Lower` on both sides so PostgreSQL uses the
 `lower("Department")` partial indexes (one for open tasks, one for completed tasks newest first, created in the
 `AddTaskDepartment` migration, which also fills the column from each responsible person's department).
@@ -441,7 +444,7 @@ Entries are saved by the same `SaveChangesAsync` as the change they record, so b
 | `components/` | Screens and pieces: `TaskRow`, `TaskForm`, `NewTaskDialog`, `TargetPicker`, `Team`, `Groups`, `Projects` (the list, a project's page and form), `ProjectBoard`, `ProjectFiles`, … |
 | `components/ui/` | Shared building blocks: `Button`, `Banner`, `Panel`, `DataTable`, `EmptyState`, skeletons |
 | `components/PageView.tsx` | The views that are pages rather than task lists: Concediu, Integrări, Echipă, Grupuri, Proiecte |
-| `admin/` | **Administrare**, for administrators: a page of its own (`admin.html`, set up in `vite.config.ts`) with its own menu, `AdminWorkspace`, and the sections Stare, Utilizatori, Setări sistem and Jurnal, named in the address after `#`. It shares the session (`lib/useSession.ts`), `components/ui` and the styles with Taskel, and nothing of the tasks. `lib/adminLinks.ts` has its address and sends older links there; `lib/serverProblems.ts` says what needs an administrator, which Taskel's menu counts next to the link |
+| `admin/` | **Administrare**, for administrators: a page of its own (`admin.html`, set up in `vite.config.ts`) with its own menu, `AdminWorkspace`, and the sections Stare, Utilizatori, Grupuri, Proiecte, De realocat, Setări sistem and Jurnal, named in the address after `#`. It shares the session (`lib/useSession.ts`), `components/ui` and the styles with Taskel; Grupuri and De realocat are Taskel's own `Groups` and `TeamReassign`, with the administrators' API (`allGroupsApi`, `adminReassignApi`). `lib/adminLinks.ts` has its address and sends older links there; `lib/serverProblems.ts` says what needs an administrator, which Taskel's menu counts next to the link |
 | `admin/settings/` | **Setări sistem**: one panel per integration, the shared fields (`SettingsFields`) and the form hook (`useSettingsForm`) |
 | `lib/taskActions.ts` | Every change to a task from the workspace: the API call, the list update and the Romanian refusal |
 | `lib/settingsValidation.ts` | Checks for the settings forms (server names, addresses, identifiers) |

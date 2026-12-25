@@ -118,14 +118,17 @@ public class LeavingTests(TaskelApiFactory factory)
 
         await admin.PostAsync($"/api/admin/users/{anaUser.Id}/leave", null);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/team/reassign?withoutDepartment=true")).StatusCode);
-        Assert.True((await admin.GetApiAsync<TeamResponse>($"/api/team?today={Today:yyyy-MM-dd}"))!.ToReassignWithoutDepartment >= 1);
-        var waiting = (await admin.GetApiAsync<List<ReassignEntry>>("/api/team/reassign?withoutDepartment=true"))!;
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/admin/reassign")).StatusCode);
+        var unplaced = Assert.Single((await admin.GetApiAsync<List<WaitingDepartment>>("/api/admin/reassign/departments"))!, d => d.Department is null);
+        Assert.True(unplaced is { Count: >= 1, HasManager: false });
+        var waiting = (await admin.GetApiAsync<List<ReassignEntry>>("/api/admin/reassign"))!;
         Assert.Contains(waiting, w => w.Task.Id == task.Id);
-        Assert.Contains(await EmailsAsync(adminUser.Email, 1), m => m.Subject.StartsWith("De realocat"));
+        var mail = Assert.Single(await EmailsAsync(adminUser.Email, 1), m => m.Body.Contains(anaUser.DisplayName!) && m.Subject.StartsWith("De realocat"));
+        Assert.Contains("Administrare → De realocat", mail.Body);
+        Assert.Contains("/admin.html#realocat", mail.Body);
 
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/team/reassign", new ReassignRequest([task.Id], dan.Id, null))).StatusCode);
-        Assert.DoesNotContain((await admin.GetApiAsync<List<ReassignEntry>>("/api/team/reassign?withoutDepartment=true"))!, w => w.Task.Id == task.Id);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/admin/reassign", new ReassignRequest([task.Id], dan.Id, null))).StatusCode);
+        Assert.DoesNotContain((await admin.GetApiAsync<List<ReassignEntry>>("/api/admin/reassign"))!, w => w.Task.Id == task.Id);
     }
 
     [Fact]

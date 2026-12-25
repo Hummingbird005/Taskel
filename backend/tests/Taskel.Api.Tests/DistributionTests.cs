@@ -71,7 +71,7 @@ public class DistributionTests(TaskelApiFactory factory)
     {
         var (admin, adminUser) = await factory.CreateUserAsync();
         await factory.SetRoleAsync(adminUser.Id, UserRole.Admin, null);
-        var response = await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("Echipa"), [.. memberIds]));
+        var response = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("Echipa"), [.. memberIds]));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadApiAsync<GroupDetail>())!;
     }

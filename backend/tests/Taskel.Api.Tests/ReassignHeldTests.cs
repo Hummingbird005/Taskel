@@ -125,8 +125,8 @@ public class ReassignHeldTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await MoveAsync(boss, dan, null, task.Id, foreign.Id)).StatusCode);
         Assert.Null((await SeenAsync(ana, task.Id)).Assignee);
 
-        await OkAsync<List<TaskResponse>>(MoveAsync(admin, outsider, null, task.Id));
-        Assert.Equal(outsider.Id, (await SeenAsync(ana, task.Id)).Assignee!.Id);
+        // An administrator takes nothing from anyone.
+        Assert.Equal(HttpStatusCode.Forbidden, (await MoveAsync(admin, outsider, null, task.Id)).StatusCode);
     }
 
     [Fact]

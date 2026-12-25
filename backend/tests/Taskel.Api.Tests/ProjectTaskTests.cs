@@ -31,7 +31,7 @@ public class ProjectTaskTests(TaskelApiFactory factory)
 
     private async Task<GroupDetail> GroupAsync(HttpClient admin, params Guid[] members)
     {
-        var response = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. members]));
+        var response = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. members]));
         return (await response.Content.ReadApiAsync<GroupDetail>())!;
     }
 
@@ -131,7 +131,7 @@ public class ProjectTaskTests(TaskelApiFactory factory)
         var projectTasks = (await dan.GetApiAsync<List<TaskResponse>>($"/api/projects/{project.Id}/tasks"))!;
         Assert.Equal(new[] { forAna.Id, forDan.Id }.Order(), projectTasks.Select(t => t.Id).Order());
         Assert.Equal(TaskAccess.Assignee, projectTasks.Single(t => t.Id == forDan.Id).Access);
-        Assert.Equal(2, (await admin.GetApiAsync<List<TaskResponse>>($"/api/projects/{project.Id}/tasks"))!.Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/projects/{project.Id}/tasks")).StatusCode);
 
         // Others do not see it; a manager who sees the project through their people gets their department's tasks.
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/api/tasks/{forAna.Id}")).StatusCode);
@@ -140,7 +140,7 @@ public class ProjectTaskTests(TaskelApiFactory factory)
             (await supportManager.GetApiAsync<List<TaskResponse>>($"/api/projects/{project.Id}/tasks"))!.Select(t => t.Id));
 
         // Leaving the group takes Dan out of the project, and its tasks with it.
-        await admin.PutApiAsync($"/api/groups/{group.Id}", new SaveGroupRequest(group.Name, []));
+        await admin.PutApiAsync($"/api/admin/groups/{group.Id}", new SaveGroupRequest(group.Name, []));
         Assert.Equal(HttpStatusCode.NotFound, (await dan.GetAsync($"/api/tasks/{forAna.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await dan.GetAsync($"/api/projects/{project.Id}/tasks")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await ana.GetAsync($"/api/tasks/{forAna.Id}")).StatusCode);

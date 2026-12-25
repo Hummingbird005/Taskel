@@ -75,7 +75,7 @@ public class BackupNotifier(TaskelDbContext db, NotificationQueue queue, Integra
         var people = await db.Users.AsNoTracking()
             .Where(u => u.LeftAt == null && u.EmailNotifications && (u.IsAdmin || emails.Contains(u.Email.ToLower())))
             .ToListAsync(ct);
-        return [.. people.Where(u => auth.EffectiveRole(u) == UserRole.Admin)];
+        return [.. people.Where(auth.IsAdmin)];
     }
 
     public static EmailMessage Compose(User recipient, string label, string title, IReadOnlyList<string> paragraphs, string? publicUrl)

@@ -20,12 +20,11 @@ public class ProjectPeople(TaskelDbContext db)
                    select pg.ProjectId);
 
     /// <summary>
-    /// The projects someone may see: all for an administrator; otherwise those they lead, created or are in (by name or
+    /// The projects someone may see: those they lead, created or are in (by name or
     /// through a group), and for a manager those with people of their department.
     /// </summary>
     public IQueryable<Project> Visible(User user, UserRole role)
     {
-        if (role == UserRole.Admin) return db.Projects;
         var myId = user.Id;
         var department = DepartmentOf(user, role);
         return db.Projects.Where(p =>
@@ -40,11 +39,10 @@ public class ProjectPeople(TaskelDbContext db)
                         && db.Users.Any(u => u.Id == m.UserId && Like.Lower(u.Department) == Like.Lower(department)))))));
     }
 
-    /// <summary>Who changes a project: its lead, whoever created it while they keep the role, and administrators.</summary>
-    public static bool CanManage(Project project, User user, UserRole role) =>
-        role == UserRole.Admin
-        || project.LeadId == user.Id
-        || (project.CreatedById == user.Id && ProjectRoles.CanCreate(user, role));
+    /// <summary>Who changes a project: its lead, whoever created it while they keep the <b>Proiecte</b> role.</summary>
+    public static bool CanManage(Project project, User user) =>
+        project.LeadId == user.Id
+        || (project.CreatedById == user.Id && ProjectRoles.CanCreate(user));
 
     /// <summary>Whether someone is one of the project's people.</summary>
     public Task<bool> IsPersonAsync(Guid projectId, Guid userId, CancellationToken ct) =>
@@ -54,14 +52,14 @@ public class ProjectPeople(TaskelDbContext db)
                 || p.Groups.Any(g => db.GroupMembers.Any(m => m.GroupId == g.GroupId && m.UserId == userId))), ct);
 
     /// <summary>
-    /// Which of a project's tasks someone may list: all of them for its people, whoever created it and administrators;
+    /// Which of a project's tasks someone may list: all of them for its people and whoever created it;
     /// for a manager who sees it otherwise, those of their department; null when they may not see the project.
     /// </summary>
     public async Task<TaskScope?> TaskScopeAsync(Guid projectId, User user, UserRole role, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, ct);
         if (project is null) return null;
-        if (role == UserRole.Admin || project.CreatedById == user.Id || await IsPersonAsync(projectId, user.Id, ct))
+        if (project.CreatedById == user.Id || await IsPersonAsync(projectId, user.Id, ct))
             return new TaskScope(null);
         if (!await Visible(user, role).AnyAsync(p => p.Id == projectId, ct)) return null;
         return DepartmentOf(user, role) is { } department ? new TaskScope(department) : null;

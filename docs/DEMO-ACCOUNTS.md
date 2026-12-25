@@ -34,9 +34,10 @@ All are local accounts: sign in on the **Cont local** tab with the email and pas
 
 What each role can do:
 
-- **Administrator**: everything a manager can, for every department; manages roles, departments and every
-  application group (**Utilizatori**, **Grupuri**); sets up the mail server, Active Directory, Keycloak and the
-  attachment size limit (**Setări sistem**).
+- **Administrator** (in addition to one of the roles below): has **Administrare**, a page of its own, for accounts,
+  roles and departments (**Utilizatori**), every application group (**Grupuri**), the lead of any project
+  (**Proiecte**), the tasks of people who moved or left (**De realocat**), the mail server, Active Directory, Keycloak
+  and the attachment size limit (**Setări sistem**). In Taskel they see only what their role allows.
 - **Manager**: sees the workload, calendar and tasks of the people in their own department (**Echipă**), read
   only; creates groups with people from their department; has the **Proiecte** role, so creates and leads projects.
 - **User**: works on their own tasks and on the tasks given to them, and on those of the projects they are in.
@@ -57,12 +58,13 @@ Dates are relative to the day the data is added, so "overdue" and "today" stay m
 | Maria | **Direcționate** | *Pregătește raportul trimestrial*: Ion gave it to her, she passed it on to Andrei; she can still read it |
 | Andrei (user) | **Toate task-urile** | The same report, now his, with its path under **Traseu** |
 | Radu (manager) | **Echipă** | The Suport department only: himself and Dan |
-| Cristina (admin) | **Utilizatori**, **Grupuri**, **Echipă** | Every account, every group, any department |
+| Cristina (admin) | **Administrare → Utilizatori**, **Grupuri**, **Proiecte** | Every account, every group, every project and its lead |
+| Cristina | Taskel | An ordinary user's screens: no **Echipă**, no **Grupuri** |
 | Ion | **Proiecte → Toate proiectele**, **Lansare ofertă 2027** | His project, with people from both departments and the Ofertare group: three milestones (the first overdue), tasks for each, the board (Kanban) and the Excel report |
 | Ion | **Echipă → Proiecte** | *Migrare CRM* at risk (Radu's, with Maria in it: Ion sees only her part) and *Lansare ofertă 2027* to watch |
 | Andrei (user) | **Lansare ofertă 2027** in the sidebar | Every task of the project, his and the others', read only for those that are not his |
 | Radu (manager) | **Echipă → Proiecte** | His *Migrare CRM* in full, and only Dan's part of *Lansare ofertă 2027* |
-| Cristina (admin) | **Setări sistem** | The mail server, Active Directory and Keycloak panels, with their test buttons |
+| Cristina (admin) | **Administrare → Setări sistem** | The mail server, Active Directory and Keycloak panels, with their test buttons |
 
 ## Keycloak accounts (development realm)
 

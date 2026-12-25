@@ -15,9 +15,6 @@ function adminLockReason(account: AdminUser, isSelf: boolean): string | undefine
   return isSelf ? 'Nu îți poți retrage singur dreptul de administrator' : undefined
 }
 
-/** Managers and administrators create projects without the Proiecte role. */
-const impliesProjects = (account: AdminUser) => account.isAdmin || account.role === 'manager'
-
 function accountKind(account: AdminUser): string {
   if (account.isKeycloakAccount) return 'Keycloak'
   return account.isDirectoryAccount ? 'Domeniu' : 'Local'
@@ -68,7 +65,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       const ok = window.confirm(
         `Muți ${account.displayName} din ${from} ${where}?\n\n` +
           `Nu va mai vedea task-urile pe care le are acum, nici pe cele finalizate. Cele deschise ajung la managerul din ${from}, ` +
-          `în Echipă → De realocat. Ce a rezolvat rămâne în arhiva departamentului ${from}.`,
+          `în Echipă → De realocat, și aici, în De realocat. Ce a rezolvat rămâne în arhiva departamentului ${from}.`,
       )
       if (!ok) {
         setDrafts((prev) => {
@@ -100,7 +97,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
   function changeAdmin(account: AdminUser, department: string, isAdmin: boolean) {
     const question =
       `${account.displayName} devine administrator?\n\n` +
-      'Va putea schimba setările serverului, conturile și drepturile tuturor și va vedea jurnalul.'
+      'Va putea schimba setările serverului, conturile și drepturile tuturor, grupurile și responsabilii proiectelor, va putea da altcuiva task-urile de realocat și va vedea jurnalul.'
     if (isAdmin && !window.confirm(question)) return
     void save(account, account.role, department, { isAdmin })
   }
@@ -111,7 +108,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       action === 'leave'
         ? `${account.displayName} a plecat din organizație?\n\n` +
           'Nu se va mai putea conecta (nici cu parola, nici prin Active Directory sau Keycloak), tokenurile lui API se revocă ' +
-          'și nu mai apare când alegi oameni. Task-urile lui deschise ajung la managerul departamentului, în Echipă → De realocat; ' +
+          'și nu mai apare când alegi oameni. Task-urile lui deschise ajung la managerul departamentului, în Echipă → De realocat, și aici, în De realocat; ' +
           'ce a rezolvat rămâne în arhiva departamentului. Îl poți reactiva oricând.'
         : `Reactivezi contul lui ${account.displayName}?\n\nSe va putea conecta din nou. Task-urile de dinainte nu se întorc la el.`
     if (!window.confirm(question)) return
@@ -145,8 +142,8 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
         <div>
           <h2>Roluri și departamente</h2>
           <p className="muted">
-            Managerii văd încărcarea oamenilor din departamentul lor. Administratorii au în plus această pagină, oricare ar fi
-            rolul lor. Modificările se salvează imediat.
+            Managerii văd încărcarea oamenilor din departamentul lor. Administratorii au în plus Administrarea, iar în
+            Taskel văd doar ce le permite rolul. Modificările se salvează imediat.
           </p>
         </div>
       </div>
@@ -201,12 +198,12 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                     </label>
                     <label
                       className="role-extra"
-                      title={impliesProjects(account) ? 'Managerii și administratorii pot crea proiecte oricum' : 'Poate crea proiecte'}
+                      title={account.role === 'manager' ? 'Managerii pot crea proiecte oricum' : 'Poate crea proiecte'}
                     >
                       <input
                         type="checkbox"
-                        checked={impliesProjects(account) || account.canManageProjects}
-                        disabled={impliesProjects(account) || Boolean(account.leftAt)}
+                        checked={account.role === 'manager' || account.canManageProjects}
+                        disabled={account.role === 'manager' || Boolean(account.leftAt)}
                         onChange={(e) => save(account, account.role, department, { canManageProjects: e.target.checked })}
                       />
                       <span>Proiecte</span>

@@ -11,8 +11,8 @@ public enum UserRole
     /// <summary>Sees the workload and tasks of the people in their own department.</summary>
     Manager = 1,
     /// <summary>
-    /// What an administrator (<see cref="User.IsAdmin"/>) acts as: sees every department. Never an account's own
-    /// <see cref="User.Role"/>, which says only what they do in their department.
+    /// What an administrator (<see cref="User.IsAdmin"/>) acts as in the pages of <b>Administrare</b>, and only there.
+    /// Never an account's own <see cref="User.Role"/>, which is all that counts in Taskel itself.
     /// </summary>
     Admin = 2
 }
@@ -64,8 +64,8 @@ public class User
     public bool IsAdmin { get; set; }
 
     /// <summary>
-    /// The <b>Proiecte</b> role, given on top of the others: the person may create projects. Managers and
-    /// administrators have it anyway (see <see cref="ProjectRoles"/>).
+    /// The <b>Proiecte</b> role, given on top of the others: the person may create projects. Managers have
+    /// it anyway (see <see cref="ProjectRoles"/>).
     /// </summary>
     public bool CanManageProjects { get; set; }
 
@@ -125,16 +125,16 @@ public record UserResponse(
     bool CanCreateProjects = false,
     bool IsAdmin = false)
 {
-    /// <param name="role">What the user acts as (<see cref="AuthOptions.EffectiveRole"/>): an administrator may be named in the configuration.</param>
-    public static UserResponse From(User user, UserRole role) =>
+    /// <param name="isAdmin">Whether they are an administrator (<see cref="AuthOptions.IsAdmin"/>), which may come from the configuration.</param>
+    public static UserResponse From(User user, bool isAdmin) =>
         new(user.Id, user.Email, user.DisplayName ?? user.Email, user.DirectoryId is not null, user.Role, user.Department,
-            user.KeycloakSubject is not null, ProjectRoles.CanCreate(user, role), role == UserRole.Admin);
+            user.KeycloakSubject is not null, ProjectRoles.CanCreate(user), isAdmin);
 }
 
 /// <summary>An account as the administrator sees it.</summary>
 /// <param name="IsAdmin">An administrator, whatever their role.</param>
 /// <param name="AdminIsFixed">True when they are an administrator by the server's configuration, which cannot be changed here.</param>
-/// <param name="CanManageProjects">The <b>Proiecte</b> role as given to the account (managers and administrators have it anyway).</param>
+/// <param name="CanManageProjects">The <b>Proiecte</b> role as given to the account (managers have it anyway).</param>
 public record AdminUserResponse(
     Guid Id, string Email, string DisplayName, UserRole Role, bool IsAdmin, string? Department, bool IsDirectoryAccount, bool AdminIsFixed,
     bool IsKeycloakAccount = false, DateTime? LeftAt = null, bool CanManageProjects = false);

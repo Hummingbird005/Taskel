@@ -77,10 +77,9 @@ public class ProjectGroup
 public static class ProjectRoles
 {
     /// <summary>
-    /// The <b>Proiecte</b> role: given on its own (<see cref="User.CanManageProjects"/>), and implied for managers and
-    /// administrators.
+    /// The <b>Proiecte</b> role: given on its own (<see cref="User.CanManageProjects"/>), and implied for managers.
     /// </summary>
-    public static bool CanCreate(User user, UserRole role) => role != UserRole.User || user.CanManageProjects;
+    public static bool CanCreate(User user) => user.Role == UserRole.Manager || user.CanManageProjects;
 }
 
 /// <summary>A project in the list.</summary>
@@ -89,6 +88,14 @@ public static class ProjectRoles
 public record ProjectListItem(
     Guid Id, string Name, string? Description, ProjectStatus Status, UserSummary? Lead, DateOnly? StartDate, DateOnly? EndDate,
     int MemberCount, int GroupCount, bool IsMember, bool CanManage);
+
+/// <summary>A project as the administrators see it: who answers for it, and nothing of its tasks.</summary>
+/// <param name="Lead">Null when it has none; they may have left the organization.</param>
+public record AdminProject(
+    Guid Id, string Name, ProjectStatus Status, UserSummary? Lead, UserSummary? CreatedBy, DateOnly? StartDate, DateOnly? EndDate,
+    int MemberCount, int GroupCount);
+
+public record ChangeLeadRequest([property: System.Text.Json.Serialization.JsonRequired] Guid LeadId);
 
 /// <summary>A project with its people.</summary>
 /// <param name="People">Everyone in it, as it is now: its lead, its members and the members of its groups.</param>

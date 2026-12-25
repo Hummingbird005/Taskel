@@ -23,13 +23,14 @@ describe('sectionOf', () => {
 describe('adminPageFromLink', () => {
   it('sends the links of older emails and the short address to the administration', () => {
     expect(adminPageFromLink(at('/', '?view=settings'), storage())).toBe('/admin.html#setari')
+    expect(adminPageFromLink(at('/', '?view=reassign'), storage())).toBe('/admin.html#realocat')
     expect(adminPageFromLink(at('/admin'), storage())).toBe('/admin.html')
     expect(adminPageFromLink(at('/admin/'), storage())).toBe('/admin.html')
   })
 
   it('leaves everything else in Taskel', () => {
     expect(adminPageFromLink(at('/'), storage())).toBeNull()
-    expect(adminPageFromLink(at('/', '?view=reassign'), storage())).toBeNull()
+    expect(adminPageFromLink(at('/', '?view=reassign'), storage(), true)).toBeNull()
     expect(adminPageFromLink(at('/administrator'), storage())).toBeNull()
   })
 

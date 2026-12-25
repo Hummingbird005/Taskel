@@ -37,7 +37,7 @@ public class ProjectEmailTests(TaskelApiFactory factory)
         var (_, eveUser) = await CreateAsync(UserRole.User, department);
         var (_, newUser) = await CreateAsync(UserRole.User, department);
         var (admin, _) = await CreateAsync(UserRole.Admin, null);
-        var group = (await (await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Ofertare {Guid.NewGuid():N}"[..20], [danUser.Id])))
+        var group = (await (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Ofertare {Guid.NewGuid():N}"[..20], [danUser.Id])))
             .Content.ReadApiAsync<GroupDetail>())!;
 
         var name = $"Lansare {Guid.NewGuid():N}"[..20];

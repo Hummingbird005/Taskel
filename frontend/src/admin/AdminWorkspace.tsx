@@ -6,6 +6,9 @@ import ThemeToggle from '../components/ThemeToggle'
 import { sectionOf, type AdminSection } from '../lib/adminLinks'
 import { todayIso } from '../lib/dates'
 import { useServerProblems } from '../lib/useServerProblems'
+import Groups from '../components/Groups'
+import AdminProjects from './AdminProjects'
+import AdminReassign from './AdminReassign'
 import AdminUsers from './AdminUsers'
 import AuditLog from './AuditLog'
 import ServerState from './ServerState'
@@ -14,6 +17,9 @@ import SystemSettings from './SystemSettings'
 const SECTIONS: { id: AdminSection; icon: IconName; label: string }[] = [
   { id: 'stare', icon: 'checkCircle', label: 'Stare' },
   { id: 'utilizatori', icon: 'users', label: 'Utilizatori' },
+  { id: 'grupuri', icon: 'hand', label: 'Grupuri' },
+  { id: 'proiecte', icon: 'folder', label: 'Proiecte' },
+  { id: 'realocat', icon: 'forward', label: 'De realocat' },
   { id: 'setari', icon: 'settings', label: 'Setări sistem' },
   { id: 'jurnal', icon: 'clock', label: 'Jurnal' },
 ]
@@ -114,6 +120,9 @@ export default function AdminWorkspace({ user, onUserChanged, onLogout, onSessio
           {section === 'utilizatori' && (
             <AdminUsers user={user} onSessionExpired={onSessionExpired} onOwnAccountChanged={onUserChanged} />
           )}
+          {section === 'grupuri' && <Groups everyone onSessionExpired={onSessionExpired} />}
+          {section === 'proiecte' && <AdminProjects onSessionExpired={onSessionExpired} />}
+          {section === 'realocat' && <AdminReassign today={todayIso()} onSessionExpired={onSessionExpired} />}
           {section === 'setari' && <SystemSettings onSessionExpired={onSessionExpired} />}
           {section === 'jurnal' && <AuditLog today={todayIso()} onSessionExpired={onSessionExpired} />}
         </div>
