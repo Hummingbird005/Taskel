@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
 import { absenceApi, type Absence } from '../api/absence'
 import { formatDay } from '../lib/dates'
+import { tasksLabel } from '../lib/text'
 import Banner from './ui/Banner'
 
 function textOf(absence: Absence): string | null {
+  if (absence.summary) {
+    const n = absence.summary.length
+    return `Bine ai revenit! Cât ai lipsit, ${n === 1 ? 'un task a ajuns' : `${tasksLabel(n)} au ajuns`} la înlocuitor.`
+  }
   if (!absence.active || !absence.until) return null
   const { substitute } = absence
   return (
@@ -14,7 +19,8 @@ function textOf(absence: Absence): string | null {
   )
 }
 
-/** Tells the user, on any page, that they are on leave, so that an early return is not forgotten. */
+/** Tells the user, on any page, that they are on leave, so that an early return is not forgotten, and on return
+ * what their substitute got. */
 export default function AbsenceNotice({ closed, onClose, onOpen }: { closed: string | null; onClose: (text: string) => void; onOpen: () => void }) {
   const [text, setText] = useState<string | null>(null)
 
@@ -41,7 +47,7 @@ export default function AbsenceNotice({ closed, onClose, onOpen }: { closed: str
     <Banner tone="info" onClose={() => onClose(text)}>
       {text}{' '}
       <button type="button" className="link" onClick={onOpen}>
-        Deschide Concediu
+        {text.startsWith('Bine') ? 'Vezi rezumatul' : 'Deschide Concediu'}
       </button>
     </Banner>
   )

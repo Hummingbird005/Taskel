@@ -223,6 +223,12 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/users/{id}/workload` | ✓ | How many open tasks a user has in a period  |
 | GET    | `/api/users/{id}/absence` | ✓ | Whether a user is on leave, and who gets a task given to them now |
 | GET    | `/api/absence`       | ✓    | Your own leave, and whom you replace          |
+| DELETE | `/api/absence/summary` | ✓  | The summary on return was read: do not show it again |
+| GET    | `/api/absence/handover` | ✓ | Your open tasks, and which can go to your substitute |
+| POST   | `/api/absence/handover` | ✓ | Give the chosen tasks (`taskIds`) to your substitute now |
+| GET    | `/api/team/members/{id}/absence` | ✓ | The leave of someone in your department (managers, administrators) |
+| PUT    | `/api/team/members/{id}/absence` | ✓ | Set or change it for them                |
+| DELETE | `/api/team/members/{id}/absence` | ✓ | End it for them                          |
 | PUT    | `/api/absence`       | ✓    | Set or change your leave and your substitute  |
 | DELETE | `/api/absence`       | ✓    | End your leave, or give up the one to come    |
 | GET    | `/api/team`          | manager | Workload of the people in a department (`projectId`: one project's tasks) |
@@ -703,7 +709,7 @@ if the period changes.
   forwarded, distributed, reassigned by a manager, or sent from Outlook. It stays with the substitute afterwards.
 - The step is kept in the task's `forwards`, with `onLeave: true`. The person away finds the task under
   **Direcționate** and can read it. The substitute's email says why it came to them.
-- What the person already had stays with them, and so does what comes back to them (a forwarded task with "return to
+- What the person already had stays with them unless they hand it over (below), and so does what comes back to them (a forwarded task with "return to
   me", an answer to a distributed one). Tasks for a group and one's own are unchanged.
 - Whoever gives the task sees beforehand where it goes, and an **în concediu** mark next to the name.
   `GET /api/users/{id}/absence?projectId=` answers the same: `until`, `goesTo`, or in `kept` why it stays.
@@ -716,6 +722,26 @@ if the period changes.
   and the substitute. Taskel does not count leave days and has no approvals.
 
 ![Giving a task to someone on leave: the în concediu mark and the sentence saying who gets it](docs/screenshots/absence-notice.png)
+
+**Handing over.** With a substitute chosen, the page lists the person's open tasks, to choose the ones the substitute
+takes over. They move at once, even if the leave starts later, and the substitute gets one email listing them. The
+person's own tasks move to **Delegate**, where they can take them back; the others to **Direcționate**. Tasks of a
+project the substitute is not in, and distributed ones still waiting for answers, cannot be chosen. While the
+substitute is away too, nothing can be handed over.
+
+![Handing over open tasks: a list with checkboxes, two chosen, one that cannot go because the substitute is not in its project, and the Predă 2 task-uri button](docs/screenshots/absence-handover.png)
+
+**On return**, a message on every page and a list on **Concediu** show what the substitute got: which tasks are open and
+which completed, handed over or received meanwhile. It stays until the person presses **Am văzut** or sets another leave.
+
+![The summary on return: two open tasks and a completed one, each with who has it and how it got there](docs/screenshots/absence-summary.png)
+
+**Managers** see leave in the team calendar, as hatched days, with the period and the substitute on a person's own
+calendar. There they can also set, change or end the leave of someone in their department (administrators: anyone's), as
+when they are ill. The person and the substitute are told by email, and the audit log records it. A manager cannot hand
+over the person's open tasks.
+
+![The team calendar with one person's days on leave hatched and the în concediu mark next to their name](docs/screenshots/team-calendar-away.png)
 
 ### Distributing
 

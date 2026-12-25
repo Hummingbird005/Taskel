@@ -368,7 +368,7 @@ away too, or not in the task's project, the task stays with the person and whoev
 unchanged. Not included: counting leave days, approvals, importing leave from another program, access for the
 substitute to the person's other tasks.
 
-### PR 38 · The leave and the redirection
+### PR 38 · The leave and the redirection (done: #81)
 
 - The **Concediu** page: period, substitute, ending it early. New tasks go to the substitute, from every place that
   gives one, Outlook included; the history and the email say why.

@@ -378,6 +378,19 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const visibleTasks = useMemo(() => sections.flatMap((group) => group.tasks), [sections])
   const unreadCount = visibleTasks.filter(isUnread).length
 
+  /** Opens a task that may not be in the lists, as one completed long ago. */
+  async function openFromServer(id: string) {
+    try {
+      const found = await tasksApi.get(id)
+      setTasks((current) => [...current.filter((t) => t.id !== id), found])
+      setOpenId(id)
+      setNewSince(found.inbox?.unread ? found.inbox.readAt : null)
+      tasksApi.markRead(id).catch(() => {})
+    } catch (err) {
+      handleFailure(err, 'Task-ul nu a putut fi deschis: poate a fost șters.')
+    }
+  }
+
   /** Opens a task and marks it read; the thread keeps a line where what is new since the last visit starts. */
   function openTask(id: string) {
     const task = known.find((t) => t.id === id) ?? ofProject.find((t) => t.id === id)
@@ -860,6 +873,8 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               onAttachmentLimitChanged={() => {
                 attachmentsApi.limits().then(setAttachmentLimits).catch(() => {})
               }}
+              onOpenTask={openFromServer}
+              onTasksChanged={() => void refresh()}
               teamTab={reassignLinked ? 'reassign' : undefined}
             />
           ) : (

@@ -20,7 +20,7 @@
   <tr><td><b class="ui">Echipă → Încărcare</b></td><td>Vezi, pentru fiecare om din departamentul tău, câte task-uri are deschise, întârziate, cu termen azi și câte a rezolvat recent.</td></tr>
   <tr><td><b class="ui">Echipă → De realocat</b></td><td>Dai altcuiva din echipă task-urile deschise ale unui coleg care s-a mutat sau a plecat și alegi un nou creator pentru ce a dat altora.</td></tr>
   <tr><td><b class="ui">Echipă → Arhivă</b></td><td>Găsești tot ce s-a finalizat în departament, și după ce cei care au lucrat s-au mutat în alt departament.</td></tr>
-  <tr><td><b class="ui">Echipă → Calendar</b></td><td>Vezi cum se așază task-urile cu termen pe zile, pe patru săptămâni, pentru toată echipa sau pentru o persoană.</td></tr>
+  <tr><td><b class="ui">Echipă → Calendar</b></td><td>Vezi cum se așază task-urile cu termen pe zile, pe patru săptămâni, pentru toată echipa sau pentru o persoană, și cine este în concediu. Poți seta concediul unui om care nu o poate face singur.</td></tr>
   <tr><td><b class="ui">Echipă → Proiecte</b></td><td>Vezi încărcarea și progresul fiecărui proiect cu oameni din departament și care proiecte sunt în risc.</td></tr>
   <tr><td>Task-urile unei persoane</td><td>Citești task-urile oricărui om din departament, cu mesaje, fișiere și rezolvări.</td></tr>
   <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din departamentul tău și le modifici pe cele create de tine.</td></tr>
@@ -120,6 +120,7 @@
   <li>Un task cu interval (Început – Termen) se numără în <b>fiecare zi</b> a intervalului. Un task doar cu termen se numără în ziua termenului.</li>
   <li>Sub numele persoanei poate apărea „N fără termen”: task-uri deschise care nu au dată și deci nu apar în calendar.</li>
   <li>Zilele de weekend și ziua de azi sunt marcate distinct.</li>
+  <li>Zilele de concediu sunt hașurate, iar cine lipsește azi are semnul <b>în concediu</b> lângă nume.</li>
   <li>Cu săgețile din stânga sus te muți cu patru săptămâni înainte sau înapoi.</li>
 </ul>
 <p>Un clic pe o celulă afișează dedesubt task-urile persoanei din acea zi.</p>
@@ -129,6 +130,18 @@
   <img src="../../screenshots/team-calendar-person.png" alt="Calendarul unei persoane">
   <figcaption>Calendarul unei singure persoane.</figcaption>
 </figure>
+<h3>Concediul unui om din echipă</h3>
+<p>De obicei, fiecare își setează singur concediul. Când cineva nu poate, de exemplu dacă s-a îmbolnăvit, o faci tu:</p>
+<ol class="steps">
+  <li>În <b class="ui">Calendar</b>, la <b class="ui">Arată</b>, alege persoana.</li>
+  <li>Apasă <b class="ui">Setează concediul</b> (sau <b class="ui">Modifică concediul</b>, dacă are deja unul).</li>
+  <li>Alege perioada și, dacă vrei, înlocuitorul, apoi apasă <b class="ui">Setează concediul</b>.</li>
+</ol>
+<figure>
+  <img src="../../screenshots/team-calendar-away.png" alt="Calendarul echipei, cu o persoană în concediu">
+  <figcaption>O persoană în concediu: zilele hașurate și semnul de lângă nume.</figcaption>
+</figure>
+<p>Persoana și înlocuitorul primesc un email, iar persoana poate schimba ce ai ales. Tot de aici închei concediul, dacă se întoarce mai devreme. Task-urile noi ajung la înlocuitor; pe cele pe care le avea deja nu le poți preda tu.</p>
 <div class="tip"><strong>Planificare</strong>Ca să apară în calendar, un task trebuie să aibă termen. Încurajează echipa să pună cel puțin termenul, iar pentru lucrările de mai multe zile și data de început: abia atunci calendarul arată încărcarea reală.</div>
 
 <h2>Arhiva departamentului</h2>

@@ -471,6 +471,19 @@ button.chip.project-chip:hover { background: var(--hover); }
 .absence-days { display: flex; flex-wrap: wrap; gap: var(--s4); }
 .absence-days .field { flex: 1 1 180px; }
 .absence-actions { display: flex; align-items: center; gap: var(--s3); }
+/* Tasks to hand over, and what the substitute got: a row each, with its details below the title. */
+.handover-list, .return-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.handover-list li, .return-list li { border-top: 1px solid var(--border); }
+.handover-list label, .handover-all, .return-list button { display: flex; align-items: flex-start; gap: var(--s3); width: 100%; padding: var(--s3) 0; cursor: pointer; }
+.handover-list input, .handover-all input { flex-shrink: 0; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); cursor: inherit; }
+.handover-list label > span, .return-list button > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.handover-list b, .return-list b { font-weight: 500; }
+.handover-list label.blocked { cursor: not-allowed; }
+.handover-list label.blocked b { color: var(--muted); }
+.return-list button { border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.return-list button:hover b { text-decoration: underline; }
+.return-list svg { flex-shrink: 0; margin-top: 3px; color: var(--muted); }
+.absence-dialog-body { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) var(--s6) var(--s6); overflow-y: auto; }
 .absence-replacing { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .absence-replacing li {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); padding: var(--s3) 0;
@@ -714,6 +727,15 @@ button.chip.project-chip:hover { background: var(--hover); }
 .heat.level-2 { background: color-mix(in srgb, var(--text) 30%, var(--bg)); }
 .heat.level-3 { background: color-mix(in srgb, var(--text) 62%, var(--bg)); color: var(--bg); }
 .heat.level-4 { background: var(--text); color: var(--bg); }
+/* Days on leave: hatched, over whatever shade the tasks and the theme give the day. */
+.heat-cell.away, .month-day.away { position: relative; }
+.heat-cell.away::after, .month-day.away::after, .away-swatch {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 38%, transparent) 0 1.5px, transparent 1.5px 7px);
+}
+.heat-cell.away::after, .month-day.away::after { content: ''; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; }
+.month-day.away::after { border-radius: inherit; }
+.away-swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--border-strong); border-radius: 5px; }
+.calendar-away { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .heat:not(:disabled):hover, .heat.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
 .heat-cell.today .heat { box-shadow: inset 0 -3px 0 var(--accent); }
 .link-plain { padding: 0; border: 0; background: none; text-align: left; }

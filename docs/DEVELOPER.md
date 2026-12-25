@@ -112,7 +112,11 @@ returns them as `Viewer`. Their own tasks follow the table above like anyone els
 `OutcomeAsync` says who gets a task or why it stays, `RedirectAsync` moves it and adds a `TaskForward` with `OnLeave`
 and `GivenById`. **Every new path that gives a task to a person must call `RedirectAsync`** after setting the assignee
 and before saving, then pass the person it returns to `TaskNotifier.TaskReceivedAsync`, so that the email says why.
-Returns (`ReturnAsync`, `SendBackAsync`) do not call it on purpose. `UserSummary.AwayUntil` carries the mark. The
+Returns (`ReturnAsync`, `SendBackAsync`) do not call it on purpose.
+`Services/AbsenceEditor.cs` sets and ends a leave for both `AbsenceController` and a manager (`TeamController`), hands
+tasks over, and builds the summary on return: the `OnLeave` steps since `User.AwaySetAt`, which is set with a new leave
+and cleared when the summary is read. A handover is an `OnLeave` step whose `GivenById` is its sender
+(`TaskForward.HandedOver`); the API returns `onLeave` and `handedOver` as two separate marks. `UserSummary.AwayUntil` carries the mark. The
 Outlook macro's list has the sentence in a fifth field, as older macros read the address from the fourth. In the
 interface, `components/Away.tsx` has the mark (`AwayMark`) and the warning (`AwayNotice`).
 

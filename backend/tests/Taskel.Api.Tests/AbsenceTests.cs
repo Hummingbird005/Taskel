@@ -354,4 +354,186 @@ public class AbsenceTests(TaskelApiFactory factory)
         // Taking a group's task is her own choice.
         Assert.Equal(ana.Id, (await OkAsync<TaskResponse>(ana.Client.PostAsync($"/api/tasks/{task.Id}/claim", null))).Assignee!.Id);
     }
+
+    // ---------- handing over, and back ----------
+
+    private static Task<HttpResponseMessage> HandOverAsync(Person person, params Guid[] ids) =>
+        person.Client.PostApiAsync($"{Absence}/handover", new HandoverRequest(ids));
+
+    private static async Task<HandoverResponse> HandoverAsync(Person person) =>
+        (await person.Client.GetApiAsync<HandoverResponse>($"{Absence}/handover"))!;
+
+    private static async Task<AbsenceResponse> MineAsync(Person person) => (await person.Client.GetApiAsync<AbsenceResponse>(Absence))!;
+
+    private static Task<TaskResponse> OwnAsync(Person person, string title) =>
+        OkAsync<TaskResponse>(person.Client.PostApiAsync("/api/tasks", new CreateTaskRequest(title, null)), HttpStatusCode.Created);
+
+    [Fact]
+    public async Task Chosen_Tasks_Are_Handed_Over_Before_The_Leave_And_The_Rest_Stay()
+    {
+        var (dan, ana, maria) = (await PersonAsync(), await PersonAsync(), await PersonAsync());
+        var (given, own, stays) = (await GiveAsync(dan, ana, "Primit"), await OwnAsync(ana, "Al meu"), await OwnAsync(ana, "Rămâne"));
+        // Nobody to give them to yet.
+        Assert.Null((await HandoverAsync(ana)).Substitute);
+        Assert.Equal(HttpStatusCode.Conflict, (await HandOverAsync(ana, given.Id)).StatusCode);
+
+        await LeaveAsync(ana, maria, 3, 9);
+        var list = await HandoverAsync(ana);
+        Assert.Equal(maria.Id, list.Substitute!.Id);
+        Assert.Equal([(given.Id, false), (own.Id, true), (stays.Id, true)], list.Tasks.Select(t => (t.Id, t.Own)));
+        Assert.All(list.Tasks, t => Assert.Null(t.Blocked));
+
+        var left = await OkAsync<HandoverResponse>(HandOverAsync(ana, given.Id, own.Id));
+        Assert.Equal(stays.Id, Assert.Single(left.Tasks).Id);
+        var marias = await SeenAsync(maria, given.Id);
+        Assert.Equal((maria.Id, TaskAccess.Assignee), (marias.Assignee!.Id, marias.Access));
+        Assert.Equal((true, false), (marias.Forwards[^1].HandedOver, marias.Forwards[^1].OnLeave));
+        Assert.Equal((true, InboxActivityKind.HandedOver), (marias.Inbox!.Unread, marias.Inbox.Latest!.Kind));
+        // Her own she can still change; the one she was given she can read. Neither is news to her.
+        var (anasGiven, anasOwn) = (await SeenAsync(ana, given.Id), await SeenAsync(ana, own.Id));
+        Assert.Equal((TaskAccess.Viewer, TaskAccess.Creator), (anasGiven.Access, anasOwn.Access));
+        Assert.False(anasOwn.Inbox!.Unread);
+
+        // One email for all of them, after the one saying she was chosen.
+        var mails = await WaitForAsync(maria.User.Email, 2);
+        Assert.Equal(2, mails.Count);
+        Assert.Equal($"{ana.User.DisplayName} ți-a predat 2 task-uri", mails[1].Subject);
+        Assert.Contains("• Primit", mails[1].Body);
+        Assert.Contains("• Al meu", mails[1].Body);
+    }
+
+    [Fact]
+    public async Task What_Cannot_Go_To_The_Substitute_Is_Marked_And_Refused_Entirely()
+    {
+        var (lead, ana, maria, dan) = (await PersonAsync(UserRole.Manager, "Vânzări"), await PersonAsync(), await PersonAsync(), await PersonAsync());
+        var project = await ProjectAsync(lead, ana.Id);
+        var outside = await GiveAsync(lead, ana, "În proiect", project.Id);
+        var asked = await OwnAsync(ana, "Întrebat");
+        await OkAsync<TaskResponse>(ana.Client.PostApiAsync($"/api/tasks/{asked.Id}/distribute", new { recipients = new[] { dan.Id.ToString() } }));
+        var free = await OwnAsync(ana, "Liber");
+        await LeaveAsync(ana, maria);
+        var blocked = (await HandoverAsync(ana)).Tasks.ToDictionary(t => t.Id, t => t.Blocked);
+        Assert.Equal((HandoverBlocked.OutsideProject, HandoverBlocked.WaitingForAnswers, null), (blocked[outside.Id], blocked[asked.Id], blocked[free.Id]));
+
+        var strangers = await OwnAsync(dan, "Al lui Dan");
+        foreach (var bad in new[] { outside.Id, asked.Id, strangers.Id, Guid.NewGuid() })
+            Assert.Equal(HttpStatusCode.Conflict, (await HandOverAsync(ana, free.Id, bad)).StatusCode);
+        Assert.Null((await SeenAsync(ana, free.Id)).Assignee);
+
+        // While the substitute is away too, there is nobody to hand over to.
+        await LeaveAsync(maria, null);
+        Assert.Null((await HandoverAsync(ana)).Substitute);
+        Assert.Equal(HttpStatusCode.Conflict, (await HandOverAsync(ana, free.Id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Handed_Over_Levels_Stay_Unique_On_The_Substitutes_Day()
+    {
+        var (dan, ana, maria) = (await PersonAsync(), await PersonAsync(), await PersonAsync());
+        var day = Today.AddDays(3);
+        var second = await GiveAsync(dan, ana, "A2", level: 2, due: day);
+        var first = await GiveAsync(dan, ana, "A1", level: 1, due: day);
+        var hers = await GiveAsync(dan, maria, "M1", level: 1, due: day);
+        await LeaveAsync(ana, maria);
+        await OkAsync<HandoverResponse>(HandOverAsync(ana, second.Id, first.Id));
+        Assert.Equal((1, 2, 3), ((await SeenAsync(dan, first.Id)).PriorityLevel, (await SeenAsync(dan, second.Id)).PriorityLevel, (await SeenAsync(dan, hers.Id)).PriorityLevel));
+    }
+
+    [Fact]
+    public async Task On_Return_The_Person_Sees_What_The_Substitute_Got_Until_They_Have_Read_It()
+    {
+        var (dan, ana, maria) = (await PersonAsync(), await PersonAsync(), await PersonAsync());
+        var own = await OwnAsync(ana, "Predat");
+        await LeaveAsync(ana, maria);
+        await OkAsync<HandoverResponse>(HandOverAsync(ana, own.Id));
+        var given = await GiveAsync(dan, ana, "Venit între timp");
+        await OkAsync<TaskResponse>(maria.Client.PostApiAsync($"/api/tasks/{own.Id}/complete", new { response = "Gata" }));
+        // Not while away, and reading it then does not lose it.
+        Assert.Null((await MineAsync(ana)).Summary);
+        await OkAsync<AbsenceResponse>(ana.Client.DeleteAsync($"{Absence}/summary"));
+        // The period changing does not start it again.
+        await LeaveAsync(ana, maria, 0, 8);
+
+        var back = await OkAsync<AbsenceResponse>(ana.Client.DeleteAsync(Absence));
+        Assert.Equal([(given.Id, false, false, maria.Id), (own.Id, true, true, maria.Id)],
+            back.Summary!.Select(t => (t.Id, t.HandedOver, t.IsCompleted, t.With!.Id)));
+        Assert.Null((await OkAsync<AbsenceResponse>(ana.Client.DeleteAsync($"{Absence}/summary"))).Summary);
+        Assert.Null((await MineAsync(ana)).Summary);
+
+        // A leave that simply ends has one too, with only its own tasks.
+        await LeaveAsync(ana, maria);
+        var next = await GiveAsync(dan, ana);
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == ana.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.AwayFrom, Today.AddDays(-3)).SetProperty(u => u.AwayUntil, Today.AddDays(-1))));
+        Assert.Equal(next.Id, Assert.Single((await MineAsync(ana)).Summary!).Id);
+        // Setting the next leave leaves the old one behind.
+        await LeaveAsync(ana, maria);
+        Assert.Null((await OkAsync<AbsenceResponse>(ana.Client.DeleteAsync(Absence))).Summary);
+    }
+
+    // ---------- the manager ----------
+
+    private static string Of(Person person) => $"/api/team/members/{person.Id}/absence";
+
+    [Fact]
+    public async Task A_Manager_Sets_The_Leave_Of_Someone_In_The_Department()
+    {
+        var department = $"Dept {Guid.NewGuid():N}"[..20];
+        var (boss, ana, maria) = (await PersonAsync(UserRole.Manager, department), await PersonAsync(department: department), await PersonAsync());
+        var request = new SaveAbsenceRequest(Today, Today.AddDays(4), maria.Id);
+        var set = await OkAsync<AbsenceResponse>(boss.Client.PutApiAsync(Of(ana), request));
+        Assert.Equal((true, maria.Id), (set.Active, set.Substitute!.Id));
+        Assert.True((await MineAsync(ana)).Active);
+        AssertRedirected(await GiveAsync(boss, ana), ana, maria);
+
+        // Both are told who did it, and the log records it.
+        Assert.StartsWith("Concediul tău în Taskel", (await WaitForAsync(ana.User.Email, 1))[0].Subject);
+        Assert.Contains($"{boss.User.DisplayName} te-a ales înlocuitor pentru {ana.User.DisplayName}", (await WaitForAsync(maria.User.Email, 1))[0].Body);
+        // The same again changes nothing.
+        await OkAsync<AbsenceResponse>(boss.Client.PutApiAsync(Of(ana), request));
+
+        Assert.Null((await OkAsync<AbsenceResponse>(boss.Client.DeleteAsync(Of(ana)))).From);
+        Assert.Equal("Concediul tău a fost încheiat în Taskel", (await WaitForAsync(ana.User.Email, 2))[1].Subject);
+        var log = await factory.InDbAsync(db => db.AuditEntries.AsNoTracking().Where(e => e.TargetId == ana.Id && e.Action.StartsWith("absence."))
+            .OrderBy(e => e.Id).ToListAsync());
+        Assert.Equal([(Taskel.Api.Audit.AuditActions.AbsenceSet, (Guid?)boss.Id), (Taskel.Api.Audit.AuditActions.AbsenceEnded, (Guid?)boss.Id)],
+            log.Select(e => (e.Action, e.ActorId)));
+        // The summary is Ana's to read, not the manager's.
+        Assert.Single((await MineAsync(ana)).Summary!);
+        Assert.Null((await boss.Client.GetApiAsync<AbsenceResponse>(Of(ana)))!.Summary);
+    }
+
+    [Fact]
+    public async Task Only_Their_Manager_Or_An_Administrator_Can_Set_It()
+    {
+        var department = $"Dept {Guid.NewGuid():N}"[..20];
+        var (boss, other, admin) = (await PersonAsync(UserRole.Manager, department), await PersonAsync(UserRole.Manager, "Altul"), await PersonAsync(UserRole.Admin));
+        var (ana, colleague) = (await PersonAsync(department: department), await PersonAsync(department: department));
+        var request = new SaveAbsenceRequest(Today, Today, null);
+        foreach (var person in new[] { other, colleague })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.GetAsync(Of(ana))).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.PutApiAsync(Of(ana), request)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.DeleteAsync(Of(ana))).StatusCode);
+        }
+        Assert.Null((await MineAsync(ana)).From);
+        await OkAsync<AbsenceResponse>(admin.Client.PutApiAsync(Of(ana), request));
+        var wrong = await boss.Client.PutApiAsync(Of(ana), new SaveAbsenceRequest(Today, Today, ana.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.Client.PutApiAsync($"/api/team/members/{Guid.NewGuid()}/absence", request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_Team_Calendar_Shows_Who_Is_Away()
+    {
+        var department = $"Dept {Guid.NewGuid():N}"[..20];
+        var (boss, ana, maria) = (await PersonAsync(UserRole.Manager, department), await PersonAsync(department: department), await PersonAsync(department: department));
+        await LeaveAsync(ana, maria, 5, 12);
+        async Task<CalendarMember> AnaAsync(int from, int to) => (await boss.Client.GetApiAsync<TeamCalendarResponse>(
+            $"/api/team/calendar?from={Today.AddDays(from):yyyy-MM-dd}&to={Today.AddDays(to):yyyy-MM-dd}"))!.Members.Single(m => m.User.Id == ana.Id);
+        var shown = await AnaAsync(0, 5);
+        Assert.Equal((new AbsencePeriod(Today.AddDays(5), Today.AddDays(12)), maria.Id), (shown.Away, shown.Substitute!.Id));
+        var before = await AnaAsync(0, 4);
+        Assert.Equal((null, null), (before.Away, before.Substitute));
+    }
 }

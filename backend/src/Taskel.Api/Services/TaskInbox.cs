@@ -74,6 +74,7 @@ public class TaskInbox(TaskelDbContext db)
             // A step made because of a leave is news to everyone but whoever gave the task.
             activities.Add((forward.OnLeave ? forward.GivenById : forward.FromUserId, new InboxActivity(
                 forward.IsReturn ? InboxActivityKind.Returned
+                    : forward.HandedOver ? InboxActivityKind.HandedOver
                     : forward.OnLeave ? InboxActivityKind.OnLeave : InboxActivityKind.Forwarded, null, Summary(forward.From),
                 forward.Note, forward.At)));
         // Whoever had the task completed it or put it on hold: the assignee, or the creator when nobody else had it.

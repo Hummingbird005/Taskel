@@ -80,6 +80,8 @@ function verbOf(activity: InboxActivity): string {
       return 'a redirecționat'
     case 'onLeave':
       return 'e în concediu, task-ul a ajuns la înlocuitor'
+    case 'handedOver':
+      return 'a predat task-ul înlocuitorului'
     case 'returned':
       return 'a trimis înapoi'
     case 'completed':
