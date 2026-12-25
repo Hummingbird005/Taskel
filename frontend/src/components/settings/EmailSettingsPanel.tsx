@@ -12,6 +12,7 @@ import {
 import Button from '../ui/Button'
 import Panel from '../ui/Panel'
 import { TableSkeleton } from '../ui/Skeleton'
+import OutgoingEmailsState from './OutgoingEmailsState'
 import { OutcomeNote, SecretField, StatusLine, TextField, Toggle } from './SettingsFields'
 import { useSettingsForm } from './useSettingsForm'
 
@@ -193,6 +194,7 @@ export default function EmailSettingsPanel({ onSessionExpired }: { onSessionExpi
           <OutcomeNote outcome={outcome} />
         </form>
       )}
+      {settings && <OutgoingEmailsState key={settings.status.updatedAt} onSessionExpired={onSessionExpired} />}
     </Panel>
   )
 }

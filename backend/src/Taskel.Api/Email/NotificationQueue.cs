@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
+using Taskel.Api.Models;
 using Taskel.Api.Services;
 
 namespace Taskel.Api.Email;
@@ -35,6 +36,8 @@ public class OutgoingEmail
     public DateTime? FailedAt { get; set; }
     /// <summary>What the mail server said the last time.</summary>
     public string? LastError { get; set; }
+    /// <summary>The mail server could not be used the last time, or nothing was tried in time: not a problem of this email.</summary>
+    public bool BlockedByServer { get; set; }
 }
 
 /// <summary>An email for someone, and what it tells about.</summary>
@@ -61,9 +64,9 @@ public class NotificationQueue
             await db.Database.ExecuteSqlAsync(
                 $"""
                  INSERT INTO outgoing_emails
-                     ("CreatedAt", "RecipientId", "TaskId", "ProjectId", "Subject", "Body", "HtmlBody", "Attempts", "NextAttemptAt", "GiveUpAt")
+                     ("CreatedAt", "RecipientId", "TaskId", "ProjectId", "Subject", "Body", "HtmlBody", "Attempts", "NextAttemptAt", "GiveUpAt", "BlockedByServer")
                  VALUES ({now}, {recipientId}, {taskId}, {projectId}, {message.Subject}, {message.Body}, {message.HtmlBody}, 0, {now},
-                         {now + NotificationSender.GiveUpAfter})
+                         {now + NotificationSender.GiveUpAfter}, false)
                  """, CancellationToken.None);
         }
         if (notices.Count > 0) Wake();
@@ -117,6 +120,10 @@ public class NotificationSender(
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromHours(24);
     /// <summary>How long one that was given up stays in the database.</summary>
     public static readonly TimeSpan KeepFailed = TimeSpan.FromDays(7);
+    /// <summary>After this long without a working mail server, administrators are warned.</summary>
+    public static readonly TimeSpan StuckAfter = TimeSpan.FromHours(1);
+    /// <summary>How many of the given up are listed; the rest are counted.</summary>
+    public const int MaxListed = 100;
     private static readonly TimeSpan SendTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
@@ -155,19 +162,19 @@ public class NotificationSender(
         catch (EmailSendException ex)
         {
             // Already logged by the sender.
-            await FailedAsync(email, utcNow, ex, refused: ex.Failure == EmailFailure.Refused);
+            await FailedAsync(email, utcNow, ex, ex.Failure);
             return ex.Failure == EmailFailure.Server ? SendOutcome.ServerFailed : SendOutcome.NotTaken;
         }
         catch (OperationCanceledException ex)
         {
             logger.LogError("Sending a notification took longer than {Timeout}", SendTimeout);
-            await FailedAsync(email, utcNow, new TimeoutException("The mail server did not answer in time.", ex), refused: false);
+            await FailedAsync(email, utcNow, new TimeoutException("The mail server did not answer in time.", ex), EmailFailure.Server);
             return SendOutcome.ServerFailed;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Sending a notification failed");
-            await FailedAsync(email, utcNow, ex, refused: false);
+            await FailedAsync(email, utcNow, ex, EmailFailure.Temporary);
             return SendOutcome.NotTaken;
         }
         await DeleteAsync(email);
@@ -182,7 +189,9 @@ public class NotificationSender(
     {
         var waiting = db.OutgoingEmails.Where(e => e.FailedAt == null && (e.LeasedUntil == null || e.LeasedUntil < utcNow));
         if (!settings.Notifications.Enabled) await waiting.ExecuteDeleteAsync(ct);
-        var expired = await waiting.Where(e => e.GiveUpAt <= utcNow).ExecuteUpdateAsync(s => s.SetProperty(e => e.FailedAt, utcNow), ct);
+        var expired = await waiting.Where(e => e.GiveUpAt <= utcNow).ExecuteUpdateAsync(s => s
+            .SetProperty(e => e.FailedAt, utcNow)
+            .SetProperty(e => e.BlockedByServer, e => e.BlockedByServer || e.Attempts == 0), ct);
         if (expired > 0) logger.LogWarning("{Count} notifications could not be sent in time and were given up", expired);
 
         await db.OutgoingEmails.Where(e => e.FailedAt < utcNow - KeepFailed).ExecuteDeleteAsync(ct);
@@ -199,6 +208,55 @@ public class NotificationSender(
         return db.OutgoingEmails.Where(e => e.FailedAt == null && e.NextAttemptAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.NextAttemptAt, now), ct);
     }
+
+    /// <summary>
+    /// What an administrator is told: how many wait, whether they are stuck, and which were given up. An email is told
+    /// by its recipient, never by its subject or text, which are those of a task.
+    /// </summary>
+    public async Task<OutgoingEmailsResponse> StatusAsync(DateTime utcNow, CancellationToken ct = default)
+    {
+        var waiting = db.OutgoingEmails.AsNoTracking().Where(e => e.FailedAt == null);
+        var failed = db.OutgoingEmails.AsNoTracking().Where(e => e.FailedAt != null);
+        var stuckBefore = utcNow + GiveUpAfter - StuckAfter;
+        var last = await waiting.Where(e => e.LastError != null).OrderByDescending(e => e.NextAttemptAt)
+            .Select(e => e.LastError).FirstOrDefaultAsync(ct);
+        var list = await (from e in failed
+                          join u in db.Users on e.RecipientId equals u.Id
+                          orderby e.FailedAt descending, e.Id descending
+                          select new FailedEmailResponse(e.Id, u.DisplayName ?? u.Email, u.Email, e.CreatedAt, e.FailedAt!.Value, e.LastError))
+            .Take(MaxListed).ToListAsync(ct);
+        return new OutgoingEmailsResponse(
+            settings.Notifications.Enabled && settings.Smtp.IsConfigured,
+            await waiting.CountAsync(ct),
+            settings.Notifications.Enabled
+                && await waiting.AnyAsync(e => e.GiveUpAt < stuckBefore && (e.BlockedByServer || e.Attempts == 0), ct),
+            last,
+            await failed.CountAsync(ct),
+            await failed.CountAsync(e => e.BlockedByServer, ct),
+            list);
+    }
+
+    /// <summary>
+    /// Gives emails that were given up another day, starting now; <paramref name="ids"/> null means all of them, and
+    /// those that wait are due now too.
+    /// </summary>
+    public async Task RetryAsync(IReadOnlyCollection<long>? ids, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        await Failed(ids).ExecuteUpdateAsync(s => s
+            .SetProperty(e => e.FailedAt, (DateTime?)null)
+            .SetProperty(e => e.Attempts, 0)
+            .SetProperty(e => e.BlockedByServer, false)
+            .SetProperty(e => e.NextAttemptAt, now)
+            .SetProperty(e => e.GiveUpAt, now + GiveUpAfter), ct);
+        if (ids is null) await RetryWaitingAsync(ct);
+    }
+
+    /// <summary>Deletes emails that were given up; <paramref name="ids"/> null means all of them. Those that wait stay.</summary>
+    public Task DiscardAsync(IReadOnlyCollection<long>? ids, CancellationToken ct = default) => Failed(ids).ExecuteDeleteAsync(ct);
+
+    private IQueryable<OutgoingEmail> Failed(IReadOnlyCollection<long>? ids) =>
+        db.OutgoingEmails.Where(e => e.FailedAt != null && (ids == null || ids.Contains(e.Id)));
 
     /// <summary>Takes the next one due for this server; another server passes over it.</summary>
     private async Task<OutgoingEmail?> TakeAsync(DateTime utcNow, CancellationToken ct)
@@ -242,16 +300,17 @@ public class NotificationSender(
             .SetProperty(e => e.NextAttemptAt, utcNow)
             .SetProperty(e => e.LeasedUntil, (DateTime?)null), CancellationToken.None);
 
-    private async Task FailedAsync(OutgoingEmail email, DateTime utcNow, Exception error, bool refused)
+    private async Task FailedAsync(OutgoingEmail email, DateTime utcNow, Exception error, EmailFailure failure)
     {
         var next = utcNow + DelayAfter(email.Attempts);
-        var giveUp = refused || next >= email.GiveUpAt;
+        var giveUp = failure == EmailFailure.Refused || next >= email.GiveUpAt;
         var reason = error.GetBaseException().Message.Replace("\0", "");
         if (reason.Length > OutgoingEmail.MaxErrorLength) reason = reason[..OutgoingEmail.MaxErrorLength];
         await db.OutgoingEmails.Where(e => e.Id == email.Id).ExecuteUpdateAsync(s => s
             .SetProperty(e => e.NextAttemptAt, next)
             .SetProperty(e => e.LeasedUntil, (DateTime?)null)
             .SetProperty(e => e.FailedAt, giveUp ? utcNow : null)
+            .SetProperty(e => e.BlockedByServer, failure == EmailFailure.Server)
             .SetProperty(e => e.LastError, reason), CancellationToken.None);
         if (giveUp) logger.LogWarning("Notification {Id} was given up after {Attempts} attempts", email.Id, email.Attempts);
     }

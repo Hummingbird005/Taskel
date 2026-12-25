@@ -100,7 +100,7 @@
 <p>Dacă ai pornit aducerea grupurilor din domeniu fără un filtru, lista se poate umple cu grupuri care nu au legătură cu task-urile. Restrânge-o din <b class="ui">Setări sistem → Active Directory → Doar grupurile din</b>.</p>
 
 <h2>Setări sistem: cum funcționează</h2>
-<p>Deschide <b class="ui">Organizare → Setări sistem</b>. Pagina are patru panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b> și <b>Fișiere atașate</b>.</p>
+<p>Deschide <b class="ui">Organizare → Setări sistem</b>. Pagina are cinci panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b>, <b>Fișiere atașate</b> și <b>Jurnal de audit</b>.</p>
 <h3>Reguli comune tuturor panourilor</h3>
 <ul>
   <li><b>Valorile de pornire</b> vin din configurația serverului (fișiere sau variabile de mediu, puse la instalare). Linia de stare de sub titlu spune de unde vin setările în vigoare: „Din configurația serverului” sau „Salvate în aplicație de …”.</li>
@@ -145,6 +145,17 @@
 </ol>
 <p>La eșec, sub formular apare motivul dat de serverul de email (autentificare refuzată, certificat, expirarea timpului), de obicei suficient pentru a găsi cauza.</p>
 <div class="note"><strong>De știut</strong>Toate răspunsurile pleacă de pe această unică adresă; cine răspunde la ele scrie acestei căsuțe. Notificările se trimit în fundal: dacă serverul de email nu merge, task-ul rămâne alocat, iar notificarea se reîncearcă timp de 24 de ore, și după o repornire a serverului Taskel. După ce salvezi setările de email, cele în așteptare se reîncearcă imediat.</div>
+<h3>Notificări netrimise</h3>
+<figure>
+  <img src="../../screenshots/settings-email-unsent.png" alt="Lista notificărilor netrimise">
+  <figcaption>Secțiunea <b>Notificări netrimise</b>, la sfârșitul panoului.</figcaption>
+</figure>
+<p>Vezi câte notificări așteaptă, ultima eroare și lista celor care nu au putut fi trimise, cu destinatarul, data și motivul dat de serverul de email. Subiectul și textul nu se afișează.</p>
+<ul>
+  <li><b class="ui">Reîncearcă</b> trimite din nou notificarea și, dacă nu reușește, o mai încearcă 24 de ore. <b class="ui">Reîncearcă toate</b> le include și pe cele care așteaptă.</li>
+  <li><b class="ui">Renunță</b> șterge notificarea; destinatarul nu o mai primește. Cele eșuate se șterg oricum după 7 zile.</li>
+</ul>
+<p>Când notificările nu pleacă de peste o oră, administratorii văd un avertisment roșu pe orice pagină, cu linkul <b class="ui">Vezi detalii</b>. Corectează setările, trimite un email de test și salvează: cele în așteptare pleacă imediat, iar pentru cele eșuate apasă <b class="ui">Reîncearcă toate</b>. O adresă greșită a unei singure persoane apare doar în listă, fără avertisment.</p>
 <p>Emailurile au aspectul temei Soft: un card crem cu pastile și un buton coral. Outlook pentru Windows nu afișează umbrele și colțurile rotunjite, așa că acolo cardul apare plat, cu o margine subțire; conținutul este același. Fiecare email are și o variantă text simplu, pentru programele care nu afișează HTML. Răspunsurile către clienți arată ca un email obișnuit, fără logo sau link Taskel.</p>
 
 <h2>Active Directory (LDAP)</h2>
@@ -361,6 +372,6 @@
 <h4>Modificările din Setări sistem cer repornirea serverului?</h4>
 <p>Nu. Se aplică imediat; dacă aplicația rulează pe mai multe servere, celelalte le preiau în cel mult un minut.</p>
 <h4>Notificările nu ajung.</h4>
-<p>Verifică, în ordine: testul din panoul de email; bifa „Trimite notificări…”; opțiunea utilizatorului din Integrări; dosarul de spam al destinatarului.</p>
+<p>Verifică, în ordine: lista „Notificări netrimise” și testul din panoul de email; bifa „Trimite notificări…”; opțiunea utilizatorului din Integrări; dosarul de spam al destinatarului.</p>
 <h4>Pot vedea parola salvată a serverului de email?</h4>
 <p>Nu. Poate fi doar înlocuită sau ștearsă.</p>

@@ -34,7 +34,41 @@ export interface AuditSettings {
   maxKeepMonths: number
 }
 
+/** A notification that was given up: who it was for and why, never what it says. */
+export interface FailedEmail {
+  id: number
+  name: string
+  email: string
+  createdAt: string
+  failedAt: string
+  /** In the mail server's words; null when it was never tried. */
+  reason: string | null
+}
+
+export interface OutgoingEmails {
+  /** Notifications are on and a mail server is set. */
+  sending: boolean
+  waiting: number
+  /** Some have waited for over an hour because the mail server does not work. */
+  stuck: boolean
+  /** What the mail server last said about those that wait. */
+  lastError: string | null
+  /** How many were given up in the last week. */
+  failed: number
+  /** How many of those because the mail server did not work. */
+  failedByServer: number
+  /** The latest of them. */
+  failedEmails: FailedEmail[]
+}
+
 export const adminApi = {
+  outgoingEmails: () => request<OutgoingEmails>('/admin/outgoing-emails'),
+  /** `ids` null: all that were given up, and those that wait are tried now. */
+  retryEmails: (ids: number[] | null) =>
+    request<OutgoingEmails>('/admin/outgoing-emails/retry', { method: 'POST', body: JSON.stringify({ ids }) }),
+  /** `ids` null: all that were given up. */
+  discardEmails: (ids: number[] | null) =>
+    request<OutgoingEmails>('/admin/outgoing-emails/discard', { method: 'POST', body: JSON.stringify({ ids }) }),
   auditSettings: () => request<AuditSettings>('/admin/settings/audit'),
   saveAuditSettings: (keepMonths: number | null) =>
     request<AuditSettings>('/admin/settings/audit', { method: 'PUT', body: JSON.stringify({ keepMonths }) }),
