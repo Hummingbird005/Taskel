@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Controllers;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Tests;
 
@@ -11,7 +12,7 @@ namespace Taskel.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class ConcurrentChangesTests(TaskelApiFactory factory)
 {
-    private static readonly DateOnly Day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(20);
+    private static readonly DateOnly Day = Absences.Today().AddDays(20);
 
     private static async Task<T> OkAsync<T>(Task<HttpResponseMessage> request)
     {

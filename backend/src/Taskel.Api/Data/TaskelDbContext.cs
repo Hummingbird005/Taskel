@@ -5,6 +5,7 @@ using Taskel.Api.Audit;
 using Taskel.Api.Email;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Data;
 
@@ -52,10 +53,11 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     {
         var moved = await TaskDepartments.StampAsync(this, cancellationToken);
         var given = DepartmentMoves.Prepare(this);
+        var renamed = Distributions.WithCopiesChangingHands(this);
         var recorded = await Audit.PrepareAsync(cancellationToken);
         int saved;
-        // A move is more than this save: all of it is kept, or none.
-        await using var transaction = (given.Count > 0 || moved.Count > 0) && Database.CurrentTransaction is null
+        // These are more than one save: all of it is kept, or none.
+        await using var transaction = (given.Count > 0 || moved.Count > 0 || renamed.Count > 0) && Database.CurrentTransaction is null
             ? await Database.BeginTransactionAsync(cancellationToken)
             : null;
         try
@@ -66,6 +68,11 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
         {
             Audit.Drop(recorded);
             throw;
+        }
+        if (renamed.Count > 0)
+        {
+            await Distributions.RenameAsync(this, renamed, cancellationToken);
+            await SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
         if (given.Count > 0) await DepartmentMoves.RestoreAsync(this, given, cancellationToken);
         List<DepartmentMove> moves = moved.Count > 0 ? await DepartmentMoves.ApplyAsync(this, moved, cancellationToken) : [];

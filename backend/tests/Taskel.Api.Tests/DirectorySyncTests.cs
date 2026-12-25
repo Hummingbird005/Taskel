@@ -7,6 +7,7 @@ using Taskel.Api.Data;
 using Taskel.Api.Directory;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Tests;
 
@@ -29,7 +30,7 @@ public class DirectorySyncCollection : ICollectionFixture<DirectorySyncApiFactor
 [Collection(DirectorySyncCollection.Name)]
 public class DirectorySyncTests(DirectorySyncApiFactory factory)
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = Absences.Today();
     private const string Password = "Domain-Pass-1";
 
     private static DirectorySettingsRequest Form(int percent = 100, bool scheduled = false, string? password = "Service-Pass-1") => new(

@@ -209,6 +209,21 @@ public class EmailDistributionTests(TaskelApiFactory factory)
     }
 
     [Fact]
+    public async Task Whoever_Left_Is_Not_Offered_In_Outlook()
+    {
+        var (session, me) = await factory.CreateUserAsync();
+        var (_, gone) = await factory.CreateUserAsync();
+        var (admin, adminUser) = await factory.CreateUserAsync();
+        await factory.SetRoleAsync(adminUser.Id, UserRole.Admin, null);
+        (await admin.PostAsync($"/api/admin/users/{gone.Id}/leave", null)).EnsureSuccessStatusCode();
+
+        var list = await session.GetStringAsync("/api/outlook/recipients");
+
+        Assert.Contains($"person\t{me.Id}\t", list);
+        Assert.DoesNotContain(gone.Id.ToString(), list);
+    }
+
+    [Fact]
     public async Task The_Recipient_List_For_Outlook_Is_Plain_Text_With_Tabs()
     {
         var (session, me) = await factory.CreateUserAsync();

@@ -136,7 +136,8 @@ interface, `components/Away.tsx` has the mark (`AwayMark`) and the warning (`Awa
 `TasksController.Complete`/`Update`/`Delete`: creating the copies, recording answers, sending back, closing open
 copies, and `SyncAsync`, which keeps the distributed task on hold (reason starting with `WaitingPrefix`) while any
 copy is open and opens it when none is. A reason written by hand is left alone. Completing a copy (by its
-assignee: an answer; by its creator: a close) goes through `CopyCompletedAsync`.
+assignee: an answer; by its creator: a close) goes through `CopyCompletedAsync`. Whatever gives a copy to someone else,
+`SaveChangesAsync` also names them in the reason the distributed task waits for (`RenameAsync`).
 
 **The email reply.** `Email/ReplyComposer.cs` writes it, in text and HTML: the answer, then, only for a reply to a
 colleague, the history (task fields, forwards and the conversation), then the original email (the task's
@@ -531,6 +532,8 @@ new-task dialog with the search open, the team calendar and the users screen, an
 ### Conventions
 
 - Text in the interface is Romanian; code, comments, API messages and documentation are English.
+- On the server, today is `Absences.Today()`, the day in Romania: in UTC it is still yesterday for the first hours
+  after midnight.
 - Forms use `noValidate` and check with `lib/validation.ts` (or `lib/settingsValidation.ts`), so the messages are
   in Romanian; the API checks again.
 - Status messages use `<output>`, errors `role="alert"`; groups of buttons a `<fieldset>` with a hidden legend.

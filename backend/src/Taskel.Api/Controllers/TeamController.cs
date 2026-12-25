@@ -344,7 +344,8 @@ public class TeamController(
             }
             else
             {
-                task.AssigneeId = assignee.Id;
+                // Back with whoever created it, it is simply theirs.
+                task.AssigneeId = assignee.Id == task.UserId ? null : assignee.Id;
                 task.GroupId = null;
                 text = $"De la {fromName}, {why}, la {assignee.DisplayName ?? assignee.Email}";
             }
@@ -595,7 +596,7 @@ public class TeamController(
             .AsSplitQuery();
 
     /// <param name="department">The department to show. Managers may only name their own.</param>
-    /// <param name="today">The caller's local date, so "overdue" and "due today" match what they see. Defaults to the server's date.</param>
+    /// <param name="today">The caller's local date, so "overdue" and "due today" match what they see. Defaults to today in Romania.</param>
     /// <param name="projectId">Only the tasks of this project, one the caller can see.</param>
     [HttpGet]
     public async Task<ActionResult<TeamResponse>> Get(
@@ -1020,10 +1021,10 @@ public class TeamController(
             CompletedLast30Days: all.Count(t => t.IsCompleted && t.CompletedAt >= now.AddDays(-30)));
     }
 
-    /// <summary>The caller's date, accepted only within a day of the server's, where time zones can put it.</summary>
+    /// <summary>The caller's date, accepted only within a day of Romania's, where time zones can put it.</summary>
     private static DateOnly ClampToday(DateOnly? requested)
     {
-        var serverToday = DateOnly.FromDateTime(DateTime.UtcNow);
+        var serverToday = Absences.Today();
         return requested is { } day && Math.Abs(day.DayNumber - serverToday.DayNumber) <= 1 ? day : serverToday;
     }
 

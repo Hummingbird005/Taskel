@@ -301,16 +301,11 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier, Absences a
     {
         if (parent.IsCompleted) return;
         var waitingOnUs = parent.WaitingReason is null || parent.WaitingReason.StartsWith(WaitingPrefix, StringComparison.Ordinal);
-        var open = await db.Tasks
-            .Where(t => t.ParentTaskId == parent.Id && !t.IsCompleted)
-            .OrderBy(t => t.CreatedAt)
-            .Select(t => t.Assignee != null ? (t.Assignee.DisplayName ?? t.Assignee.Email) : t.Group != null ? t.Group.Name : null)
-            .ToListAsync(ct);
+        var open = await OpenWithAsync(db, parent.Id, ct);
 
         if (open.Count > 0 && waitingOnUs)
         {
-            var reason = $"{WaitingPrefix}{string.Join(", ", open.Where(n => n is not null))}: aștept răspunsurile.";
-            parent.WaitingReason = reason.Length <= 1000 ? reason : reason[..997] + "...";
+            parent.WaitingReason = ReasonFor(open);
             parent.WaitingSince ??= DateTime.UnixEpoch.AddTicks((DateTime.UtcNow - DateTime.UnixEpoch).Ticks / 10 * 10);
         }
         else if (open.Count == 0 && parent.WaitingReason?.StartsWith(WaitingPrefix, StringComparison.Ordinal) == true)
@@ -318,5 +313,43 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier, Absences a
             parent.WaitingReason = null;
             parent.WaitingSince = null;
         }
+    }
+
+    /// <summary>
+    /// The tasks whose copies this save gives to someone else, however that comes about: the reason they wait for
+    /// names who has the copies, so it is written again after the save (<see cref="RenameAsync"/>).
+    /// </summary>
+    public static List<Guid> WithCopiesChangingHands(TaskelDbContext db) =>
+        db.ChangeTracker.Entries<TaskItem>()
+            .Where(e => e.State == EntityState.Modified && e.Entity is { ParentTaskId: not null, IsCompleted: false }
+                        && (e.Property(t => t.AssigneeId).IsModified || e.Property(t => t.GroupId).IsModified))
+            .Select(e => e.Entity.ParentTaskId!.Value)
+            .Distinct().ToList();
+
+    /// <summary>
+    /// Names the people the copies are with now in the reason these tasks wait for; the caller saves. A task that
+    /// does not wait for its copies is left alone.
+    /// </summary>
+    public static async Task RenameAsync(TaskelDbContext db, List<Guid> parentIds, CancellationToken ct)
+    {
+        foreach (var parent in await db.Tasks.Where(t => parentIds.Contains(t.Id) && !t.IsCompleted).ToListAsync(ct))
+        {
+            if (parent.WaitingReason?.StartsWith(WaitingPrefix, StringComparison.Ordinal) != true) continue;
+            if (await OpenWithAsync(db, parent.Id, ct) is { Count: > 0 } open) parent.WaitingReason = ReasonFor(open);
+        }
+    }
+
+    /// <summary>Who has each open copy of the task, a person or a group; null for one with neither.</summary>
+    private static Task<List<string?>> OpenWithAsync(TaskelDbContext db, Guid parentId, CancellationToken ct) =>
+        db.Tasks
+            .Where(t => t.ParentTaskId == parentId && !t.IsCompleted)
+            .OrderBy(t => t.CreatedAt)
+            .Select(t => t.Assignee != null ? (t.Assignee.DisplayName ?? t.Assignee.Email) : t.Group != null ? t.Group.Name : null)
+            .ToListAsync(ct);
+
+    private static string ReasonFor(List<string?> open)
+    {
+        var reason = $"{WaitingPrefix}{string.Join(", ", open.Where(n => n is not null))}: aștept răspunsurile.";
+        return reason.Length <= 1000 ? reason : reason[..997] + "...";
     }
 }

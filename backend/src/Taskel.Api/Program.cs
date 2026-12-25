@@ -218,7 +218,7 @@ else if (app.Configuration.GetValue("Seed:DemoData", false))
     var seeded = await DemoData.SeedAsync(
         scope.ServiceProvider.GetRequiredService<TaskelDbContext>(),
         scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(),
-        DateOnly.FromDateTime(DateTime.Now));
+        Absences.Today());
     if (seeded)
     {
         app.Logger.LogWarning(

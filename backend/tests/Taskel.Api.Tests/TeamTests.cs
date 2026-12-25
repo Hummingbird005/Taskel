@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Tests;
 
@@ -9,7 +10,7 @@ namespace Taskel.Api.Tests;
 public class TeamTests(TaskelApiFactory factory)
 {
     private static string NewDepartment() => $"Dept {Guid.NewGuid():N}"[..20];
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = Absences.Today();
 
     private static Task<TeamResponse?> TeamAsync(HttpClient client, string query = "") =>
         client.GetApiAsync<TeamResponse>($"/api/team?today={Today:yyyy-MM-dd}{query}");

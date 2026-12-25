@@ -47,6 +47,7 @@ public class OutlookController(TaskelDbContext db, IntegrationSettings settings,
         foreach (var id in await db.Users.Where(u => u.LeftAt == null && u.AwayFrom <= today && u.AwayUntil >= today).Select(u => u.Id).ToListAsync(ct))
             if (await absences.OutcomeAsync(id, me, null, ct) is { } outcome) away[id] = AwayText(outcome);
         var people = await db.Users.AsNoTracking()
+            .Where(u => u.LeftAt == null)
             .Select(u => new { u.Id, u.Email, u.DisplayName })
             .ToListAsync(ct);
         var groups = await db.Groups.AsNoTracking()
