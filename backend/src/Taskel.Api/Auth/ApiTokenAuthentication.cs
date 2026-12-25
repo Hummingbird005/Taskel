@@ -49,11 +49,13 @@ public class ApiTokenAuthenticationHandler(
             .FirstOrDefaultAsync(t => t.TokenHash == hash, Context.RequestAborted);
         if (token is null)
             return AuthenticateResult.Fail("Unknown or revoked API token.");
+        var now = DateTime.UtcNow;
+        if (token.ExpiresAt <= now)
+            return AuthenticateResult.Fail("This API token has expired.");
         if (!await accounts.IsActiveAsync(db, token.UserId, Context.RequestAborted))
             return AuthenticateResult.Fail("The account of this API token has been deactivated.");
 
         // Record usage, but not more than once a minute per token.
-        var now = DateTime.UtcNow;
         if (token.LastUsedAt is null || now - token.LastUsedAt > LastUsedPrecision)
         {
             await db.ApiTokens.Where(t => t.Id == token.Id)

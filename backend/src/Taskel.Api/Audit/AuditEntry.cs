@@ -35,6 +35,9 @@ public static class AuditActions
     public const string KeycloakImported = "keycloak.imported";
     public const string TokenCreated = "token.created";
     public const string TokenRevoked = "token.revoked";
+    public const string TokenExtended = "token.extended";
+    /// <summary>Deleted by Taskel some time after it expired.</summary>
+    public const string TokenExpired = "token.expired";
     public const string FileAdded = "file.added";
     public const string FileDownloaded = "file.downloaded";
     /// <summary>A PDF or a picture shown in Taskel, without being saved.</summary>

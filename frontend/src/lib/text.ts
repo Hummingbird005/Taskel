@@ -12,6 +12,10 @@ export function countLabel(n: number, one: string, many: string): string {
   return `${n} ${needsDe ? 'de ' : ''}${many}`
 }
 
+/** "5 ani", "18 luni". */
+export const periodInWords = (months: number) =>
+  months % 12 === 0 ? countLabel(months / 12, 'an', 'ani') : countLabel(months, 'lună', 'luni')
+
 export const tasksLabel = (n: number) => countLabel(n, 'task', 'task-uri')
 
 /** A file size as people read it: "640 B", "12,4 KB", "3,1 MB", "1,2 GB". */

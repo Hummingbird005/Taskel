@@ -17,7 +17,11 @@ public static class AuditText
             (AuditActions.SettingsUpdated, "Setări modificate"), (AuditActions.SettingsReset, "Revenire la configurația serverului"),
             (AuditActions.DirectorySynced, "Sincronizare Active Directory"), (AuditActions.KeycloakImported, "Import din Keycloak")
         ]),
-        ("Tokenuri API", [(AuditActions.TokenCreated, "Token creat"), (AuditActions.TokenRevoked, "Token revocat")]),
+        ("Tokenuri API",
+        [
+            (AuditActions.TokenCreated, "Token creat"), (AuditActions.TokenExtended, "Token prelungit"),
+            (AuditActions.TokenRevoked, "Token revocat"), (AuditActions.TokenExpired, "Token expirat șters")
+        ]),
         ("Fișiere",
         [
             (AuditActions.FileAdded, "Fișier adăugat"), (AuditActions.FileDownloaded, "Fișier descărcat"),
@@ -69,6 +73,7 @@ public static class AuditText
         ["keycloak"] = "Keycloak",
         ["attachments"] = "Fișiere atașate",
         ["audit"] = "Jurnal de audit",
+        ["tokens"] = "Token-uri API",
     };
 
     // As the settings panels name them; a field missing here is shown by its own name.
@@ -127,6 +132,9 @@ public static class AuditText
         ["created"] = "Create",
         ["skipped"] = "Omise",
         ["keepMonths"] = "Păstrarea înregistrărilor",
+        ["validMonths"] = "Valabilitatea tokenurilor",
+        ["tokensShortened"] = "Tokenuri scurtate",
+        ["expiresOn"] = "Expiră pe",
         ["fileOfTask"] = "Task creat de",
         ["fileOfProject"] = "Proiect",
         ["project"] = "Proiect",
@@ -204,15 +212,17 @@ public static class AuditText
         ("role", "admin") => "Administrator",
         ("signInWith", _) => Via(value),
         ("filter.action", not null) => Action(value),
-        ("keepMonths", not null) => Period(value),
+        ("keepMonths", not null) => Period(value, "Nu se șterg niciodată"),
+        ("validMonths", not null) => Period(value, "Nu expiră niciodată"),
+        ("expiresOn", "never") => "niciodată",
         ("canManageProjects" or "enabled" or "syncGroups" or "syncEnabled" or "requireHttpsMetadata" or "smtp.requireTls"
             or "notifications.enabled", "true" or "false") => value == "true" ? "Da" : "Nu",
         _ => value
     };
 
-    private static string Period(string value)
+    private static string Period(string value, string never)
     {
-        if (!int.TryParse(value, out var months)) return "Nu se șterg niciodată";
+        if (!int.TryParse(value, out var months)) return never;
         var (count, one, many) = months % 12 == 0 ? (months / 12, "an", "ani") : (months, "lună", "luni");
         return count == 1 ? $"1 {one}" : count % 100 is >= 1 and <= 19 ? $"{count} {many}" : $"{count} de {many}";
     }

@@ -97,6 +97,8 @@ builder.Services.Configure<AttachmentOptions>(builder.Configuration.GetSection(A
 builder.Services.AddScoped<AttachmentStore>();
 builder.Services.AddScoped<AuditRetention>();
 builder.Services.AddHostedService<AuditCleaner>();
+builder.Services.AddScoped<TokenLifetime>();
+builder.Services.AddHostedService<ExpiredTokenCleaner>();
 
 // Sign-in attempts are limited per client address, to slow password guessing and to keep
 // repeated failures from locking accounts in Active Directory.

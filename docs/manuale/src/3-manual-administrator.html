@@ -100,7 +100,7 @@
 <p>Dacă ai pornit aducerea grupurilor din domeniu fără un filtru, lista se poate umple cu grupuri care nu au legătură cu task-urile. Restrânge-o din <b class="ui">Setări sistem → Active Directory → Doar grupurile din</b>.</p>
 
 <h2>Setări sistem: cum funcționează</h2>
-<p>Deschide <b class="ui">Organizare → Setări sistem</b>. Pagina are cinci panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b>, <b>Fișiere atașate</b> și <b>Jurnal de audit</b>.</p>
+<p>Deschide <b class="ui">Organizare → Setări sistem</b>. Pagina are șase panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b>, <b>Fișiere atașate</b>, <b>Token-uri API</b> și <b>Jurnal de audit</b>.</p>
 <h3>Reguli comune tuturor panourilor</h3>
 <ul>
   <li><b>Valorile de pornire</b> vin din configurația serverului (fișiere sau variabile de mediu, puse la instalare). Linia de stare de sub titlu spune de unde vin setările în vigoare: „Din configurația serverului” sau „Salvate în aplicație de …”.</li>
@@ -281,6 +281,19 @@
   <li>Fișierele nu sunt scanate antivirus. PDF-urile și pozele (recunoscute după conținut, nu după nume) se pot deschide în aplicație; orice alt fișier doar se descarcă.</li>
 </ul>
 
+<h2>Tokenurile API</h2>
+<p>Un token API leagă Outlook (add-in sau macro) de contul unei persoane. În <b class="ui">Setări sistem → Token-uri API</b> alegi câte luni sau câți ani este valabil (la început, 5 ani) ori bifezi <b class="ui">Nu expiră niciodată</b>.</p>
+<figure>
+  <img src="../../screenshots/settings-tokens.png" alt="Panoul Token-uri API">
+  <figcaption>Panoul <b>Token-uri API</b> din Setări sistem.</figcaption>
+</figure>
+<ul>
+  <li>Fiecare utilizator își poate prelungi tokenul din <b class="ui">Integrări</b>, fără să schimbe ceva în Outlook. Tu nu poți prelungi tokenurile altora.</li>
+  <li>Un token expirat nu mai funcționează. Mai poate fi prelungit 30 de zile, apoi se șterge.</li>
+  <li><b>Dacă scurtezi perioada</b>, tokenurile care au mai mult se scurtează și ele, socotind de azi. Dacă o mărești sau alegi „niciodată”, noua perioadă se aplică la următoarea prelungire.</li>
+  <li>Tokenurile create înainte ca expirarea să existe au primit 5 ani de la data actualizării.</li>
+</ul>
+
 <h2>Jurnalul de audit</h2>
 <p>Deschide <b class="ui">Organizare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>
 <figure>
@@ -293,7 +306,7 @@
   <tr><td>Conectări</td><td>Reușite, eșuate și refuzate, cu motivul; și deconectările. Parolele greșite de pe pagina Keycloak se găsesc doar în Keycloak.</td></tr>
   <tr><td>Conturi</td><td>Creare, plecare, reactivare și schimbări de nume, email, rol sau departament, cu valoarea veche și cea nouă.</td></tr>
   <tr><td>Setări</td><td>Ce câmpuri s-au schimbat în Setări sistem; sincronizările și importurile.</td></tr>
-  <tr><td>Tokenuri API</td><td>Creare și revocare.</td></tr>
+  <tr><td>Tokenuri API</td><td>Creare, prelungire, revocare și ștergerea celor expirate.</td></tr>
   <tr><td>Fișiere</td><td>Adăugare, descărcare, deschidere în Taskel și ștergere, la task-uri și la proiecte.</td></tr>
   <tr><td>Proiecte</td><td>Creare, modificare, membri înlocuiți, închidere, redeschidere, ștergere și export. Etapele nu se înregistrează.</td></tr>
   <tr><td>Grupuri</td><td>Creare, redenumire, ștergere și membrii adăugați sau scoși, inclusiv de Active Directory ori Keycloak.</td></tr>

@@ -27,6 +27,13 @@ export interface AttachmentSettings {
   maxConfigurableMb: number
 }
 
+export interface TokenSettings {
+  /** For how many months an API token works; null when tokens never expire. */
+  validMonths: number | null
+  defaultValidMonths: number
+  maxValidMonths: number
+}
+
 export interface AuditSettings {
   /** For how many months the audit log is kept; null when nothing is ever deleted. */
   keepMonths: number | null
@@ -69,6 +76,9 @@ export const adminApi = {
   /** `ids` null: all that were given up. */
   discardEmails: (ids: number[] | null) =>
     request<OutgoingEmails>('/admin/outgoing-emails/discard', { method: 'POST', body: JSON.stringify({ ids }) }),
+  tokenSettings: () => request<TokenSettings>('/admin/settings/tokens'),
+  saveTokenSettings: (validMonths: number | null) =>
+    request<TokenSettings>('/admin/settings/tokens', { method: 'PUT', body: JSON.stringify({ validMonths }) }),
   auditSettings: () => request<AuditSettings>('/admin/settings/audit'),
   saveAuditSettings: (keepMonths: number | null) =>
     request<AuditSettings>('/admin/settings/audit', { method: 'PUT', body: JSON.stringify({ keepMonths }) }),
