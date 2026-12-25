@@ -69,6 +69,7 @@ public class TeamController(
     /// reason is required: it is kept in the task's history, with what changed, and the person responsible is told.
     /// </summary>
     [HttpPut("tasks/{taskId:guid}/schedule")]
+    [Atomic(Task = "taskId")]
     public async Task<ActionResult<TaskResponse>> Reschedule(Guid taskId, RescheduleTaskRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -123,6 +124,7 @@ public class TeamController(
     /// records the step; whoever had them and whoever gets them are told by email. All or nothing.
     /// </summary>
     [HttpPost("tasks/reassign")]
+    [Atomic]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> ReassignHeld(ReassignHeldRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -131,6 +133,7 @@ public class TeamController(
         if (role == UserRole.User) return NotAManager();
 
         var ids = request.TaskIds.Distinct().ToList();
+        await db.LockTasksAsync(ids, ct);
         var tasks = await WithDetails(db.Tasks).Where(t => ids.Contains(t.Id))
             .OrderBy(t => t.DueDate).ThenBy(t => t.PriorityLevel).ThenBy(t => t.CreatedAt).ToListAsync(ct);
         if (tasks.Count != ids.Count) return NotFound();
@@ -171,7 +174,6 @@ public class TeamController(
         var now = DateTime.UtcNow;
         var moved = new List<(TaskItem Task, User From, User? OnLeave)>();
         // Saved one by one, so that each finds the levels of those before it, whoever they come from; all or nothing.
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         foreach (var task in tasks)
         {
             var from = HolderOf(task);
@@ -197,7 +199,6 @@ public class TeamController(
         await db.SaveChangesAsync(ct);
         // Given to someone who had lost them with a move: they see them again.
         await db.TaskRevocations.Where(r => ids.Contains(r.TaskId) && r.UserId == assignee.Id).ExecuteDeleteAsync(ct);
-        await transaction.CommitAsync(ct);
         logger.LogInformation("{Manager} took {Count} tasks from their holders and gave them to {Assignee}", user.Id, tasks.Count, assignee.Id);
 
         foreach (var task in tasks) await db.Entry(task).Reference(t => t.Assignee).LoadAsync(ct);
@@ -263,6 +264,7 @@ public class TeamController(
     /// whole request.
     /// </summary>
     [HttpPost("reassign")]
+    [Atomic]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> Reassign(ReassignRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -271,6 +273,7 @@ public class TeamController(
         if (role == UserRole.User) return NotAManager();
 
         var ids = request.TaskIds.Distinct().ToList();
+        await db.LockTasksAsync(ids, ct);
         var tasks = await WithDetails(db.Tasks.Include(t => t.ReassignFrom)).Where(t => ids.Contains(t.Id)).ToListAsync(ct);
         if (tasks.Count != ids.Count) return NotFound();
         if (role != UserRole.Admin && tasks.Any(t => !SameDepartment(t.Department, user.Department))) return OtherDepartment();
@@ -429,6 +432,7 @@ public class TeamController(
     /// task and get the answer when it is completed. The task's history records it; they are told by email.
     /// </summary>
     [HttpPost("reassign/creator")]
+    [Atomic]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> ChooseCreator(CreatorRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -437,6 +441,7 @@ public class TeamController(
         if (role == UserRole.User) return NotAManager();
 
         var ids = request.TaskIds.Distinct().ToList();
+        await db.LockTasksAsync(ids, ct);
         var tasks = await db.Tasks.Where(t => ids.Contains(t.Id)).ToListAsync(ct);
         if (tasks.Count != ids.Count) return NotFound();
         if (tasks.Any(t => t.OrphanedSince is null || t.IsCompleted))
@@ -718,6 +723,7 @@ public class TeamController(
     /// are told by email.
     /// </summary>
     [HttpPut("members/{id:guid}/absence")]
+    [Atomic]
     public async Task<ActionResult<AbsenceResponse>> SaveAbsence(Guid id, SaveAbsenceRequest request, CancellationToken ct)
     {
         var (error, member, manager) = await MemberAsync(id, ct);
@@ -729,6 +735,7 @@ public class TeamController(
 
     /// <summary>Ends that person's leave now, or gives up the one to come.</summary>
     [HttpDelete("members/{id:guid}/absence")]
+    [Atomic]
     public async Task<ActionResult<AbsenceResponse>> EndAbsence(Guid id, CancellationToken ct)
     {
         var (error, member, manager) = await MemberAsync(id, ct);

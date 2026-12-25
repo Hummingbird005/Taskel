@@ -6,12 +6,21 @@ export class ApiError extends Error {
   readonly detail: string | null
   /** Validation errors by field name, as the server reports them (PascalCase names). */
   readonly fieldErrors: Record<string, string[]>
+  /** Someone else changed the same thing in the meantime, so nothing was saved: it has to be read again. */
+  readonly changedMeanwhile: boolean
 
-  constructor(status: number, message: string, detail: string | null = null, fieldErrors: Record<string, string[]> = {}) {
+  constructor(
+    status: number,
+    message: string,
+    detail: string | null = null,
+    fieldErrors: Record<string, string[]> = {},
+    changedMeanwhile = false,
+  ) {
     super(message)
     this.status = status
     this.detail = detail
     this.fieldErrors = fieldErrors
+    this.changedMeanwhile = changedMeanwhile
   }
 }
 
@@ -36,7 +45,7 @@ async function apiError(res: Response): Promise<ApiError> {
     const fieldErrors: Record<string, string[]> = problem.errors ?? {}
     const messages = Object.values(fieldErrors).flat()
     if (messages.length > 0) return new ApiError(res.status, messages.join(' '), detail, fieldErrors)
-    if (typeof problem.title === 'string') return new ApiError(res.status, problem.title, detail)
+    if (typeof problem.title === 'string') return new ApiError(res.status, problem.title, detail, {}, problem.type === 'changed-meanwhile')
   } catch {
     // Not JSON; fall through to the generic message.
   }

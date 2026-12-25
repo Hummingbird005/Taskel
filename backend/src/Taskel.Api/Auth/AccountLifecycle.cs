@@ -21,9 +21,15 @@ public class AccountLifecycle(TaskelDbContext db, AccountStatus accounts, Depart
         // Should they come back, they sign in again: a session from before does not come back with them.
         user.SessionStamp = Guid.NewGuid();
         user.LeftByDirectory = byDirectory;
-        await db.SaveChangesAsync(ct);
+        DepartmentMove move;
+        // Shut out with everything left behind, or neither.
+        await using (var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null)
+        {
+            await db.SaveChangesAsync(ct);
+            move = await DepartmentMoves.LeaveAsync(db, user, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+        }
         accounts.Forget(user.Id);
-        var move = await DepartmentMoves.LeaveAsync(db, user, ct);
         if (notify) await notifier.MovedAsync(db, [move], ct);
         return move;
     }

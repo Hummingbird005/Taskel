@@ -19,6 +19,7 @@ public class DistributionsController(ITaskRepository repository, Distributions d
     /// its creator while it is with nobody else. The task waits for their answers.
     /// </summary>
     [HttpPost("{id:guid}/distribute")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Distribute(Guid id, DistributeTaskRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -69,6 +70,7 @@ public class DistributionsController(ITaskRepository repository, Distributions d
 
     /// <summary>Reopens one answered copy with a message: the answer was not enough.</summary>
     [HttpPost("{id:guid}/distributions/{copyId:guid}/send-back")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> SendBack(Guid id, Guid copyId, SendBackRequest request, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);

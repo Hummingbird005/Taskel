@@ -727,6 +727,12 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<string>("WaitingReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");

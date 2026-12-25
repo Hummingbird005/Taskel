@@ -149,6 +149,7 @@ public class TasksController(
     }
 
     [HttpPost]
+    [Atomic]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -207,6 +208,7 @@ public class TasksController(
     /// When one of them completes their task, the completion message is emailed to the caller.
     /// </summary>
     [HttpPost("from-email/distribute")]
+    [Atomic]
     public async Task<ActionResult<DistributedEmailResponse>> DistributeEmail(CreateTaskFromEmailRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -264,12 +266,18 @@ public class TasksController(
     private const string GroupPrefix = "group:";
 
     [HttpPut("{id:guid}")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Update(Guid id, UpdateTaskRequest request, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
         if (found is null) return NotFound();
         var (task, access) = found.Value;
         if (!CanWork(access)) return ReadOnly(access);
+        if (request.Version is { } version && version != task.Version)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, type: ChangedMeanwhileFilter.ProblemType,
+                title: ChangedMeanwhileFilter.Title);
+        }
 
         if (request.IsCompleted && !task.IsCompleted && task.RequiresCompletionReply)
         {
@@ -315,6 +323,7 @@ public class TasksController(
     /// someone who received the task passes it on with <see cref="Forward"/> instead.
     /// </summary>
     [HttpPut("{id:guid}/assignee")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Assign(Guid id, AssignTaskRequest request, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
@@ -354,6 +363,7 @@ public class TasksController(
     /// whoever has it is in the new project. A distributed task, or a copy of one, keeps its project.
     /// </summary>
     [HttpPut("{id:guid}/project")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> SetProject(Guid id, SetTaskProjectRequest request, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
@@ -387,6 +397,7 @@ public class TasksController(
     /// it afterwards, and the step is kept in the task's history.
     /// </summary>
     [HttpPost("{id:guid}/forward")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Forward(Guid id, ForwardTaskRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -429,6 +440,7 @@ public class TasksController(
 
     /// <summary>Takes a task that was given to one of the user's groups: it becomes theirs.</summary>
     [HttpPost("{id:guid}/claim")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Claim(Guid id, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
@@ -448,6 +460,7 @@ public class TasksController(
 
     /// <summary>Hands a task taken from a group back to that group.</summary>
     [HttpPost("{id:guid}/release")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Release(Guid id, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -473,6 +486,7 @@ public class TasksController(
     /// is emailed (see <see cref="TaskItem.ReplyAddressFor"/>); if the email cannot be sent, the task stays open.
     /// </summary>
     [HttpPost("{id:guid}/complete")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Complete(Guid id, CompleteTaskRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -516,8 +530,13 @@ public class TasksController(
 
         if (pending is not null) return await ReturnAsync(task, pending, userId, response, ct);
 
-        if (replyTo is not null && await SendCompletionReplyAsync(task, access, replyTo, response!, answerFiles, ct) is { } failure)
-            return failure;
+        if (replyTo is not null)
+        {
+            // The email cannot be taken back: nothing may keep the task from being completed after it.
+            await db.ReserveAsync(task, ct);
+            if (await SendCompletionReplyAsync(task, access, replyTo, response!, answerFiles, ct) is { } failure) return failure;
+            ct = CancellationToken.None;
+        }
 
         if (openCopies > 0) await distributions.CloseOpenCopiesAsync(task, userId, ct);
         task.IsCompleted = true;
@@ -537,6 +556,7 @@ public class TasksController(
     /// gave it. The answer stays in the task's conversation, with the files chosen; the task stays open.
     /// </summary>
     [HttpPost("{id:guid}/reply")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskMessageResponse>> Reply(Guid id, ReplyTaskRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -664,6 +684,7 @@ public class TasksController(
     /// replaces the reason and keeps the date it started waiting.
     /// </summary>
     [HttpPost("{id:guid}/wait")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Wait(Guid id, WaitTaskRequest request, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
@@ -689,6 +710,7 @@ public class TasksController(
 
     /// <summary>Takes a task off hold: it is open again.</summary>
     [HttpPost("{id:guid}/resume")]
+    [Atomic(Task = "id")]
     public async Task<ActionResult<TaskResponse>> Resume(Guid id, CancellationToken ct)
     {
         var found = await LoadAsync(id, ct);
@@ -706,6 +728,8 @@ public class TasksController(
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockTasksAsync([id], ct);
         var found = await LoadAsync(id, ct);
         if (found is null) return NotFound();
         if (found.Value.Access != TaskAccess.Creator) return CreatorOnly("delete");
@@ -715,12 +739,13 @@ public class TasksController(
         var task = found.Value.Task;
         var files = task.Attachments.Select(a => a.StoredName).ToList();
         await repository.DeleteAsync(task, ct);
-        foreach (var file in files)
-        {
-            if (!await repository.IsFileSharedAsync(file, ct)) attachments.Delete(file);
-        }
         // A deleted copy no longer holds up the task it came from.
         await distributions.CopyChangedAsync(task, ct);
+        await transaction.CommitAsync(ct);
+        foreach (var file in files)
+        {
+            if (!await repository.IsFileSharedAsync(file, CancellationToken.None)) attachments.Delete(file);
+        }
         return NoContent();
     }
 
