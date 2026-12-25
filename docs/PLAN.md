@@ -313,11 +313,18 @@ customer of an email task stays immediate, so nobody thinks it left when it did 
 - Checked again before sending: the person is here, wants notifications and can open the task or project.
 - The text is deleted once sent.
 
-### PR 32 · The administrator sees them
+### PR 32 · The administrator sees them (done: #75)
 
 - **Setări sistem → Server de email**: how many wait, how many failed, the last error; the failed ones with recipient,
   date and reason, never subject or text, with **Reîncearcă** and **Renunță**.
 - Administrators are warned in the application when emails have not left for over an hour.
+
+## Health check
+
+### PR 33 · It checks the database
+
+- `/api/health` answers 503 when the database does not answer or lacks migrations; `/api/health/live` only tells that the
+  process runs. Neither gives details to an anonymous caller.
 
 ## For every PR
 

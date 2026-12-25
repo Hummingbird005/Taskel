@@ -340,8 +340,18 @@ DELETE FROM users WHERE "Email" = 'temporar@firma.ro';</code></pre></li>
 <h3>Unde te uiți</h3>
 <pre><code>sudo journalctl -u taskel -n 100 --no-pager     # jurnalul aplicației
 sudo tail -n 50 /var/log/nginx/error.log        # jurnalul nginx
-curl http://127.0.0.1:5080/api/health           # aplicația răspunde direct?
+curl http://127.0.0.1:5080/api/health           # aplicația și baza de date merg?
 curl -I https://taskel.firma.ro/api/health      # ...și prin nginx?</code></pre>
+<h3>Monitorizarea</h3>
+<p>Dacă firma are un program de monitorizare, pune-l să ceară din minut în minut <code>https://taskel.firma.ro/api/health</code> și să te anunțe când răspunsul nu este 200. Adresa nu cere conectare și nu dezvăluie detalii.</p>
+<table>
+  <tr><th style="width:52%">Răspuns</th><th>Ce înseamnă</th></tr>
+  <tr><td>200 <code>{"status":"ok"}</code></td><td>Aplicația și baza de date funcționează.</td></tr>
+  <tr><td>503 <code>{"status":"unavailable","problem":"database"}</code></td><td>Baza de date nu răspunde în 5 secunde. Verifică PostgreSQL: <code>pg_isready</code>.</td></tr>
+  <tr><td>503 <code>{"status":"unavailable","problem":"migrations"}</code></td><td>Structura bazei de date nu a fost actualizată pentru această versiune. Setează <code>Database__MigrateOnStartup=true</code> și repornește serviciul.</td></tr>
+  <tr><td>502 sau niciun răspuns</td><td>Aplicația sau nginx nu rulează.</td></tr>
+</table>
+<p>Pentru un program care repornește singur aplicația, folosește <code>/api/health/live</code>: spune doar că aplicația rulează, fiindcă o repornire nu repară baza de date.</p>
 
 <h2>Lista de verificare la punerea în funcțiune</h2>
 <table>
