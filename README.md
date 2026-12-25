@@ -202,7 +202,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 
 | Method | Route                | Auth | Description                                   |
 |--------|----------------------|------|-----------------------------------------------|
-| GET    | `/api/health`        | –    | Health check                                  |
+| GET    | `/api/health`        | –    | For monitoring: 200 `{"status":"ok"}`, or 503 with `problem`: `database` (does not answer within 5 seconds) or `migrations` (not updated for this version) |
+| GET    | `/api/health/live`   | –    | 200 while the process runs, whatever the database does |
 | POST   | `/api/auth/register` | –    | Create an account and sign in                 |
 | GET    | `/api/auth/options`  | –    | What the sign-in screen should offer          |
 | POST   | `/api/auth/login`    | –    | Sign in with a local account                  |

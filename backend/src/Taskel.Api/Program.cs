@@ -44,6 +44,7 @@ var connectionString = builder.Configuration.GetConnectionString("Taskel")
 // The audit log records who made the request and from which address.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<TaskelDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealth>("database", timeout: DatabaseHealth.Timeout);
 builder.Services.AddScoped<ITaskRepository, EfTaskRepository>();
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.Section));
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
@@ -215,7 +216,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+DatabaseHealth.Map(app);
 
 await app.RunAsync();
 

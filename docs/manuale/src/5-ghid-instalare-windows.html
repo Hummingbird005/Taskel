@@ -258,6 +258,8 @@ cd C:\src\Taskel\frontend; npm run lint; npm run build</code></pre>
   <tr><th style="width:40%">Simptom</th><th>Cauză probabilă și rezolvare</th></tr>
   <tr><td>HTTP 500.19, „configuration data for the page is invalid”</td><td>IIS nu cunoaște modulul ASP.NET Core. Rulați instalatorul Hosting Bundle cu <b>Repair</b> și reporniți IIS (<code>net stop was /y</code>, <code>net start w3svc</code>).</td></tr>
   <tr><td>HTTP 502.5 sau 500.30 la <code>/api/health</code></td><td>API-ul nu pornește. Puneți temporar <code>stdoutLogEnabled="true"</code> în <code>web.config</code> și citiți fișierul din <code>C:\TaskelData\logs</code>. Cauze dese: parola bazei de date, PostgreSQL oprit, lipsa drepturilor pe <code>C:\Taskel\api</code>.</td></tr>
+  <tr><td>HTTP 503 cu <code>"problem":"database"</code> la <code>/api/health</code></td><td>API-ul rulează, dar baza de date nu răspunde. Verificați în <code>services.msc</code> că serviciul PostgreSQL este pornit.</td></tr>
+  <tr><td>HTTP 503 cu <code>"problem":"migrations"</code> la <code>/api/health</code></td><td>Structura bazei de date nu a fost actualizată. Verificați că <code>Database__MigrateOnStartup</code> este <code>true</code> în <code>web.config</code> și reciclați grupul de aplicații.</td></tr>
   <tr><td>HTTP 404 la <code>/api/...</code></td><td>Lipsește blocul <code>&lt;location path="api"&gt;</code> din <code>web.config</code>.</td></tr>
   <tr><td>Pagina principală dă 401 sau 403</td><td>Identitatea anonimă nu poate citi <code>C:\Taskel\www</code>. Repetați ultima comandă de la pasul 7 și <code>icacls</code> de la pasul 5.</td></tr>
   <tr><td>Fișierele mari nu se încarcă (404.13)</td><td>Cererea depășește <code>maxAllowedContentLength</code>. Ridicați valoarea din <code>web.config</code>.</td></tr>
@@ -267,6 +269,8 @@ cd C:\src\Taskel\frontend; npm run lint; npm run build</code></pre>
   <tr><td>Dezvoltare: <code>npm ci --offline</code> spune că lipsește un pachet</td><td>Folderul <code>offline</code> nu corespunde fișierului <code>package-lock.json</code>; actualizați-l pe un calculator conectat. Dacă eroarea vorbește de o cale prea lungă, mutați codul într-o cale mai scurtă.</td></tr>
   <tr><td>Dezvoltare: <code>dotnet restore</code> încearcă să acceseze internetul</td><td>Lipsește <code>--configfile ..\offline\NuGet.Config</code>.</td></tr>
 </table>
+<h3>Monitorizarea</h3>
+<p>Dacă firma are un program de monitorizare, puneți-l să ceară din minut în minut <code>https://taskel.firma.ro/api/health</code> și să vă anunțe când răspunsul nu este 200. Adresa nu cere conectare și verifică și baza de date. <code>/api/health/live</code> spune doar că API-ul rulează.</p>
 <h3>Unde vă uitați</h3>
 <ul>
   <li><b>Event Viewer → Windows Logs → Application</b>: mesajele modulului ASP.NET Core („IIS AspNetCore Module V2”).</li>

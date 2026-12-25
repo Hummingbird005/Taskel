@@ -337,6 +337,7 @@ dotnet ef migrations add <Name> --project src/Taskel.Api -o Data/Migrations
 Check the generated `Up` method, especially default values for new non-nullable columns on tables that already
 have rows. The API applies migrations at startup in Development; elsewhere, set
 `Database:MigrateOnStartup=true` or apply them as part of deployment.
+`/api/health` answers 503 with `"problem":"migrations"` while they are not applied (`DatabaseHealth`).
 
 ### Recording something in the audit log
 
