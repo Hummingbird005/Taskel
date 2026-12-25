@@ -35,8 +35,11 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 
 - `cd backend && dotnet test`: integration tests against a real PostgreSQL database `taskel_test`, which
   they drop and recreate. Set `TASKEL_TEST_CONNECTION` to point elsewhere.
-- `cd frontend && npm run lint && npm run build`: oxlint and the TypeScript build. There are no frontend unit
-  tests; the interface was checked in a browser.
+- `cd frontend && npm run lint && npm test && npm run build`: oxlint, the unit tests and the TypeScript build. The
+  tests (Vitest, `*.test.ts` next to what they test) cover the logic in `src/lib` and `src/api`: what is sent to the
+  server, what the user is told, how the lists and the thread are put together. `src/testing/tasks.ts` has sample tasks
+  and a stand-in for the server. Components have no tests: check them in a browser. `npx vitest` runs them again on
+  every change.
 - CI (`.github/workflows/ci.yml`) runs both on every push and pull request.
 - CI also checks for vulnerable packages: `dotnet list package --vulnerable` for NuGet, and
   `node scripts/audit.mjs` in `frontend/` for npm (fails on high or critical advisories). The script lists the

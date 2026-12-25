@@ -70,13 +70,7 @@ public class TaskelApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
-    public async Task InitializeAsync()
-    {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TaskelDbContext>();
-        await db.Database.EnsureDeletedAsync();
-        await db.Database.MigrateAsync();
-    }
+    public Task InitializeAsync() => TestDatabase.RecreateAsync(ConnectionString);
 
     /// <summary>A client with its own cookie jar, signed in as a freshly registered user.</summary>
     public async Task<HttpClient> CreateAuthenticatedClientAsync() => (await CreateUserAsync()).Client;
