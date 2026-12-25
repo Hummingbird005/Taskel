@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
+import Button from './ui/Button'
 import Panel from './ui/Panel'
 import { tokensApi, type ApiToken, type CreatedApiToken } from '../api/tokens'
 import { formatTimestamp as formatDate } from '../lib/dates'
@@ -10,6 +11,7 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
   const [name, setName] = useState('Outlook')
   const [created, setCreated] = useState<CreatedApiToken | null>(null)
   const [copied, setCopied] = useState(false)
+  const [extending, setExtending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   function handleFailure(err: unknown, fallback: string) {
@@ -39,7 +41,7 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
       const token = await tokensApi.create(trimmed)
       setCreated(token)
       setCopied(false)
-      setTokens((prev) => [...prev, { ...token, lastUsedAt: null }])
+      setTokens((prev) => [...prev, { ...token, lastUsedAt: null, expired: false }])
       setError(null)
     } catch (err) {
       handleFailure(
@@ -48,6 +50,22 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
           ? 'Poți avea cel mult 10 token-uri API. Revocă unul mai întâi.'
           : 'Nu am putut crea token-ul.',
       )
+    }
+  }
+
+  async function extend(token: ApiToken) {
+    setExtending(token.id)
+    try {
+      const extended = await tokensApi.extend(token.id)
+      setTokens((prev) => prev.map((t) => (t.id === token.id ? extended : t)))
+      setError(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setTokens((prev) => prev.filter((t) => t.id !== token.id))
+        setError('Token-ul nu mai există: a fost revocat sau a expirat de mult. Creează altul.')
+      } else handleFailure(err, 'Nu am putut prelungi token-ul.')
+    } finally {
+      setExtending(null)
     }
   }
 
@@ -152,10 +170,30 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
                   Creat pe {formatDate(token.createdAt)} ·{' '}
                   {token.lastUsedAt ? `folosit ultima dată pe ${formatDate(token.lastUsedAt)}` : 'nefolosit'}
                 </small>
+                {token.expired ? (
+                  <small className="token-expired">
+                    Expirat pe {formatDate(token.expiresAt!)}: nu mai funcționează până nu îl prelungești
+                  </small>
+                ) : (
+                  <small className="muted">
+                    {token.expiresAt ? `Expiră pe ${formatDate(token.expiresAt)}` : 'Nu expiră'}
+                  </small>
+                )}
               </div>
-              <button type="button" className="button ghost" onClick={() => revoke(token)}>
-                Revocă
-              </button>
+              <div className="token-actions">
+                {token.expiresAt && (
+                  <Button
+                    onClick={() => extend(token)}
+                    loading={extending === token.id}
+                    aria-label={`Prelungește token-ul ${token.name}`}
+                  >
+                    Prelungește
+                  </Button>
+                )}
+                <Button onClick={() => revoke(token)} aria-label={`Revocă token-ul ${token.name}`}>
+                  Revocă
+                </Button>
+              </div>
             </li>
           ))}
         </ul>

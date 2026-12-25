@@ -15,7 +15,7 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
 [Route("api/auth/tokens")]
-public class ApiTokensController(TaskelDbContext db) : ControllerBase
+public class ApiTokensController(TaskelDbContext db, TokenLifetime lifetime) : ControllerBase
 {
     public const int MaxTokensPerUser = 10;
 
@@ -23,10 +23,11 @@ public class ApiTokensController(TaskelDbContext db) : ControllerBase
     public async Task<ActionResult<IEnumerable<ApiTokenResponse>>> GetAll(CancellationToken ct)
     {
         var userId = User.GetUserId();
+        var now = DateTime.UtcNow;
         return Ok(await db.ApiTokens.AsNoTracking()
             .Where(t => t.UserId == userId)
             .OrderBy(t => t.CreatedAt)
-            .Select(t => new ApiTokenResponse(t.Id, t.Name, t.CreatedAt, t.LastUsedAt))
+            .Select(t => new ApiTokenResponse(t.Id, t.Name, t.CreatedAt, t.LastUsedAt, t.ExpiresAt, t.ExpiresAt <= now))
             .ToListAsync(ct));
     }
 
@@ -41,11 +42,38 @@ public class ApiTokensController(TaskelDbContext db) : ControllerBase
         }
 
         var token = ApiTokens.Generate();
-        var entity = new ApiToken { UserId = userId, Name = request.Name.Trim(), TokenHash = ApiTokens.Hash(token) };
+        var entity = new ApiToken
+        {
+            UserId = userId, Name = request.Name.Trim(), TokenHash = ApiTokens.Hash(token),
+            ExpiresAt = await lifetime.NextExpiryAsync(ct)
+        };
         db.ApiTokens.Add(entity);
         await db.SaveChangesAsync(ct);
 
-        return Ok(new CreatedApiTokenResponse(entity.Id, entity.Name, entity.CreatedAt, token));
+        return Ok(new CreatedApiTokenResponse(entity.Id, entity.Name, entity.CreatedAt, entity.ExpiresAt, token));
+    }
+
+    /// <summary>
+    /// Gives a token, expired or not, a whole period from now. The token stays the same, so nothing changes in the
+    /// program that uses it.
+    /// </summary>
+    [HttpPost("{id:guid}/extend")]
+    public async Task<ActionResult<ApiTokenResponse>> Extend(Guid id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        var token = await db.ApiTokens.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct);
+        if (token is null) return NotFound();
+        token.ExpiresAt = await lifetime.NextExpiryAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Revoked by another request in the meantime.
+            return NotFound();
+        }
+        return Ok(new ApiTokenResponse(token.Id, token.Name, token.CreatedAt, token.LastUsedAt, token.ExpiresAt, Expired: false));
     }
 
     [HttpDelete("{id:guid}")]

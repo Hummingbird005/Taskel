@@ -15,11 +15,20 @@ public class ApiToken
     public string TokenHash { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastUsedAt { get; set; }
+    /// <summary>From then on it is refused, until its owner extends it (<see cref="Auth.TokenLifetime"/>); null: never.</summary>
+    public DateTime? ExpiresAt { get; set; }
 }
 
 public record CreateApiTokenRequest([Required, StringLength(50, MinimumLength = 1), SafeText] string Name);
 
-public record ApiTokenResponse(Guid Id, string Name, DateTime CreatedAt, DateTime? LastUsedAt);
+public record ApiTokenResponse(Guid Id, string Name, DateTime CreatedAt, DateTime? LastUsedAt, DateTime? ExpiresAt, bool Expired);
+
+/// <param name="ValidMonths">For how many months a token works; null when tokens never expire.</param>
+public record TokenSettingsResponse(int? ValidMonths, int DefaultValidMonths, int MaxValidMonths);
+
+/// <param name="ValidMonths">Required, so that leaving it out is not taken for "never": null must be said.</param>
+public record UpdateTokenSettingsRequest(
+    [property: System.Text.Json.Serialization.JsonRequired][Range(1, Auth.TokenLifetime.MaxMonths)] int? ValidMonths);
 
 /// <summary>Returned only when a token is created; <see cref="Token"/> cannot be retrieved again.</summary>
-public record CreatedApiTokenResponse(Guid Id, string Name, DateTime CreatedAt, string Token);
+public record CreatedApiTokenResponse(Guid Id, string Name, DateTime CreatedAt, DateTime? ExpiresAt, string Token);

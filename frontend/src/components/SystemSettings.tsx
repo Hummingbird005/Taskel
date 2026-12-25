@@ -1,5 +1,6 @@
 import AttachmentSettingsPanel from './AttachmentSettingsPanel'
 import AuditSettingsPanel from './AuditSettingsPanel'
+import TokenSettingsPanel from './TokenSettingsPanel'
 import DirectorySettingsPanel from './settings/DirectorySettingsPanel'
 import EmailSettingsPanel from './settings/EmailSettingsPanel'
 import KeycloakSettingsPanel from './settings/KeycloakSettingsPanel'
@@ -25,6 +26,7 @@ export default function SystemSettings({ onSessionExpired, onAttachmentLimitChan
       <DirectorySettingsPanel onSessionExpired={onSessionExpired} />
       <KeycloakSettingsPanel onSessionExpired={onSessionExpired} />
       <AttachmentSettingsPanel onSessionExpired={onSessionExpired} onChanged={onAttachmentLimitChanged} />
+      <TokenSettingsPanel onSessionExpired={onSessionExpired} />
       <AuditSettingsPanel onSessionExpired={onSessionExpired} />
     </div>
   )

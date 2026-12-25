@@ -212,6 +212,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/auth/me`       | ✓    | Current user                                  |
 | GET    | `/api/auth/tokens`   | session | List your API tokens                       |
 | POST   | `/api/auth/tokens`   | session | Create an API token (shown once)           |
+| POST   | `/api/auth/tokens/{id}/extend` | session | Give an API token, expired or not, a whole period from now |
 | DELETE | `/api/auth/tokens/{id}` | session | Revoke an API token                     |
 | GET    | `/api/dashboard`     | ✓    | Your dashboard preferences                    |
 | PUT    | `/api/dashboard`     | ✓    | Save your dashboard preferences               |
@@ -243,6 +244,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/admin/audit` | admin | The [audit log](#audit-log), newest first: `person`, `action`, `result`, `from`, `to`, `timeZone`, `search`, `before` |
 | GET    | `/api/admin/audit/options` | admin | The actions and people to filter by |
 | GET    | `/api/admin/audit/export?format=xlsx\|csv` | admin | The entries that match the same filters, as a file |
+| GET, PUT | `/api/admin/settings/tokens` | admin | How long API tokens work: `validMonths`, or null for never expiring |
 | GET, PUT | `/api/admin/settings/audit` | admin | How long the audit log is kept: `keepMonths`, or null for never deleting |
 | GET    | `/api/admin/settings/attachments` | admin | The attachment size limit              |
 | PUT    | `/api/admin/settings/attachments` | admin | Change the attachment size limit       |
@@ -352,7 +354,16 @@ Authorization: Bearer tsk_…
 
 - Create and revoke tokens in the app under **Integrări** (Integrations; up to 10 per user). A token is shown once;
   only its SHA-256 hash is stored.
-- A token gives access to its owner's tasks. It cannot list, create or revoke tokens.
+- A token gives access to its owner's tasks. It cannot list, create, extend or revoke tokens.
+- **A token expires**, by default 60 months after it is created. From then on it is refused, but **Prelungește** gives
+  the same token a whole period again, before or after it expires, with nothing to change in Outlook. One left expired
+  for 30 days is deleted.
+- An administrator sets the period under **Setări sistem → Token-uri API**: any number of months or years (up to 100
+  years), or **Nu expiră niciodată**. A shorter period also shortens the tokens that have more left, counted from that
+  day; a longer one, or none, applies to a token when it is extended.
+- Tokens made before they expired got 60 months from the day Taskel was updated.
+
+![Setări sistem: how long API tokens work, in months or years, or without expiry](docs/screenshots/settings-tokens.png)
 
 ## Outlook integration
 
@@ -880,7 +891,7 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 | Sign-in, sign-out | Local, Active Directory and Keycloak: successful, failed (wrong password, unknown account, directory not answering) and refused (deactivated account, missing Keycloak role) |
 | Accounts | Creation; changes of name, email, role, department, the **Proiecte** role and the way of signing in, with both values; left and reactivated |
 | Settings | Email, Active Directory, Keycloak, attachment limit: which fields changed, with both values; directory syncs and Keycloak imports, with their counts |
-| API tokens | Created and revoked, with the token's name and owner |
+| API tokens | Created, extended, revoked, and deleted after expiring, with the token's name, owner and expiry date. Tokens shortened by a new period are counted in the entry of the setting |
 | Files | Added, downloaded, opened in Taskel and deleted, on tasks and projects, with the file's name |
 | Projects | Created, changed (name, lead, dates, members, groups; of the description, only that it changed), a member replaced, closed, reopened, deleted, exported. Not their milestones |
 | Groups | Created, renamed, deleted, members added and removed, also when that follows Active Directory or Keycloak |

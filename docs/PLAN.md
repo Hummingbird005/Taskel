@@ -321,10 +321,26 @@ customer of an email task stays immediate, so nobody thinks it left when it did 
 
 ## Health check
 
-### PR 33 · It checks the database
+### PR 33 · It checks the database (done: #76)
 
 - `/api/health` answers 503 when the database does not answer or lacks migrations; `/api/health/live` only tells that the
   process runs. Neither gives details to an anonymous caller.
+
+## API tokens that expire
+
+Decisions: 60 months by default, one period for everyone, set by an administrator in months or years, or never. A token
+is not extended by being used: a stolen one would then never expire.
+
+### PR 34 · They expire and can be extended
+
+- **Prelungește** in **Integrări** gives the same token a whole period, also up to 30 days after it expired; then it is
+  deleted. Existing tokens get the whole period from the update.
+- A shorter period shortens the existing tokens. All of it is in the audit log.
+
+### PR 35 · People are told in time
+
+- An email 14 days and one day before, through the queue of notifications; a warning in Taskel and in the Outlook pane.
+- Once expired, the pane and the macro say so, and where to extend it.
 
 ## For every PR
 

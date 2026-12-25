@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Taskel.Api.Attachments;
+using Taskel.Api.Auth;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
 
@@ -145,17 +146,25 @@ public sealed class AuditTrail(TaskelDbContext db, IServiceProvider? services)
 
     private async Task<AuditEntry?> OfTokenAsync(EntityEntry<ApiToken> entry, CancellationToken ct)
     {
+        static string Day(DateTime? at) => at?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "never";
+        var token = entry.Entity;
         var action = entry.State switch
         {
             EntityState.Added => AuditActions.TokenCreated,
+            EntityState.Modified when entry.Property(t => t.ExpiresAt).IsModified => AuditActions.TokenExtended,
+            EntityState.Deleted when CurrentActor().Actor == AuditActor.System && TokenLifetime.IsLongExpired(token, DateTime.UtcNow)
+                => AuditActions.TokenExpired,
             EntityState.Deleted => AuditActions.TokenRevoked,
             _ => null
         };
         if (action is null) return null;
-        var token = entry.Entity;
-        var owner = await NameOfAsync(token.UserId, ct);
+        var changes = new List<AuditChange> { new("owner", To: await NameOfAsync(token.UserId, ct)) };
+        if (action == AuditActions.TokenExtended)
+            changes.Add(new AuditChange("expiresOn", Day(entry.Property(t => t.ExpiresAt).OriginalValue), Day(token.ExpiresAt)));
+        else if (action != AuditActions.TokenRevoked)
+            changes.Add(new AuditChange("expiresOn", To: Day(token.ExpiresAt)));
         var (actor, actorId, actorName) = CurrentActor();
-        return Entry(action, AuditResult.Succeeded, null, Following, AuditTargets.Token, token.Id, token.Name, [new AuditChange("owner", To: owner)], actor, actorId, actorName);
+        return Entry(action, AuditResult.Succeeded, null, Following, AuditTargets.Token, token.Id, token.Name, changes, actor, actorId, actorName);
     }
 
     // ---- Groups, projects and tasks ----
