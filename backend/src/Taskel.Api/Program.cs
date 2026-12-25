@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
+using Taskel.Api;
 using Taskel.Api.Attachments;
 using Taskel.Api.Audit;
 using Taskel.Api.Auth;
@@ -163,14 +164,14 @@ builder.Services
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         };
-        // Someone who left the organization, or whose account was removed, is signed out at their next request.
+        // Someone who left the organization, whose account was removed, or whose sessions were ended (the account now signs
+        // in through Active Directory or Keycloak) is signed out at their next request.
         options.Events.OnValidatePrincipal = async context =>
         {
-            if (!Guid.TryParse(context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId))
-                return;
+            if (context.Principal is not { } session) return;
             var services = context.HttpContext.RequestServices;
-            if (await services.GetRequiredService<AccountStatus>().IsActiveAsync(
-                    services.GetRequiredService<TaskelDbContext>(), userId, context.HttpContext.RequestAborted))
+            if (await services.GetRequiredService<AccountStatus>().IsSessionValidAsync(
+                    services.GetRequiredService<TaskelDbContext>(), session, context.HttpContext.RequestAborted))
                 return;
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -226,6 +227,16 @@ else if (app.Configuration.GetValue("Seed:DemoData", false))
     }
 }
 
+var auth = app.Services.GetRequiredService<IOptions<AuthOptions>>().Value;
+if (!string.IsNullOrWhiteSpace(auth.SetupCode) && !auth.HasSetupCode)
+{
+    app.Logger.LogError("Auth:SetupCode is ignored: it must have between {Min} and {Max} characters.",
+        AuthOptions.MinSetupCodeLength, AuthOptions.MaxSetupCodeLength);
+}
+
+app.UseSecurityHeaders();
+// Only over HTTPS, and never for localhost.
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseCors(FrontendCorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();

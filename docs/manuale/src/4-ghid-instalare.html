@@ -88,8 +88,8 @@ Database__MigrateOnStartup=true
 
 # Primul administrator: contul cu această adresă este întotdeauna administrator
 Auth__AdminEmails__0=admin@firma.ro
-# După ce conturile necesare există, oprește înregistrarea liberă:
-# Auth__AllowLocalRegistration=false
+# Codul cu care acesta își creează contul: scrie unul, de cel puțin 12 caractere; șterge linia după aceea
+Auth__SetupCode=
 
 Attachments__Path=/var/lib/taskel/attachments
 # Copiile de siguranță zilnice, pe alt disc (vezi „Copii de siguranță și restaurare”)
@@ -100,7 +100,7 @@ sudo chmod 640 /etc/taskel/taskel.env        # conține parola bazei de date</co
 <div class="warn"><strong>Trei setări care nu trebuie uitate</strong>
 <p><code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code> face ca aplicația să știe, de la nginx, că cererea a venit prin HTTPS și de la ce adresă. Fără ea, limitarea încercărilor de conectare ar trata toți utilizatorii ca pe unul singur, iar jurnalul de audit ar nota la toți adresa proxy-ului.</p>
 <p><code>Email__Notifications__PublicUrl</code> este adresa la care oamenii deschid aplicația. Se folosește în emailuri și la conectarea cu Keycloak.</p>
-<p><code>Auth__AdminEmails__0</code> numește primul administrator. Fără ea, nimeni nu are acces la setări.</p></div>
+<p><code>Auth__AdminEmails__0</code> numește primul administrator. Fără ea, nimeni nu are acces la setări. Contul se creează doar cu codul din <code>Auth__SetupCode</code>, ca nimeni altcineva să nu îl poată înregistra înaintea ta. Un cod bun îți dă <code>openssl rand -hex 16</code>.</p></div>
 
 <h3>Pasul 7 · Serviciul systemd</h3>
 <p>Creează <code>/etc/systemd/system/taskel.service</code>:</p>
@@ -154,6 +154,19 @@ server {
 
     location / {
         try_files $uri /index.html;
+        # Alte site-uri nu pot afișa Taskel în paginile lor
+        add_header Content-Security-Policy   "frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options    nosniff always;
+        add_header Referrer-Policy           same-origin always;
+        # 30 de zile după o vizită, browserul deschide adresa doar prin HTTPS
+        add_header Strict-Transport-Security max-age=2592000 always;
+    }
+
+    # Panoul add-in-ului, pe care Outlook îl afișează în fereastra lui
+    location = /outlook.html {
+        add_header X-Content-Type-Options    nosniff always;
+        add_header Referrer-Policy           same-origin always;
+        add_header Strict-Transport-Security max-age=2592000 always;
     }
 }</code></pre>
 <pre><code>sudo ln -s /etc/nginx/sites-available/taskel /etc/nginx/sites-enabled/
@@ -163,15 +176,16 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 <h3>Pasul 9 · Primul administrator</h3>
 <ol class="steps">
   <li>Deschide <code>https://taskel.firma.ro</code> în browser.</li>
-  <li>Pe ecranul de conectare apasă <b class="ui">Creează unul</b> și înregistrează contul cu adresa pusă la <code>Auth__AdminEmails__0</code>, cu o parolă puternică.</li>
+  <li>Pe ecranul de conectare, sub „Instalezi Taskel?”, apasă <b class="ui">Creează contul de administrator</b>. Scrie adresa pusă la <code>Auth__AdminEmails__0</code>, o parolă puternică și codul din <code>Auth__SetupCode</code>.</li>
   <li>În meniu apare secțiunea <b class="ui">Organizare</b>, cu <b class="ui">Utilizatori</b> și <b class="ui">Setări sistem</b>.</li>
+  <li>Șterge linia <code>Auth__SetupCode</code> din <code>taskel.env</code> și repornește serviciul (<code>sudo systemctl restart taskel</code>).</li>
 </ol>
 <figure>
-  <img src="../../screenshots/signin.png" alt="Ecranul de conectare">
-  <figcaption>Ecranul de conectare. Butonul Keycloak și fila „Cont de domeniu” apar după configurarea lor.</figcaption>
+  <img src="../../screenshots/admin-setup.png" alt="Crearea contului de administrator, cu codul de instalare">
+  <figcaption>Crearea contului de administrator. Linkul spre acest ecran dispare după ce contul există.</figcaption>
 </figure>
 <p>Păstrează acest cont local chiar dacă treceți apoi pe conturi de domeniu sau Keycloak: este calea de acces dacă o integrare este configurată greșit.</p>
-<div class="tip"><strong>După ce conturile necesare există</strong>Pe un server accesibil din internet, adaugă în <code>taskel.env</code> linia <code>Auth__AllowLocalRegistration=false</code> și repornește serviciul (<code>sudo systemctl restart taskel</code>). Conectarea cu conturile locale existente funcționează în continuare.</div>
+<div class="tip"><strong>Conturi locale pentru ceilalți</strong>Crearea liberă de conturi este oprită. Dacă nu folosiți Active Directory sau Keycloak, adaugă în <code>taskel.env</code> linia <code>Auth__AllowLocalRegistration=true</code>, repornește serviciul, iar după ce fiecare și-a făcut contul șterge linia. Adresele nu sunt verificate, deci nu o lăsa pornită pe un server accesibil din internet. Conturile deja create se conectează în continuare.</div>
 
 <h2>Referința setărilor</h2>
 <p>Toate setările se dau ca variabile de mediu în <code>/etc/taskel/taskel.env</code>; după o modificare, repornește serviciul. Numele folosesc două liniuțe de subliniere între niveluri.</p>
@@ -188,8 +202,9 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 <table>
   <tr><th style="width:44%">Variabilă</th><th>Rol</th></tr>
   <tr><td><code>Auth__AdminEmails__0</code>, <code>__1</code>, …</td><td>Adresele conturilor care sunt întotdeauna administratori.</td></tr>
-  <tr><td><code>Auth__AllowLocalRegistration</code></td><td>Implicit <code>true</code>. <code>false</code> ascunde crearea de conturi locale.</td></tr>
-  <tr><td><code>Auth__LoginAttemptsPerMinute</code></td><td>Implicit <code>10</code>, pe adresă de rețea.</td></tr>
+  <tr><td><code>Auth__SetupCode</code></td><td>Codul cu care un administrator de mai sus își creează contul local, de la 12 la 256 de caractere. Fără el, adresele acelea nu se pot înregistra.</td></tr>
+  <tr><td><code>Auth__AllowLocalRegistration</code></td><td>Implicit <code>false</code>. <code>true</code> lasă pe oricine să își creeze un cont local.</td></tr>
+  <tr><td><code>Auth__LoginAttemptsPerMinute</code></td><td>Conectări și conturi create pe minut, de la o adresă de rețea. Implicit <code>10</code>.</td></tr>
 </table>
 <h3>Fișiere atașate</h3>
 <table>
@@ -322,23 +337,25 @@ sudo systemctl start taskel</code></pre></li>
   <li>Verifică: <code>curl http://127.0.0.1:5080/api/health</code>, apoi conectarea din browser.</li>
 </ol>
 <p>Cu <code>Database__MigrateOnStartup=true</code>, structura bazei de date se actualizează singură la pornire. Unele actualizări completează o coloană nouă pentru fiecare task: pe o bază cu milioane de task-uri, pornirea poate dura un minut sau două (limita pentru o comandă este <code>Database__MigrationTimeoutMinutes</code>, implicit 60). Utilizatorii rămân conectați. Dacă interfața pare neschimbată, reîncarcă pagina cu Ctrl+F5.</p>
+<div class="note"><strong>Dacă ai instalat Taskel înainte de 25 decembrie 2026</strong>Crearea liberă de conturi locale este acum oprită dacă nu o pornești cu <code>Auth__AllowLocalRegistration=true</code>; conturile existente nu sunt afectate. Adaugă în configurația nginx liniile <code>add_header</code> și blocul <code>/outlook.html</code> de la Pasul 8.</div>
 <div class="warn"><strong>Fișierele atașate</strong>Dacă nu ai setat <code>Attachments__Path</code> în afara directorului aplicației, fișierele sunt în <code>/opt/taskel/api/data/attachments</code> și comanda de ștergere de mai sus le-ar șterge. Verifică înainte.</div>
 
 <h2>Administrarea conturilor locale din baza de date</h2>
 <p>Interfața nu are deocamdată ștergerea conturilor sau resetarea parolelor locale. Până atunci, cele două operații uzuale se pot face direct în baza de date. Conturile de domeniu și Keycloak se administrează la sursa lor.</p>
 <pre><code>sudo -u postgres psql taskel</code></pre>
 <h3>Blocarea unui cont local</h3>
-<pre><code>UPDATE users SET "PasswordHash" = '' WHERE "Email" = 'fost.angajat@firma.ro';</code></pre>
-<p>Contul nu se mai poate conecta; task-urile lui rămân. O sesiune deja deschisă pe un dispozitiv rămâne valabilă până expiră (cel mult 14 zile de la ultima folosire).</p>
+<pre><code>UPDATE users SET "PasswordHash" = '', "SessionStamp" = gen_random_uuid()
+WHERE "Email" = 'fost.angajat@firma.ro';</code></pre>
+<p>Contul nu se mai poate conecta, iar sesiunile deschise se închid în cel mult 30 de secunde; task-urile lui rămân. Token-urile API nu sunt atinse: pentru cineva care a plecat, folosește <b class="ui">Marchează plecat</b> din <b class="ui">Utilizatori</b>, care le revocă și pe ele.</p>
 <h3>Resetarea parolei unui cont local</h3>
 <ol class="steps">
-  <li>Înregistrează din interfață un cont temporar (de exemplu <code>temporar@firma.ro</code>) cu parola pe care vrei să o dai.</li>
+  <li>Pornește pentru puțin timp <code>Auth__AllowLocalRegistration=true</code> (repornește serviciul), apoi înregistrează din interfață un cont temporar (de exemplu <code>temporar@firma.ro</code>) cu parola pe care vrei să o dai.</li>
   <li>Copiază parola criptată pe contul persoanei și șterge contul temporar:
 <pre><code>UPDATE users SET "PasswordHash" =
   (SELECT "PasswordHash" FROM users WHERE "Email" = 'temporar@firma.ro')
 WHERE "Email" = 'persoana@firma.ro';
 DELETE FROM users WHERE "Email" = 'temporar@firma.ro';</code></pre></li>
-  <li>Comunică persoanei parola pe un canal sigur.</li>
+  <li>Oprește la loc înregistrarea și comunică persoanei parola pe un canal sigur.</li>
 </ol>
 <div class="note"><strong>Adresele sunt cu litere mici</strong>Taskel ține adresele de email cu litere mici; scrie-le așa în comenzile de mai sus.</div>
 

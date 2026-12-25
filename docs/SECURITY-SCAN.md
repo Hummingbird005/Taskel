@@ -115,7 +115,10 @@ What the tools above do not reach, checked against the code:
 | XSS | React escapes all text; there is no `dangerouslySetInnerHTML`. Uploaded files are downloaded with `nosniff` and `Content-Security-Policy: sandbox`. Since the attachment viewer, PDF files and PNG, JPEG, GIF and WEBP pictures can also be shown (`?view=true`), only when their first bytes prove the type (never from the name or the declared type; SVG is never shown), inline with `nosniff`, `Cross-Origin-Resource-Policy: same-origin` and `frame-ancestors 'self'`, pictures also sandboxed |
 | Path traversal | Attachments are stored under generated 32-hex-digit names; the uploaded name is cleaned and only kept in the database |
 | CSRF | The session cookie is `HttpOnly` and `SameSite=Lax`, so other sites' forms do not carry it; the API reads JSON or multipart only |
-| Password guessing | Sign-in is rate-limited per client address (`Auth:LoginAttemptsPerMinute`) |
+| Framing and content policy | Every API answer has `nosniff`, `Referrer-Policy` and `default-src 'none'; frame-ancestors 'none'` (files keep their own policy), and HSTS outside Development. The built page carries a content policy with no inline scripts but the one named by its hash; `frame-ancestors` and HSTS for the interface's files are in the nginx and IIS configurations. `outlook.html` has neither policy: Outlook shows it in a frame, and Office.js loads parts of itself from Microsoft |
+| The first administrator | An address in `Auth:AdminEmails` is registered only with `Auth:SetupCode`, compared in constant time; from Keycloak only when verified there. Open registration is off by default |
+| Accounts taken over by Active Directory or Keycloak | The password is cleared, the API tokens deleted and `SessionStamp` replaced, which ends every session opened before |
+| Password guessing | Sign-in and registration are rate-limited per client address (`Auth:LoginAttemptsPerMinute`) |
 | Passwords and tokens at rest | Passwords hashed with ASP.NET Core Identity's hasher; API tokens stored as SHA-256 hashes, shown once |
 | Access control | Every task read goes through `ITaskRepository.VisibleTo`; outsiders get `404`. Roles are read from the database on each request |
 | Upload size | Enforced while the file arrives; the request body limit is raised only for the upload endpoint |

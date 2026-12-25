@@ -204,7 +204,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 |--------|----------------------|------|-----------------------------------------------|
 | GET    | `/api/health`        | –    | For monitoring: 200 `{"status":"ok"}`, or 503 with `problem`: `database` (does not answer within 5 seconds) or `migrations` (not updated for this version) |
 | GET    | `/api/health/live`   | –    | 200 while the process runs, whatever the database does |
-| POST   | `/api/auth/register` | –    | Create an account and sign in                 |
+| POST   | `/api/auth/register` | –    | Create a local account and sign in: any address when registration is open, an address in `Auth__AdminEmails` only with the setup code |
 | GET    | `/api/auth/options`  | –    | What the sign-in screen should offer          |
 | POST   | `/api/auth/login`    | –    | Sign in with a local account                  |
 | POST   | `/api/auth/login/directory` | – | Sign in with an Active Directory account   |
@@ -357,7 +357,16 @@ The OpenAPI document is available at `/openapi/v1.json` in Development.
     server. Set `DataProtection__KeysPath` to keep them in a folder instead, for example a volume that is not part
     of the database backups. Losing the keys signs everyone out and makes the saved secrets unreadable: the
     settings page then asks for them again.
-  - Sign-in attempts are limited per client address (`Auth__LoginAttemptsPerMinute`, default 10).
+  - Sign-in attempts, and accounts created, are limited per client address (`Auth__LoginAttemptsPerMinute`,
+    default 10).
+- **Creating local accounts is off by default**, as their addresses are not verified; `Auth__AllowLocalRegistration=true`
+  opens it to anyone (it is on in Development).
+- **When Active Directory or Keycloak takes over a local account**, the password, the sessions and the API tokens from
+  before stop working. A session carries the account's `SessionStamp`, so a new stamp ends all of them.
+- **Security headers**: the API sends `nosniff`, a `Referrer-Policy`, a content policy that allows nothing and, outside
+  Development, HSTS. The built interface carries its own content policy (`vite.config.ts`). The web server adds the
+  headers for the interface's files, among them the one that keeps other sites from showing Taskel in a frame; the
+  nginx and IIS configurations are in the [installation guides](docs/manuale).
 
 ### API tokens
 
@@ -928,7 +937,9 @@ Where roles and departments come from:
 - **Administrators** set them in the interface (`PUT /api/admin/users/{id}`). An administrator cannot change
   their own role.
 - **The first administrator** is named in configuration: `Auth__AdminEmails__0=you@example.com` (more with
-  `__1`, `__2`, …). Those accounts are always administrators.
+  `__1`, `__2`, …). Those accounts are always administrators, so their local account can be created only with the
+  code in `Auth__SetupCode` (12 to 256 characters), also while registration is off: the sign-in screen offers
+  **Creează contul de administrator** until they all exist. Remove the code afterwards.
 - **Active Directory**, for domain accounts, at every sign-in: the department is read from the `department`
   attribute (when the user has one), and members of `ManagerGroupDn` / `AdminGroupDn` become managers /
   administrators. A configured group also takes the role away from people who are not in it. What the directory
@@ -1036,7 +1047,8 @@ LDAP as that user, so no service account is needed. Local (email + password) acc
 All of these can also be set by an administrator in **Setări sistem → Active Directory**, which replaces the
 configuration (see [System settings](#system-settings-administrators)).
 
-Related settings in the `Auth` section: `Auth__AllowLocalRegistration` (`false` stops new local accounts) and
+Related settings in the `Auth` section: `Auth__AllowLocalRegistration` (default `false`; `true` lets anyone create
+a local account), `Auth__SetupCode` (see [the first administrator](#roles-departments-and-team-workload)) and
 `Auth__LoginAttemptsPerMinute` (default 10 per client address; further attempts get `429`).
 
 How it behaves:
@@ -1045,8 +1057,8 @@ How it behaves:
 - The first sign-in creates the Taskel account from the directory entry: email (`mail`, falling back to the
   logon address), display name, and `objectGUID`, which links the account from then on. Later sign-ins follow
   changes of name or email.
-- A local account with the same email is taken over by the directory account: it keeps its tasks and its local
-  password stops working. Directory accounts cannot sign in with the local form.
+- A local account with the same email is taken over by the directory account: it keeps its tasks; its local
+  password, its sessions and its API tokens stop working. Directory accounts cannot sign in with the local form.
 - Disabled or locked accounts, wrong passwords and empty passwords are refused (`401`). If the directory
   cannot be reached the answer is `503`.
 
@@ -1126,11 +1138,11 @@ How it behaves:
   Keycloak's tokens are not kept, except the ID token, to end the Keycloak session at sign-out.
 - **First sign-in** creates the Taskel account (linked by Keycloak's user id, `sub`), with the email, the name and
   the department. Later sign-ins follow changes, including a changed email when Keycloak has verified it.
-- **An existing local account** with the same email is taken over (it keeps its tasks; its password stops
-  working) only when Keycloak says the address is **verified**. Otherwise anyone able to set their own email in
+- **An existing local account** with the same email is taken over (it keeps its tasks; its password, sessions
+  and API tokens stop working) only when Keycloak says the address is **verified**. Otherwise anyone able to set their own email in
   Keycloak could take over any local account; the sign-in is refused with a message instead. Accounts of Active
   Directory or of another Keycloak user are never taken over, and a Keycloak account is never taken over by an
-  Active Directory sign-in.
+  Active Directory sign-in. A new account with an address from `Auth__AdminEmails` must be verified too.
 - **Roles** are read from the realm roles and from the client's roles in the access token. A configured role both
   grants and withdraws its Taskel role at every sign-in; without one, roles are set in Taskel as usual.
 - **Groups**, when switched on, come from the groups claim (Keycloak's *Group Membership* mapper); `/Sales/Offers`
@@ -1379,7 +1391,7 @@ Things to know:
 
 - Local accounts' addresses are not verified. With open registration, someone could register with another
   person's address and have tasks assigned to it, making Taskel email that person. On a server reachable from
-  the internet, set `Auth__AllowLocalRegistration=false` or `Email__Notifications__Enabled=false`.
+  the internet, leave registration off (the default) or set `Email__Notifications__Enabled=false`.
 
 ## Database (EF Core + PostgreSQL)
 

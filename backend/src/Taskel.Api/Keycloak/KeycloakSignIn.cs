@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Taskel.Api.Audit;
+using Taskel.Api.Auth;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 
@@ -118,13 +119,7 @@ public sealed class KeycloakOidcEvents(
 
         db.Audit.AddSignIn(AuditVia.Keycloak, user);
         await db.SaveChangesAsync(context.HttpContext.RequestAborted);
-        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ProviderClaim, KeycloakOptions.Scheme)
-            ],
-            CookieAuthenticationDefaults.AuthenticationScheme));
+        context.Principal = SessionClaims.PrincipalOf(user, new Claim(ProviderClaim, KeycloakOptions.Scheme));
         var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage.IdToken;
         if (!string.IsNullOrEmpty(idToken))
             context.Properties!.StoreTokens([new AuthenticationToken { Name = IdTokenName, Value = idToken }]);

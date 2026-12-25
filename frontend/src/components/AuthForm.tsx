@@ -4,8 +4,15 @@ import { authApi, DEFAULT_AUTH_OPTIONS, KEYCLOAK_LOGIN_URL, type AuthOptions, ty
 import { ApiError } from '../api/client'
 import { firstError, validateDirectoryUsername, validateEmail, validatePassword } from '../lib/validation'
 
-/** How the user is signing in: a domain account, a local account, or creating a local account. */
-type Mode = 'directory' | 'login' | 'register'
+/** How the user is signing in: a domain account, a local account, creating one, or creating the administrator's. */
+type Mode = 'directory' | 'login' | 'register' | 'setup'
+
+const TITLES: Record<Mode, string> = {
+  directory: 'Conectează-te la Taskel',
+  login: 'Conectează-te la Taskel',
+  register: 'Creează-ți contul',
+  setup: 'Contul de administrator',
+}
 
 const DEACTIVATED =
   'Contul tău a fost dezactivat, pentru că figurezi ca plecat din organizație. Dacă e o greșeală, anunță un administrator.'
@@ -24,9 +31,10 @@ function errorText(err: unknown, mode: Mode): string {
     case 503:
       return 'Active Directory nu este disponibil acum. Încearcă din nou mai târziu.'
     case 403:
-      return mode === 'register' ? 'Crearea de conturi locale este dezactivată.' : DEACTIVATED
+      if (mode === 'setup') return 'Codul de instalare este greșit sau adresa nu este a unui administrator din configurația serverului.'
+      return mode === 'register' ? 'Nu poți crea un cont cu această adresă. Cere ajutorul unui administrator.' : DEACTIVATED
     case 400:
-      return mode === 'register'
+      return mode === 'register' || mode === 'setup'
         ? 'Verifică adresa de email și parola (cel puțin 8 caractere).'
         : 'Verifică datele introduse.'
     default:
@@ -42,7 +50,7 @@ const KEYCLOAK_ERRORS: Record<string, string> = {
   'keycloak-email-taken':
     'Adresa de email a contului tău din Keycloak este folosită deja în Taskel de un cont de domeniu sau de alt cont Keycloak.',
   'keycloak-email-unverified':
-    'Există deja un cont local cu adresa ta. Ca să treacă pe Keycloak, adresa trebuie să fie verificată în Keycloak.',
+    'Adresa ta trebuie să fie verificată în Keycloak: aparține unui cont local sau unui administrator Taskel. Anunță administratorul.',
   'keycloak-role': 'Contul tău din Keycloak nu are acces la Taskel. Cere-i administratorului rolul necesar.',
   'account-deactivated': DEACTIVATED,
 }
@@ -65,7 +73,8 @@ function clearLoginError() {
 }
 
 /** Signs in, or creates the local account, as the chosen mode says. */
-function signIn(mode: Mode, name: string, password: string): Promise<User> {
+function signIn(mode: Mode, name: string, password: string, setupCode: string): Promise<User> {
+  if (mode === 'setup') return authApi.register(name, password, setupCode)
   if (mode === 'directory') return authApi.loginDirectory(name, password)
   return mode === 'register' ? authApi.register(name, password) : authApi.login(name, password)
 }
@@ -75,6 +84,7 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
   const [mode, setMode] = useState<Mode>('login')
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
+  const [setupCode, setSetupCode] = useState('')
   const [error, setError] = useState<string | null>(readLoginError)
   const [submitting, setSubmitting] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
@@ -100,12 +110,14 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
   }, [])
 
   const isDirectory = mode === 'directory'
-  const isRegister = mode === 'register'
+  const isSetup = mode === 'setup'
+  const isRegister = mode === 'register' || isSetup
 
   function switchMode(next: Mode) {
     setMode(next)
     setIdentifier('')
     setPassword('')
+    setSetupCode('')
     setError(null)
   }
 
@@ -114,6 +126,7 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
     const invalid = firstError(
       isDirectory ? validateDirectoryUsername(identifier) : validateEmail(identifier),
       validatePassword(password, isRegister),
+      isSetup && !setupCode.trim() ? 'Introdu codul de instalare.' : null,
     )
     if (invalid) {
       setError(invalid)
@@ -124,7 +137,7 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
     setError(null)
     try {
       const name = identifier.trim()
-      onAuthenticated(await signIn(mode, name, password))
+      onAuthenticated(await signIn(mode, name, password, setupCode.trim()))
     } catch (err) {
       setError(errorText(err, mode))
     } finally {
@@ -134,7 +147,7 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
 
   return (
     <form onSubmit={handleSubmit} className="auth-form" noValidate>
-      <h2>{isRegister ? 'Creează-ți contul' : 'Conectează-te la Taskel'}</h2>
+      <h2>{TITLES[mode]}</h2>
 
       {options.keycloak && !isRegister && (
         <>
@@ -204,6 +217,20 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
         {isRegister && <small className="muted">Cel puțin 8 caractere.</small>}
       </label>
 
+      {isSetup && (
+        <label>
+          <span>Cod de instalare</span>
+          <input
+            type="password"
+            value={setupCode}
+            onChange={(e) => setSetupCode(e.target.value)}
+            autoComplete="off"
+            maxLength={256}
+          />
+          <small className="muted">Valoarea Auth__SetupCode din configurația serverului.</small>
+        </label>
+      )}
+
       {error && (
         <p className="error" role="alert">
           {error}
@@ -222,15 +249,24 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
           </button>
         </p>
       ) : (
-        !isDirectory &&
-        options.localRegistration && (
-          <p className="muted">
-            Nu ai încă un cont?{' '}
-            <button type="button" className="link" onClick={() => switchMode('register')}>
-              Creează unul
-            </button>
-          </p>
-        )
+        <>
+          {!isDirectory && options.localRegistration && (
+            <p className="muted">
+              Nu ai încă un cont?{' '}
+              <button type="button" className="link" onClick={() => switchMode('register')}>
+                Creează unul
+              </button>
+            </p>
+          )}
+          {!isDirectory && options.adminSetup && (
+            <p className="muted">
+              Instalezi Taskel?{' '}
+              <button type="button" className="link" onClick={() => switchMode('setup')}>
+                Creează contul de administrator
+              </button>
+            </p>
+          )}
+        </>
       )}
     </form>
   )
