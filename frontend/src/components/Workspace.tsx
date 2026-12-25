@@ -32,6 +32,7 @@ import {
 import Dashboard from './Dashboard'
 import InboxView from './InboxView'
 import EmailWarning from './EmailWarning'
+import BackupWarning from './BackupWarning'
 import TokenWarning from './TokenWarning'
 import NewTaskDialog from './NewTaskDialog'
 import DueAlert from './DueAlert'
@@ -74,10 +75,10 @@ function taskFromLink(): string | null {
  * The page named in the address: the team's "De realocat" list (`?view=reassign`), as the email about a colleague's
  * move gives it, or Integrări (`?view=integrations`), as the one about a token that expires. Read once, like `?task=`.
  */
-function pageFromLink(): 'reassign' | 'integrations' | null {
+function pageFromLink(): 'reassign' | 'integrations' | 'settings' | null {
   const params = new URLSearchParams(window.location.search)
   const page = params.get('view')
-  if (page !== 'reassign' && page !== 'integrations') return null
+  if (page !== 'reassign' && page !== 'integrations' && page !== 'settings') return null
   params.delete('view')
   const rest = params.toString()
   window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
@@ -137,6 +138,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [view, setView] = useState<View>(() => {
     if (reassignLinked && user.role !== 'user') return { kind: 'team' }
     if (pageLinked === 'integrations') return { kind: 'integrations' }
+    if (pageLinked === 'settings' && user.role === 'admin') return { kind: 'settings' }
     const project = projectFromLink()
     // Named once the project is read, below.
     return project ? { kind: 'project', id: project, name: '' } : { kind: 'dashboard' }
@@ -810,7 +812,10 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
             </Banner>
           )}
           {user.role === 'admin' && view.kind !== 'settings' && (
-            <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
+            <>
+              <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
+              <BackupWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
+            </>
           )}
           {view.kind !== 'integrations' && (
             <TokenWarning

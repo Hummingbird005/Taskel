@@ -308,10 +308,23 @@
   <li><b>Câte se păstrează</b>: la început 7 zilnice, 4 săptămânale și 6 lunare. Cele în plus se șterg după următoarea copie reușită, dar niciodată în primele două zile.</li>
   <li><b class="ui">Fă o copie acum</b> pornește o copie pe loc, de exemplu înainte de o actualizare. Poți pleca din pagină; copia continuă.</li>
   <li>Dacă o copie nu reușește, panoul arată motivul, iar Taskel încearcă din nou după o oră. Copiile vechi rămân neatinse.</li>
+  <li><b>Spațiul liber</b> de pe discuri se verifică la fiecare oră și apare în panou.</li>
   <li>Dacă scrie că lipsesc fișiere de pe server, copia este bună, dar acele fișiere nu mai erau pe disc nici în Taskel.</li>
 </ul>
+<h3>Când ești avertizat</h3>
+<figure>
+  <img src="../../screenshots/backup-warnings.png" alt="Mesajele despre copii și spațiul pe disc">
+  <figcaption>Mesajele pe care le văd administratorii, pe orice pagină.</figcaption>
+</figure>
+<table>
+  <tr><th style="width:44%">Ce s-a întâmplat</th><th>Cum afli</th></tr>
+  <tr><td>O copie nu a reușit</td><td>Email către administratori, cel mult unul pe zi cât timp problema continuă.</td></tr>
+  <tr><td>Ultima copie bună este mai veche de două zile</td><td>Mesaj în aplicație, pe orice pagină.</td></tr>
+  <tr><td>Pe un disc au rămas liberi sub 10% și sub 20 GB</td><td>Mesaj în aplicație și email, cel mult unul pe săptămână.</td></tr>
+</table>
+<p>Emailurile pleacă doar dacă serverul de email este configurat și îi ajung doar pe administratorii care nu și-au oprit notificările. Dacă baza de date nu mai pornește deloc, Taskel nu poate trimite nimic: urmărește și starea serverului.</p>
 <div class="warn"><strong>Unde stau copiile</strong>Folderul trebuie să fie pe alt disc sau pe alt calculator, altfel se pierde odată cu serverul. O copie conține toate datele din Taskel și nu este criptată: doar administratorii serverului trebuie să o poată citi.</div>
-<p>Din aplicație copiile nu se pot descărca sau restaura. Restaurarea se face pe server; pașii sunt în ghidul de instalare.</p>
+<p>Din aplicație copiile nu se pot descărca sau restaura. Restaurarea se face pe server, cu un script; pașii sunt în ghidul de instalare.</p>
 
 <h2>Jurnalul de audit</h2>
 <p>Deschide <b class="ui">Organizare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>

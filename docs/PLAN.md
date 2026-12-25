@@ -349,7 +349,7 @@ Decisions: every day at 02:00, with 7 daily, 4 weekly and 6 monthly copies kept,
 folder is chosen only in the server's configuration. Not included: restoring or downloading from the interface, the
 server's configuration, encryption.
 
-### PR 36 · The copies
+### PR 36 · The copies (done: #79)
 
 - The database with `pg_dump` and the files, each once; checked by reading them back. Made after the start if the
   server was off.
@@ -357,9 +357,9 @@ server's configuration, encryption.
 
 ### PR 37 · Warnings and restoring
 
-- An email to administrators when a copy fails, a message in the application when the last good one is older than two
+- An email to administrators when a copy fails (at most one a day), a message in the application when the last good one is older than two
   days, a warning when the disk is almost full.
-- Restore scripts for Linux and Windows.
+- Restore scripts for Linux and Windows, which keep the database they replace.
 
 ## For every PR
 

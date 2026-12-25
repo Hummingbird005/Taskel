@@ -5,25 +5,41 @@ using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Taskel.Api.Audit;
 using Taskel.Api.Backups;
 using Taskel.Api.Controllers;
+using Taskel.Api.Email;
 using Taskel.Api.Models;
 
 namespace Taskel.Api.Tests;
 
-/// <summary>A server with a backup folder. The worker first looks after minutes, so only the tests make copies.</summary>
+/// <summary>Says what a test wants about the disk of each folder.</summary>
+public class FakeDisks : DiskReader
+{
+    public Dictionary<string, DiskSpace> Spaces { get; } = [];
+    public override DiskSpace? Read(string path) => Spaces.TryGetValue(path, out var space) ? space : throw new IOException("Not there.");
+}
+
+/// <summary>A server with a backup folder. The worker first looks after minutes, so only the tests make copies; emails stay in the queue.</summary>
 public class BackupApiFactory : IntegrationsApiFactory
 {
     protected override string ConnectionString => WithDatabase("taskel_test_backups");
     public string Connection => ConnectionString;
+    public FakeDisks Disks { get; } = new();
     public string BackupPath => Path.Combine(AttachmentsPath, "backups");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("Backup:Path", BackupPath);
+        builder.ConfigureServices(services =>
+        {
+            foreach (var worker in services.Where(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(NotificationWorker)).ToList())
+                services.Remove(worker);
+            services.AddSingleton<DiskReader>(Disks);
+        });
     }
 }
 
@@ -35,6 +51,8 @@ public class BackupTests(BackupApiFactory factory) : IClassFixture<BackupApiFact
     {
         if (System.IO.Directory.Exists(factory.BackupPath)) System.IO.Directory.Delete(factory.BackupPath, recursive: true);
         await factory.InDbAsync(db => db.Settings.Where(s => s.Key.StartsWith("backup.")).ExecuteDeleteAsync());
+        await factory.InDbAsync(db => db.OutgoingEmails.ExecuteDeleteAsync());
+        factory.Disks.Spaces.Clear();
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -197,6 +215,193 @@ public class BackupTests(BackupApiFactory factory) : IClassFixture<BackupApiFact
         await RunAsync();
         Assert.Null((await admin.GetApiAsync<BackupsResponse>(Backups))!.LastFailure);
         Assert.False(await ServiceAsync(s => worker.IsDueAsync(s, DateTime.UtcNow, default)));
+    }
+
+    private Task<List<OutgoingEmail>> MailsToAsync(Guid id) =>
+        factory.InDbAsync(db => db.OutgoingEmails.AsNoTracking().Where(e => e.RecipientId == id).OrderBy(e => e.Id).ToListAsync());
+
+    private Task SetGoodAsync(DateTime at) => factory.InDbAsync(async db =>
+    {
+        await db.Settings.Where(s => s.Key == BackupService.LastGoodSetting)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Value, $"{{\"at\":\"{at:O}\"}}"));
+        return 0;
+    });
+
+    [Fact]
+    public async Task Administrators_Are_Emailed_Once_A_Day_While_Copies_Fail()
+    {
+        var (_, admin) = await factory.CreateAdminAsync();
+        var (_, person) = await factory.CreateUserAsync();
+        var (_, quiet) = await factory.CreateAdminAsync();
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == quiet.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailNotifications, false)));
+        System.IO.Directory.CreateDirectory(factory.BackupPath);
+        var files = Path.Combine(factory.BackupPath, "files");
+        await File.WriteAllTextAsync(files, "not a folder");
+
+        await Assert.ThrowsAsync<BackupException>(RunAsync);
+        await Assert.ThrowsAsync<BackupException>(RunAsync);
+        var mail = Assert.Single(await MailsToAsync(admin.Id));
+        Assert.Equal("Copia de siguranță Taskel nu a reușit", mail.Subject);
+        Assert.Contains("Încă nu există nicio copie bună.", mail.Body);
+        // What the system said names the folder, and stays in the interface.
+        Assert.DoesNotContain(factory.BackupPath, mail.Body + mail.HtmlBody);
+        Assert.Empty(await MailsToAsync(person.Id));
+        Assert.Empty(await MailsToAsync(quiet.Id));
+
+        await factory.InDbAsync(db => db.Settings.Where(s => s.Key == BackupNotifier.FailureMailedSetting)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Value, $"{{\"at\":\"{DateTime.UtcNow.AddHours(-25):O}\"}}")));
+        await Assert.ThrowsAsync<BackupException>(RunAsync);
+        Assert.Equal(2, (await MailsToAsync(admin.Id)).Count);
+
+        // After a good one, the next failure is news again.
+        File.Delete(files);
+        await RunAsync();
+        System.IO.Directory.Delete(files, recursive: true);
+        await File.WriteAllTextAsync(files, "not a folder");
+        await Assert.ThrowsAsync<BackupException>(RunAsync);
+        Assert.Contains("Ultima copie bună este din", (await MailsToAsync(admin.Id))[2].Body);
+    }
+
+    [Fact]
+    public async Task Administrators_Are_Warned_When_The_Last_Good_Copy_Is_Old()
+    {
+        var (person, _) = await factory.CreateUserAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync($"{Backups}/warnings")).StatusCode);
+        var (admin, _) = await factory.CreateAdminAsync();
+        async Task<BackupWarnings> WarningsAsync() => (await admin.GetApiAsync<BackupWarnings>($"{Backups}/warnings"))!;
+        Assert.False((await WarningsAsync()).Stale);
+
+        var copy = (await RunAsync())!;
+        await SetGoodAsync(DateTime.UtcNow.AddHours(-47));
+        Assert.False((await WarningsAsync()).Stale);
+        await SetGoodAsync(DateTime.UtcNow.AddHours(-49));
+        Assert.True((await WarningsAsync()).Stale);
+
+        // After a restore the database knows only of an older copy; the folder knows better.
+        var worker = ActivatorUtilities.CreateInstance<BackupWorker>(factory.Services);
+        Assert.False(await ServiceAsync(s => worker.IsDueAsync(s, copy.At, default)));
+        var known = await WarningsAsync();
+        Assert.False(known.Stale);
+        Assert.Equal(copy.At, known.LastGoodAt!.Value, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task A_Disk_Almost_Full_Is_Told_Once_A_Week()
+    {
+        const long gb = 1L << 30;
+        var (client, admin) = await factory.CreateAdminAsync();
+        Task CheckAsync(DateTime at) => ServiceAsync(async s => { await s.CheckDisksAsync(at); return 0; });
+        async Task<string[]> LowAsync() =>
+            [.. (await client.GetApiAsync<BackupWarnings>($"{Backups}/warnings"))!.LowDisks.Select(d => d.Kind)];
+        var now = DateTime.UtcNow;
+        var disks = factory.Disks.Spaces;
+
+        // A tenth of a large disk is plenty, and so is a small part of nothing.
+        disks[factory.AttachmentsPath] = new DiskSpace(30 * gb, 1000 * gb);
+        disks[factory.BackupPath] = new DiskSpace(11 * gb, 100 * gb);
+        await CheckAsync(now);
+        Assert.Empty(await LowAsync());
+        Assert.Equal(2, (await client.GetApiAsync<BackupsResponse>(Backups))!.Disks.Count);
+        Assert.Empty(await MailsToAsync(admin.Id));
+
+        disks[factory.BackupPath] = new DiskSpace(9 * gb + gb / 2, 100 * gb);
+        await CheckAsync(now);
+        await CheckAsync(now);
+        Assert.Equal([DiskState.Backups], await LowAsync());
+        Assert.Contains("Pe discul cu copiile de siguranță mai sunt liberi 9,5 GB din 100 GB.", Assert.Single(await MailsToAsync(admin.Id)).Body);
+
+        // One that does not answer for a while is not news when it is back.
+        disks.Remove(factory.BackupPath);
+        await CheckAsync(now);
+        Assert.Equal([DiskState.Backups], await LowAsync());
+        disks[factory.BackupPath] = new DiskSpace(5 * gb, 100 * gb);
+        await CheckAsync(now);
+        Assert.Single(await MailsToAsync(admin.Id));
+        await CheckAsync(now.AddDays(8));
+        Assert.Equal(2, (await MailsToAsync(admin.Id)).Count);
+
+        // On one disk, told once.
+        disks[factory.AttachmentsPath] = disks[factory.BackupPath] = new DiskSpace(gb, 100 * gb);
+        await CheckAsync(now);
+        Assert.Equal([DiskState.Both], await LowAsync());
+    }
+
+    [Fact]
+    public void The_Space_Of_A_Folder_Not_Made_Yet_Is_That_Of_Its_Disk()
+    {
+        var space = new DiskReader().Read(Path.Combine(Path.GetTempPath(), "taskel-not-there", "deeper"))!;
+        Assert.InRange(space.FreeBytes, 0, space.TotalBytes);
+        Assert.True(space.TotalBytes > 0);
+    }
+
+    [Fact]
+    public async Task The_Restore_Script_Puts_A_Copy_Back_And_Keeps_The_Database_It_Replaces()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        const string target = "taskel_test_restore_script";
+        async Task<List<string>> DatabasesAsync()
+        {
+            await using var db = new NpgsqlConnection(factory.Connection);
+            await db.OpenAsync();
+            await using var command = new NpgsqlCommand($"SELECT datname FROM pg_database WHERE datname LIKE '{target}%' ORDER BY 1", db);
+            await using var reader = await command.ExecuteReaderAsync();
+            var names = new List<string>();
+            while (await reader.ReadAsync()) names.Add(reader.GetString(0));
+            return names;
+        }
+        async Task DropAsync()
+        {
+            foreach (var name in await DatabasesAsync()) await SqlAsync(factory.Connection, $"DROP DATABASE \"{name}\"");
+        }
+
+        var (client, user) = await factory.CreateUserAsync();
+        var (_, file) = await TaskWithFileAsync(client, "de restaurat");
+        var stored = await StoredNameAsync(file.Id);
+        var copy = (await RunAsync())!;
+        var attachments = System.IO.Directory.CreateTempSubdirectory("taskel-restore-").FullName;
+        var script = Path.Combine(AppContext.BaseDirectory, "../../../../../../scripts/restore/taskel-restore.sh");
+        async Task<(int Code, string Output)> RestoreAsync()
+        {
+            var start = new ProcessStartInfo("bash") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var owner = new NpgsqlConnectionStringBuilder(factory.Connection).Username!;
+            foreach (var argument in new[] { script, "--yes", "--service", "", "--database", target, "--owner", owner, "--attachments", attachments,
+                         Path.Combine(factory.BackupPath, copy.Name) }) start.ArgumentList.Add(argument);
+            foreach (var (name, value) in PostgresTools.ConnectionVariables(factory.Connection)) start.Environment[name] = value;
+            if (Environment.GetEnvironmentVariable("Backup__PostgresBin") is { } bin)
+                start.Environment["PATH"] = bin + ":" + Environment.GetEnvironmentVariable("PATH");
+            using var process = Process.Start(start)!;
+            var errors = process.StandardError.ReadToEndAsync();
+            var output = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            return (process.ExitCode, output + await errors);
+        }
+
+        await DropAsync();
+        try
+        {
+            var connection = new NpgsqlConnectionStringBuilder(factory.Connection) { Database = target, Pooling = false }.ConnectionString;
+            await SqlAsync(factory.Connection, $"CREATE DATABASE {target}");
+            await SqlAsync(connection, "CREATE TABLE before_restore (id int)");
+            var (code, output) = await RestoreAsync();
+            Assert.True(code == 0, output);
+            Assert.Equal(user.Email, await SqlAsync(connection, $"""SELECT "Email" FROM users WHERE "Id" = '{user.Id}'"""));
+            Assert.Equal("de restaurat", await File.ReadAllTextAsync(Path.Combine(attachments, stored)));
+            var kept = Assert.Single(await DatabasesAsync(), d => d.Contains("_inainte_"));
+            Assert.Equal(0L, await SqlAsync(new NpgsqlConnectionStringBuilder(connection) { Database = kept }.ConnectionString, "SELECT count(*) FROM before_restore"));
+
+            // A copy that is not whole changes nothing.
+            var databases = await DatabasesAsync();
+            File.Delete(BackedUp(stored));
+            (code, output) = await RestoreAsync();
+            Assert.Equal(1, code);
+            Assert.Contains(stored, output);
+            Assert.Equal(databases, await DatabasesAsync());
+        }
+        finally
+        {
+            await DropAsync();
+            System.IO.Directory.Delete(attachments, recursive: true);
+        }
     }
 
     [Fact]

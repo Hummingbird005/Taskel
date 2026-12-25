@@ -218,17 +218,20 @@ icacls D:\Backup\Taskel /inheritance:r /grant "Administrators:(OI)(CI)F" "SYSTEM
   <li>Pentru un folder din rețea (<code>\\server\backup\taskel</code>), dați drepturi contului de calculator al serverului (<code>DOMENIU\SERVER$</code>): cu el se conectează grupul de aplicații în rețea.</li>
   <li><code>web.config</code> <b>nu</b> intră în aceste copii; salvați-l separat, la fel și folderul din <code>DataProtection__KeysPath</code>, dacă îl folosiți.</li>
 </ul>
-<p>Restaurarea înlocuiește toate datele din Taskel cu cele din copie:</p>
-<pre><code>$pg    = "C:\Program Files\PostgreSQL\17\bin"
-$copie = "D:\Backup\Taskel\taskel-2026-12-25_02-00-04"
-Stop-WebAppPool Taskel
-&amp; "$pg\dropdb.exe" -U postgres -h localhost taskel
-&amp; "$pg\createdb.exe" -U postgres -h localhost -O taskel taskel
-&amp; "$pg\pg_restore.exe" -U postgres -h localhost -d taskel "$copie\database.dump"
-Get-Content "$copie\files.txt" | ForEach-Object {
-  Copy-Item "$copie\..\files\$_" C:\TaskelData\attachments
-}
-Start-WebAppPool Taskel</code></pre>
+<h4>Restaurarea</h4>
+<p>Restaurarea înlocuiește datele din Taskel cu cele dintr-o copie. În PowerShell, ca administrator, din folderul <code>C:\src\Taskel</code>:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File scripts\restore\taskel-restore.ps1 `
+  D:\Backup\Taskel\taskel-2026-12-25_02-00-04</code></pre>
+<ol class="steps">
+  <li>Scriptul verifică dacă toată copia este bună, cere parola contului <code>postgres</code> și apoi să scrieți <code>DA</code>.</li>
+  <li>Restaurează datele într-o bază nouă, oprește grupul de aplicații, copiază fișierele care lipsesc, schimbă bazele între ele și pornește Taskel.</li>
+  <li>Conectați-vă și verificați datele. Baza de dinainte rămâne pe server, cu numele <code>taskel_inainte_…</code>; la sfârșit, scriptul arată comanda cu care o puteți șterge.</li>
+</ol>
+<ul>
+  <li>Dacă ceva nu merge, datele rămân cum erau, iar Taskel pornește din nou.</li>
+  <li>Pentru alte nume sau foldere decât cele din ghid: <code>Get-Help .\scripts\restore\taskel-restore.ps1 -Full</code>.</li>
+  <li>Încercați restaurarea pe un server de probă înainte să aveți nevoie de ea.</li>
+</ul>
 
 <h2>Dezvoltare offline pe Windows</h2>
 <p>Pentru un calculator de dezvoltare fără internet: instalați .NET 10 SDK, Node.js 22, PostgreSQL și Git din kiturile din capitolul 2, apoi copiați clona <code>C:\src\Taskel</code>.</p>

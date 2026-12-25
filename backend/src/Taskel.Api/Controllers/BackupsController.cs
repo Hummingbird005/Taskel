@@ -13,10 +13,11 @@ namespace Taskel.Api.Controllers;
 /// <param name="Running">One is being made now.</param>
 /// <param name="NextAt">When the next daily one is due; null when none are made.</param>
 /// <param name="LastFailure">The last failure, if no copy was made since.</param>
+/// <param name="Disks">How much space is left, as last looked at; empty right after the server started.</param>
 /// <param name="Copies">Newest first.</param>
 public record BackupsResponse(
     string? Folder, string? Problem, bool Running, BackupPlan Plan, BackupPlan DefaultPlan, DateTime? NextAt,
-    BackupFailure? LastFailure, IReadOnlyList<BackupCopy> Copies);
+    BackupFailure? LastFailure, IReadOnlyList<DiskState> Disks, IReadOnlyList<BackupCopy> Copies);
 
 public record UpdateBackupPlanRequest(
     [Required] string Time,
@@ -44,8 +45,12 @@ public class BackupsController(BackupService backups, BackupWorker worker, Taske
         var copies = await backups.ListAsync(ct);
         return Ok(new BackupsResponse(backups.Folder, problem ?? (copies is null ? BackupProblems.Folder : null), running, plan,
             BackupPlan.Default, backups.Folder is null ? null : plan.NextRun(DateTime.UtcNow),
-            await backups.LastFailureAsync(ct), copies ?? []));
+            await backups.LastFailureAsync(ct), await backups.DisksAsync(DateTime.UtcNow, ct), copies ?? []));
     }
+
+    /// <summary>What needs attention. Does not ask the folder, so it answers at once: the interface asks on every page.</summary>
+    [HttpGet("warnings")]
+    public Task<BackupWarnings> Warnings(CancellationToken ct) => backups.WarningsAsync(DateTime.UtcNow, ct);
 
     /// <summary>When copies are made and how many are kept. Those too many are deleted after the next copy.</summary>
     [HttpPut("plan")]

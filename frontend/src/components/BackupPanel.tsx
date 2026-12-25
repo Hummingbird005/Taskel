@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { adminApi, type BackupPlan, type BackupProblem, type Backups } from '../api/admin'
 import { ApiError } from '../api/client'
 import { formatDateTime } from '../lib/dates'
+import { DISK_NAMES } from '../lib/disks'
 import { countLabel, formatBytes } from '../lib/text'
 import Button from './ui/Button'
 import DataTable from './ui/DataTable'
@@ -225,6 +226,13 @@ export default function BackupPanel({ onSessionExpired }: { onSessionExpired: ()
                 </p>
               </>
             )}
+            {backups.disks.map((disk) => (
+              <p key={disk.kind} className={disk.isLow ? 'sync-blocked' : 'muted'}>
+                {disk.isLow ? 'Se termină spațiul pe ' : 'Spațiu liber pe '}
+                {DISK_NAMES[disk.kind]}: {disk.isLow && 'mai sunt liberi '}
+                {formatBytes(disk.freeBytes)} din {formatBytes(disk.totalBytes)}.
+              </p>
+            ))}
             <div className="settings-actions">
               <Button onClick={start} loading={starting || running} disabled={starting || running}>
                 Fă o copie acum
