@@ -32,17 +32,13 @@ public class DemoDataTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         Assert.Contains("taskel_test_demo", ConnectionString);
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TaskelDbContext>();
-        await db.Database.EnsureDeletedAsync();
-        await db.Database.MigrateAsync();
+        await TestDatabase.RecreateAsync(ConnectionString);
     }
 
     public async Task DisposeAsync()
     {
-        using (var scope = _factory.Services.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<TaskelDbContext>().Database.EnsureDeletedAsync();
         await _factory.DisposeAsync();
+        await TestDatabase.DropAsync(ConnectionString);
     }
 
     private async Task<bool> SeedAsync()
