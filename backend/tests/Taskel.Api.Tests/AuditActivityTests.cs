@@ -120,13 +120,21 @@ public class AuditActivityTests(AuditActivityApiFactory factory) : IClassFixture
 
     // ---- Projects ----
 
+    /// <summary>An administrator with the Proiecte role, which being one does not bring.</summary>
+    private async Task<(HttpClient Client, UserResponse User)> ProjectAdminAsync()
+    {
+        var admin = await factory.CreateAdminAsync();
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == admin.User.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.CanManageProjects, true)));
+        return admin;
+    }
+
     [Fact]
     public async Task A_Projects_Life_Is_Recorded_Without_Its_Description()
     {
-        var (admin, adminUser) = await factory.CreateAdminAsync();
+        var (admin, adminUser) = await ProjectAdminAsync();
         var (_, ana) = await PersonAsync();
         var (_, dan) = await PersonAsync();
-        var group = (await (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("G"), [dan.Id]))).Content.ReadApiAsync<GroupDetail>())!;
+        var group = (await (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("G"), [dan.Id]))).Content.ReadApiAsync<GroupDetail>())!;
         var name = Unique("Lansare");
 
         var log = await RecordedAsync(async () =>
@@ -167,7 +175,7 @@ public class AuditActivityTests(AuditActivityApiFactory factory) : IClassFixture
     [Fact]
     public async Task Replacing_A_Member_Is_One_Entry()
     {
-        var (admin, _) = await factory.CreateAdminAsync();
+        var (admin, _) = await ProjectAdminAsync();
         var (_, ana) = await PersonAsync();
         var (_, dan) = await PersonAsync();
         var project = await ProjectAsync(admin, ProjectForm(Unique("P"), members: [ana.Id]));
@@ -191,10 +199,10 @@ public class AuditActivityTests(AuditActivityApiFactory factory) : IClassFixture
 
         var log = await RecordedAsync(async () =>
         {
-            var group = (await (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(name, [ana.Id]))).Content.ReadApiAsync<GroupDetail>())!;
-            (await admin.PutApiAsync($"/api/groups/{group.Id}", new SaveGroupRequest(name, [ana.Id]))).EnsureSuccessStatusCode();
-            (await admin.PutApiAsync($"/api/groups/{group.Id}", new SaveGroupRequest(name + "2", [dan.Id]))).EnsureSuccessStatusCode();
-            (await admin.DeleteAsync($"/api/groups/{group.Id}")).EnsureSuccessStatusCode();
+            var group = (await (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(name, [ana.Id]))).Content.ReadApiAsync<GroupDetail>())!;
+            (await admin.PutApiAsync($"/api/admin/groups/{group.Id}", new SaveGroupRequest(name, [ana.Id]))).EnsureSuccessStatusCode();
+            (await admin.PutApiAsync($"/api/admin/groups/{group.Id}", new SaveGroupRequest(name + "2", [dan.Id]))).EnsureSuccessStatusCode();
+            (await admin.DeleteAsync($"/api/admin/groups/{group.Id}")).EnsureSuccessStatusCode();
         });
 
         Assert.Equal([AuditActions.GroupCreated, AuditActions.GroupUpdated, AuditActions.GroupDeleted], log.Select(e => e.Action));
@@ -207,9 +215,9 @@ public class AuditActivityTests(AuditActivityApiFactory factory) : IClassFixture
     [Fact]
     public async Task Whoever_Leaves_Is_Recorded_As_Out_Of_Their_Groups_And_Projects()
     {
-        var (admin, adminUser) = await factory.CreateAdminAsync();
+        var (admin, adminUser) = await ProjectAdminAsync();
         var (_, ana) = await PersonAsync(department: "Vânzări");
-        (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("G"), [ana.Id]))).EnsureSuccessStatusCode();
+        (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("G"), [ana.Id]))).EnsureSuccessStatusCode();
         var led = await ProjectAsync(admin, ProjectForm(Unique("P"), lead: ana.Id));
         var member = await ProjectAsync(admin, ProjectForm(Unique("P"), members: [ana.Id]));
 
@@ -248,8 +256,8 @@ public class AuditActivityTests(AuditActivityApiFactory factory) : IClassFixture
 
         var log = await RecordedAsync(async () =>
         {
-            (await admin.PostApiAsync("/api/team/reassign", new ReassignRequest([held[0].Id, held[1].Id], stayingUser.Id, "Nota-secreta"))).EnsureSuccessStatusCode();
-            (await admin.PostApiAsync("/api/team/reassign/creator", new CreatorRequest([given.Id], stayingUser.Id, null))).EnsureSuccessStatusCode();
+            (await admin.PostApiAsync("/api/admin/reassign", new ReassignRequest([held[0].Id, held[1].Id], stayingUser.Id, "Nota-secreta"))).EnsureSuccessStatusCode();
+            (await admin.PostApiAsync("/api/admin/reassign/creator", new CreatorRequest([given.Id], stayingUser.Id, null))).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NoContent, (await staying.DeleteAsync($"/api/tasks/{held[0].Id}")).StatusCode);
         });
 

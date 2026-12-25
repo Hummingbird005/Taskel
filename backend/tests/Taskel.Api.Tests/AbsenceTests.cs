@@ -348,7 +348,7 @@ public class AbsenceTests(TaskelApiFactory factory)
         var own = await OkAsync<TaskResponse>(ana.Client.PostApiAsync("/api/tasks", new CreateTaskRequest("Al meu", null)), HttpStatusCode.Created);
         Assert.Null(own.Assignee);
         Assert.Empty(own.Forwards);
-        var group = await OkAsync<GroupDetail>(admin.Client.PostApiAsync("/api/groups", new SaveGroupRequest($"G {Guid.NewGuid():N}"[..20], [ana.Id])));
+        var group = await OkAsync<GroupDetail>(admin.Client.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"G {Guid.NewGuid():N}"[..20], [ana.Id])));
         var task = await OkAsync<TaskResponse>(admin.Client.PostApiAsync("/api/tasks", new CreateTaskRequest("Grup", null, GroupId: group.Id)), HttpStatusCode.Created);
         Assert.Null(task.Assignee);
         // Taking a group's task is her own choice.
@@ -504,23 +504,23 @@ public class AbsenceTests(TaskelApiFactory factory)
     }
 
     [Fact]
-    public async Task Only_Their_Manager_Or_An_Administrator_Can_Set_It()
+    public async Task Only_Their_Manager_Can_Set_It()
     {
         var department = $"Dept {Guid.NewGuid():N}"[..20];
         var (boss, other, admin) = (await PersonAsync(UserRole.Manager, department), await PersonAsync(UserRole.Manager, "Altul"), await PersonAsync(UserRole.Admin));
         var (ana, colleague) = (await PersonAsync(department: department), await PersonAsync(department: department));
         var request = new SaveAbsenceRequest(Today, Today, null);
-        foreach (var person in new[] { other, colleague })
+        foreach (var person in new[] { other, colleague, admin })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.GetAsync(Of(ana))).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.PutApiAsync(Of(ana), request)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await person.Client.DeleteAsync(Of(ana))).StatusCode);
         }
         Assert.Null((await MineAsync(ana)).From);
-        await OkAsync<AbsenceResponse>(admin.Client.PutApiAsync(Of(ana), request));
+        await OkAsync<AbsenceResponse>(boss.Client.PutApiAsync(Of(ana), request));
         var wrong = await boss.Client.PutApiAsync(Of(ana), new SaveAbsenceRequest(Today, Today, ana.Id));
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.Client.PutApiAsync($"/api/team/members/{Guid.NewGuid()}/absence", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await boss.Client.PutApiAsync($"/api/team/members/{Guid.NewGuid()}/absence", request)).StatusCode);
     }
 
     [Fact]

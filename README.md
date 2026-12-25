@@ -226,7 +226,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | DELETE | `/api/absence/summary` | ✓  | The summary on return was read: do not show it again |
 | GET    | `/api/absence/handover` | ✓ | Your open tasks, and which can go to your substitute |
 | POST   | `/api/absence/handover` | ✓ | Give the chosen tasks (`taskIds`) to your substitute now |
-| GET    | `/api/team/members/{id}/absence` | ✓ | The leave of someone in your department (managers, administrators) |
+| GET    | `/api/team/members/{id}/absence` | ✓ | The leave of someone in your department (managers) |
 | PUT    | `/api/team/members/{id}/absence` | ✓ | Set or change it for them                |
 | DELETE | `/api/team/members/{id}/absence` | ✓ | End it for them                          |
 | PUT    | `/api/absence`       | ✓    | Set or change your leave and your substitute  |
@@ -248,6 +248,12 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/admin/users/{id}` | admin | Set an account's role and department      |
 | POST   | `/api/admin/users/{id}/leave` | admin | The person left the organization: no more sign-in, tasks left to the manager |
 | POST   | `/api/admin/users/{id}/reactivate` | admin | Brings back someone who left              |
+| GET    | `/api/admin/groups`  | admin | Every group; `/{id}`, `/candidates`, `POST`, `PUT` and `DELETE` as for `/api/groups`, for all application groups and with anyone in them |
+| GET    | `/api/admin/projects` | admin | Every project: who leads it, its period, how many people; not its tasks |
+| PUT    | `/api/admin/projects/{id}/lead` | admin | Give a project another lead (`leadId`); the one until now stays a member |
+| GET    | `/api/admin/reassign/departments` | admin | The departments where tasks wait in **De realocat**, how many, and whether a manager sees them |
+| GET, POST | `/api/admin/reassign`, `/reassign/creators`, `/reassign/creator` | admin | The same lists and actions as under `/api/team/reassign`, for the `department` named (none: people who had no department), to anyone |
+| GET    | `/api/admin/reassign/tasks/{taskId}/attachments/{fileId}` | admin | Download a file of a task, while it waits |
 | GET    | `/api/attachments/limits` | ✓ | Largest file accepted and files per task     |
 | POST   | `/api/tasks/{id}/attachments` | ✓ | Attach a file (multipart/form-data, part `file`) |
 | GET    | `/api/tasks/{id}/attachments/{fileId}` | ✓ | Download a file; with `?view=true`, show a PDF or a picture |
@@ -569,13 +575,14 @@ dates, and its people: members by name and groups (application, Active Directory
 are in the project as long as they are in the group). It is **Activ** or **Încheiat**.
 
 - **Who creates them.** People with the **Proiecte** role, given on the **Utilizatori** screen on top of any other
-  role (`canManageProjects` on `PUT /api/admin/users/{id}`); managers and administrators have it anyway. `GET
+  role (`canManageProjects` on `PUT /api/admin/users/{id}`); managers have it anyway. `GET
   /api/auth/me` returns it as `canCreateProjects`.
 - **Who sees them.** Everyone sees the projects they lead, created or are in; a manager also those with people of
-  their department; administrators all of them.
-- **Who changes them.** The lead, whoever created them (while they keep the role) and administrators: their people,
-  closing and reopening, deleting.
-- **Leaving.** Someone who leaves the organization leaves their projects; a project they led waits for a new lead.
+  their department. Administrators find them all, without their tasks, in **Administrare → Proiecte**.
+- **Who changes them.** The lead, whoever created them (while they keep the role): their people,
+  closing and reopening, deleting. Administrators can only give a project another lead.
+- **Leaving.** Someone who leaves the organization leaves their projects; a project they led waits for a new lead,
+  whom an administrator chooses.
 
 ### Tasks in projects
 
@@ -615,7 +622,7 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
 - **Echipă → Proiecte** (`GET /api/team/projects`): the active projects the department's people are in (and those the
   caller leads, created or is in), at risk first. For each: open, overdue, due in 7 days and completed tasks, progress
   (completed out of all), days to the end date, the three nearest due dates and each person's open and overdue tasks.
-  Its people, its creator and administrators see the whole project; a manager who is not in it, only the tasks of their
+  Its people and its creator see the whole project; a manager who is not in it, only the tasks of their
   department (`department` says which).
 - **At risk** (`Services/ProjectRisks`). *High*: the end date passed with tasks open; 3 or more tasks overdue, or a
   quarter of the open ones; or the end within 7 days with half of the tasks or more still open. *Watch*: any task
@@ -689,8 +696,8 @@ A task can be given to a group instead of a person: `groupId` in place of `assig
 
 There are two kinds of groups, offered together in the assignee picker:
 
-- **Application groups** are made on the **Grupuri** screen. Administrators manage all of them. Managers
-  create their own, with people from their department, and manage only those. Deleting a group returns its
+- **Application groups** are made by managers on the **Grupuri** screen, with people from their department; each
+  manages only their own. Administrators manage all of them, with anyone, in **Administrare → Grupuri**. Deleting a group returns its
   untaken tasks to the people who created them.
 - **Active Directory groups** appear by themselves: at each domain sign-in Taskel reads the user's `memberOf`
   and updates their memberships. They cannot be edited in Taskel. See the limits under
@@ -754,7 +761,7 @@ which completed, handed over or received meanwhile. It stays until the person pr
 ![The summary on return: two open tasks and a completed one, each with who has it and how it got there](docs/screenshots/absence-summary.png)
 
 **Managers** see leave in the team calendar, as hatched days, with the period and the substitute on a person's own
-calendar. There they can also set, change or end the leave of someone in their department (administrators: anyone's), as
+calendar. There they can also set, change or end the leave of someone in their department, as
 when they are ill. The person and the substitute are told by email, and the audit log records it. The person's open
 tasks stay with them until the manager reassigns them (**Realocă task-uri**, next to the leave; see *Task-urile echipei*).
 
@@ -829,7 +836,7 @@ count; only the number is returned, never the tasks. The period can cover at mos
   every person. Selecting a cell lists that person's tasks for the day.
 - One person: a calendar with their tasks named on each day.
 
-It is drawn from `GET /api/team/calendar?from=…&to=…` (at most 92 days; managers and administrators, with the
+It is drawn from `GET /api/team/calendar?from=…&to=…` (at most 92 days; managers, with the
 same department rules as the workload screen), which returns each person's open tasks that have a due date and
 touch the period, plus how many open tasks have no date and so cannot be placed. Completed tasks are not shown.
 
@@ -837,11 +844,15 @@ touch the period, plus how many open tasks have no date and so cannot be placed.
 
 Every account has a **role** and, optionally, a **department**.
 
-| Role      | Can do, on top of the role before it                                                    |
+| Role      | Can do                                                                                  |
 |-----------|-----------------------------------------------------------------------------------------|
 | `user`    | Work with their own tasks and the tasks assigned to them                                |
-| `manager` | Open **Echipă** (Team): the workload of the people who share their department           |
-| `admin`   | Open **Utilizatori** (Users) to set roles and departments, and look at any department   |
+| `manager` | The same, and **Echipă**, **Task-urile echipei** and **Grupuri**: the people who share their department |
+
+**Administrators** have, whatever their role, a page of their own: **Administrare** (`/admin.html`), with accounts,
+groups, projects, tasks to reassign, settings and the audit log. In Taskel they see and do only what their role allows:
+one who is an ordinary user has no **Echipă**, and does not see other people's tasks or projects. The server enforces
+it: everything an administrator can do in addition is under `/api/admin`.
 
 **Team workload** (`GET /api/team`) lists each person in the department with their open tasks, overdue tasks,
 tasks due today and in the next 7 days, open high-priority tasks, and tasks completed in the last 7 and 30 days,
@@ -861,11 +872,12 @@ screen, which asks first, or at a sign-in through Active Directory or Keycloak),
 
 - they no longer see any task they had, completed ones included, and are no longer emailed about them;
 - the open tasks they held wait in the old department's **Echipă → De realocat** list, and its managers (the
-  administrators, when it has none) are emailed;
+  administrators, when it has none) are emailed. Administrators have the lists of every department in
+  **Administrare → De realocat**;
 - they leave the groups made in Taskel (directory groups follow the directory).
 
 The manager gives the tasks to someone in the department, one or several at a time, with an optional message
-(`POST /api/team/reassign`; administrators may give them to anyone), or puts those taken from a group back in the
+(`POST /api/team/reassign`; administrators, on their page, to anyone), or puts those taken from a group back in the
 group (**Înapoi în grup**). A task that was the person's own becomes the new holder's entirely: they are its creator
 too, and so of the copies distributed from it. The task's history records who gave it, from whom and to whom, and
 the new holder (or the group) is emailed. The task keeps a **Preluat de la …** mark with the person's name (see
@@ -882,28 +894,28 @@ move: the open tasks simply go with the person.
 deactivates an account: it can no longer sign in (password, Active Directory or Keycloak), its API tokens are
 revoked and an open session ends at its next request. The person is no longer offered when choosing people and
 is shown as "(plecat)" in tasks and history. As for a move, they lose every task they had and leave every group;
-their open tasks wait in their department's **De realocat** list (that of the administrators, under **Echipă**, when
+their open tasks wait in their department's **De realocat** list (only the administrators' when
 they had no department), and the managers are emailed. **Reactivează** brings them back with a fresh start.
 
 **The department's archive** (**Echipă → Arhivă**, `GET /api/team/archive`) lists everything completed in the
 department, newest first, 50 at a time (`next`, passed back as `before`), also by people who have moved to another
 department. `person` keeps one person's tasks, `search` looks in the title and the message. `GET /api/team/archive/people`
 lists the department's people and those who completed tasks in it and moved, with the department they are in now.
-Managers see their own department; administrators any (`department`). The archive is kept without a time limit.
+Managers see their own department. The archive is kept without a time limit.
 
-**Task-urile echipei** (`GET /api/team/tasks`, optional `department` for administrators) lists every task the
+**Task-urile echipei** (`GET /api/team/tasks`) lists every task the
 department's people answer for: the open ones and those completed in the last two weeks. The interface groups them
 by day (overdue, each day with tasks, no due date, recently completed) with a filter by person. A manager can **move** such a task
 to another day, another level within its day, or both (`PUT /api/team/tasks/{taskId}/schedule` with `dueDate` and
 `priorityLevel`, each `null` for none, and a `reason`, which is required). A taken level pushes the person's other
 tasks on that day down (`409` when that would go past 20). Nothing else about the task changes. The move is refused
 before the task's start date (`400`) and on a completed task (`409`), and is allowed only within the manager's own
-department (administrators: any). The person responsible is emailed ("Task replanificat") with what changed and
+department. The person responsible is emailed ("Task replanificat") with what changed and
 the reason, and the same is kept in the task's history.
 
 A manager can also **reassign** open tasks people hold to a colleague of the department, whether or not anyone is on
 leave (`POST /api/team/tasks/reassign`): one from the opened task, or several of one person's with **Realocă task-uri**,
-here or on their calendar. Administrators can give any task to anyone. The creator stays the same, so a task the person
+here or on their calendar. The creator stays the same, so a task the person
 created is under their **Delegate**; tasks others gave them they no longer see. The step, with the message if any, is in
 the task's history, the task is marked **Preluat de la …** (`takenOver.how` is `byManager`), each of the two people gets
 one email, and the audit log records it. A colleague on leave is replaced by their substitute, as everywhere. All or

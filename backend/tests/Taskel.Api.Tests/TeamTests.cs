@@ -129,7 +129,6 @@ public class TeamTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/team/members/{Guid.NewGuid()}/tasks")).StatusCode);
 
         var team = (await TeamAsync(manager))!;
-        Assert.Equal([mine], team.Departments);
         Assert.DoesNotContain(team.Members, m => m.User.Id == outsider.Id);
     }
 
@@ -142,22 +141,6 @@ public class TeamTests(TaskelApiFactory factory)
 
         Assert.Null(team.Department);
         Assert.Empty(team.Members);
-        Assert.Empty(team.Departments);
-    }
-
-    [Fact]
-    public async Task Administrator_Can_Look_At_Any_Department()
-    {
-        var department = NewDepartment();
-        var (admin, _) = await CreateAsync(UserRole.Admin, null);
-        var (ana, anaUser) = await CreateAsync(UserRole.User, department);
-        await CreateAsync(ana, "Task");
-
-        var team = (await TeamAsync(admin, $"&department={Uri.EscapeDataString(department)}"))!;
-
-        Assert.Equal(anaUser.Id, Assert.Single(team.Members).User.Id);
-        Assert.Contains(department, team.Departments);
-        Assert.Single((await admin.GetApiAsync<List<TaskResponse>>($"/api/team/members/{anaUser.Id}/tasks"))!);
     }
 
     [Fact]

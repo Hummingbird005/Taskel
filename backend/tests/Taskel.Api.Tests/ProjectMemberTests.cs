@@ -83,7 +83,7 @@ public class ProjectMemberTests(TaskelApiFactory factory)
         var (manager, _) = await CreateAsync(UserRole.Manager, sales);
         var (dan, danUser) = await CreateAsync(UserRole.User, sales);
         var (admin, _) = await CreateAsync(UserRole.Admin, null);
-        var groupResponse = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [danUser.Id]));
+        var groupResponse = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [danUser.Id]));
         var group = (await groupResponse.Content.ReadApiAsync<GroupDetail>())!;
         var project = await ProjectAsync(manager, [], [group.Id]);
         var task = await CreateTaskAsync(manager, "Prezentare", project.Id, danUser.Id);

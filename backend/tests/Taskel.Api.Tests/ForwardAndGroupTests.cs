@@ -41,7 +41,7 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
     private async Task<GroupDetail> CreateGroupAsync(params Guid[] memberIds)
     {
         var (admin, _) = await CreateAdminAsync();
-        var response = await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("Echipa"), [.. memberIds]));
+        var response = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("Echipa"), [.. memberIds]));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadApiAsync<GroupDetail>())!;
     }
@@ -383,8 +383,8 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync($"/api/groups/{group.Id}")).StatusCode);
 
         var (admin, _) = await CreateAdminAsync();
-        Assert.True((await admin.GetApiAsync<GroupDetail>($"/api/groups/{group.Id}"))!.CanManage);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/groups/{group.Id}")).StatusCode);
+        Assert.True((await admin.GetApiAsync<GroupDetail>($"/api/admin/groups/{group.Id}"))!.CanManage);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/groups/{group.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/groups/{group.Id}")).StatusCode);
     }
 
@@ -395,13 +395,13 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
         var (bob, bobUser) = await factory.CreateUserAsync();
         var (carol, carolUser) = await factory.CreateUserAsync();
         var (alice, _) = await factory.CreateUserAsync();
-        var created = await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("Vechi"), [bobUser.Id]));
+        var created = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("Vechi"), [bobUser.Id]));
         var group = (await created.Content.ReadApiAsync<GroupDetail>())!;
         await CreateAsync(alice, "Comun", groupId: group.Id);
         Assert.Single(await ListAsync(bob));
 
         var newName = Unique("Nou");
-        var updated = await admin.PutApiAsync($"/api/groups/{group.Id}", new SaveGroupRequest(newName, [carolUser.Id]));
+        var updated = await admin.PutApiAsync($"/api/admin/groups/{group.Id}", new SaveGroupRequest(newName, [carolUser.Id]));
 
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var detail = (await updated.Content.ReadApiAsync<GroupDetail>())!;
@@ -416,19 +416,19 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
     {
         var (admin, _) = await CreateAdminAsync();
         var name = Unique("Unic");
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(name, []))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(name, []))).StatusCode);
 
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(name.ToUpperInvariant(), []))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostApiAsync("/api/groups", new SaveGroupRequest("", []))).StatusCode);
+            (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(name.ToUpperInvariant(), []))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest("", []))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(new string('g', 101), []))).StatusCode);
+            (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(new string('g', 101), []))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostApiAsync("/api/groups", new SaveGroupRequest("Rău\u0001", []))).StatusCode);
+            (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest("Rău\u0001", []))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("Fantome"), [Guid.NewGuid()]))).StatusCode);
+            (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("Fantome"), [Guid.NewGuid()]))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostAsJsonAsync("/api/groups", new { name = Unique("Extra"), memberIds = Array.Empty<Guid>(), kind = "directory" })).StatusCode);
+            (await admin.PostAsJsonAsync("/api/admin/groups", new { name = Unique("Extra"), memberIds = Array.Empty<Guid>(), kind = "directory" })).StatusCode);
     }
 
     [Fact]
@@ -437,11 +437,11 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
         var (admin, _) = await CreateAdminAsync();
         var (alice, _) = await factory.CreateUserAsync();
         var (bob, bobUser) = await factory.CreateUserAsync();
-        var created = await admin.PostApiAsync("/api/groups", new SaveGroupRequest(Unique("Scurt"), [bobUser.Id]));
+        var created = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(Unique("Scurt"), [bobUser.Id]));
         var group = (await created.Content.ReadApiAsync<GroupDetail>())!;
         var task = await CreateAsync(alice, "Rămas", groupId: group.Id);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/groups/{group.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/groups/{group.Id}")).StatusCode);
 
         Assert.Empty(await ListAsync(bob));
         var mine = Assert.Single(await ListAsync(alice), t => t.Id == task.Id);
@@ -517,12 +517,12 @@ public class ForwardAndGroupTests(TaskelApiFactory factory)
         var group = Assert.Single((await client.GetApiAsync<List<GroupListItem>>("/api/groups"))!, g => g.Name == groupName);
         var (admin, _) = await CreateAdminAsync();
 
-        Assert.False((await admin.GetApiAsync<GroupDetail>($"/api/groups/{group.Id}"))!.CanManage);
+        Assert.False((await admin.GetApiAsync<GroupDetail>($"/api/admin/groups/{group.Id}"))!.CanManage);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await admin.PutApiAsync($"/api/groups/{group.Id}", new SaveGroupRequest(Unique("Redenumit"), []))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.DeleteAsync($"/api/groups/{group.Id}")).StatusCode);
+            (await admin.PutApiAsync($"/api/admin/groups/{group.Id}", new SaveGroupRequest(Unique("Redenumit"), []))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.DeleteAsync($"/api/admin/groups/{group.Id}")).StatusCode);
         // An application group may share the name of a directory group.
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/groups", new SaveGroupRequest(groupName, []))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest(groupName, []))).StatusCode);
     }
 
     [Fact]

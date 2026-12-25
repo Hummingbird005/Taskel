@@ -303,7 +303,6 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
       {reassigning && (
         <MemberReassignDialog
           member={reassigning.user}
-          department={department}
           people={calendar.members.map((m) => m.user)}
           onSessionExpired={onSessionExpired}
           onChanged={() => setVersion((v) => v + 1)}

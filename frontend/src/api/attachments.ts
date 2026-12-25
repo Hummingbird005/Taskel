@@ -35,6 +35,8 @@ export const attachmentsApi = {
   /** The same file, as a manager reaches it through a team member's tasks. */
   memberDownloadUrl: (memberId: string, taskId: string, id: string) =>
     `${API_BASE}/team/members/${memberId}/tasks/${taskId}/attachments/${id}`,
+  /** The same file, as an administrator reaches it while its task waits to be reassigned. */
+  waitingDownloadUrl: (taskId: string, id: string) => `${API_BASE}/admin/reassign/tasks/${taskId}/attachments/${id}`,
   /** The same file shown rather than saved: PDF files and pictures only, recognised by the server from their content. */
   viewUrl: (downloadUrl: string) => `${downloadUrl}?view=true`,
   remove: (taskId: string, id: string) => request<void>(`/tasks/${taskId}/attachments/${id}`, { method: 'DELETE' }),

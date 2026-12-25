@@ -3,36 +3,37 @@ import DataTable from './ui/DataTable'
 import EmptyState from './ui/EmptyState'
 import { TableSkeleton } from './ui/Skeleton'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
-import { GROUP_KIND_LABEL, groupsApi, type GroupDetail, type GroupListItem } from '../api/groups'
+import { GROUP_KIND_LABEL, allGroupsApi, groupsApi, type GroupDetail, type GroupListItem } from '../api/groups'
 import type { UserSummary } from '../api/users'
 import { countLabel } from '../lib/text'
 import { LIMITS, validateGroupName } from '../lib/validation'
 import Icon from './Icon'
 
 interface Props {
-  user: User
+  /** In the administration: every group made in Taskel can be changed, with anyone in it. */
+  everyone?: boolean
   onSessionExpired: () => void
   /** Called after a group was created, changed or deleted, so pickers and tasks can catch up. */
-  onChanged: () => void
+  onChanged?: () => void
 }
 
 /** What is open below the list: a new group, or an existing one to edit or just look at. */
 type Panel = { mode: 'new' } | { mode: 'existing'; group: GroupDetail }
 
-/**
- * The groups tasks can be given to. Administrators manage every application group; managers the
- * ones they created, with people from their department. Active Directory groups are shown with
- * the members who have signed in, and are changed in Active Directory.
- */
 /** Why the server refused a group: a taken name, or members the user may not add. */
-function refusedGroupText(err: ApiError, isAdmin: boolean): string {
+function refusedGroupText(err: ApiError, everyone: boolean): string {
   if (err.message.includes('already')) return 'Există deja un grup cu acest nume.'
-  return isAdmin ? 'Unii dintre membrii aleși nu mai există.' : 'Poți adăuga doar persoane din departamentul tău.'
+  return everyone ? 'Unii dintre membrii aleși nu mai există.' : 'Poți adăuga doar persoane din departamentul tău.'
 }
 
-export default function Groups({ user, onSessionExpired, onChanged }: Props) {
+/**
+ * The groups tasks can be given to. Managers manage the ones they created, with people from their department;
+ * administrators, in the administration, all those made in Taskel. Active Directory groups are shown with the
+ * members who have signed in, and are changed in Active Directory.
+ */
+export default function Groups({ everyone = false, onSessionExpired, onChanged }: Props) {
+  const api = everyone ? allGroupsApi : groupsApi
   const [groups, setGroups] = useState<GroupListItem[] | null>(null)
   const [candidates, setCandidates] = useState<UserSummary[]>([])
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -43,7 +44,7 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([groupsApi.list(), groupsApi.candidates()])
+    Promise.all([api.list(), api.candidates()])
       .then(([loaded, people]) => {
         if (cancelled) return
         setGroups(loaded)
@@ -57,7 +58,7 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
     return () => {
       cancelled = true
     }
-  }, [onSessionExpired])
+  }, [api, onSessionExpired])
 
   function fail(err: unknown, fallback: string) {
     if (err instanceof ApiError && err.status === 401) onSessionExpired()
@@ -66,8 +67,8 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
   }
 
   async function reload() {
-    setGroups(await groupsApi.list())
-    onChanged()
+    setGroups(await api.list())
+    onChanged?.()
   }
 
   function openNew() {
@@ -79,7 +80,7 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
 
   async function open(id: string) {
     try {
-      const group = await groupsApi.get(id)
+      const group = await api.get(id)
       setPanel({ mode: 'existing', group })
       setName(group.name)
       setMemberIds(new Set(group.members.map((m) => m.id)))
@@ -99,13 +100,13 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
     }
     setSaving(true)
     try {
-      if (panel.mode === 'new') await groupsApi.create(name.trim(), [...memberIds])
-      else await groupsApi.update(panel.group.id, name.trim(), [...memberIds])
+      if (panel.mode === 'new') await api.create(name.trim(), [...memberIds])
+      else await api.update(panel.group.id, name.trim(), [...memberIds])
       setPanel(null)
       setError(null)
       await reload()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) setError(refusedGroupText(err, user.isAdmin))
+      if (err instanceof ApiError && err.status === 400) setError(refusedGroupText(err, everyone))
       else fail(err, 'Nu am putut salva grupul.')
     } finally {
       setSaving(false)
@@ -118,7 +119,7 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
     )
     if (!ok) return
     try {
-      await groupsApi.remove(group.id)
+      await api.remove(group.id)
       if (panel?.mode === 'existing' && panel.group.id === group.id) setPanel(null)
       setError(null)
       await reload()
@@ -161,7 +162,9 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
           <h2>Grupuri</h2>
           <p className="muted">
             Un task dat unui grup este văzut de toți membrii, până când unul dintre ei îl preia.
-            {user.role === 'manager' && ' Poți crea grupuri cu oameni din departamentul tău.'}
+            {everyone
+              ? ' Aici le poți schimba pe toate cele create în Taskel, indiferent cine le-a făcut.'
+              : ' Poți crea grupuri cu oameni din departamentul tău.'}
           </p>
         </div>
         <button type="button" className="button primary" onClick={openNew}>

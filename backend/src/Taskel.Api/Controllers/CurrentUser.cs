@@ -17,6 +17,9 @@ public class CurrentUser(TaskelDbContext db, IOptions<AuthOptions> authOptions)
     {
         var id = principal.GetUserId();
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
-        return user is null ? null : (user, authOptions.Value.EffectiveRole(user));
+        return user is null ? null : (user, user.Role);
     }
+
+    /// <summary>Whether they have the administration: apart from their role, and of no use outside <b>Administrare</b>.</summary>
+    public bool IsAdmin(User user) => authOptions.Value.IsAdmin(user);
 }

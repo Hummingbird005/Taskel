@@ -5,12 +5,14 @@ using Taskel.Api.Data;
 using Taskel.Api.Directory;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Email;
 
 /// <summary>
 /// Tells the managers of a department that someone left it with open tasks: they now wait in <b>Echipă → De
-/// realocat</b>. A department without a manager has its administrators told instead.
+/// realocat</b>. For a department without a manager the administrators are told, who have the same list in
+/// <b>Administrare</b>.
 /// </summary>
 public class DepartmentMoveNotifier(
     NotificationQueue queue, IntegrationSettings settings, IOptions<AuthOptions> authOptions, ILogger<DepartmentMoveNotifier> logger)
@@ -47,15 +49,17 @@ public class DepartmentMoveNotifier(
                         && Like.Lower(u.Department) == Like.Lower(move.From))
             .ToListAsync(ct);
         var auth = authOptions.Value;
-        if (managers.Count == 0)
-        {
-            var emails = auth.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim().ToLowerInvariant()).ToList();
-            managers = await db.Users.AsNoTracking()
-                .Where(u => u.Id != move.UserId && u.LeftAt == null && (u.IsAdmin || emails.Contains(u.Email.ToLower())))
-                .ToListAsync(ct);
-        }
-        return [.. managers.Where(u => u.EmailNotifications && (u.Role == UserRole.Manager || auth.EffectiveRole(u) == UserRole.Admin))];
+        if (managers.Count > 0) return [.. managers.Where(u => u.EmailNotifications)];
+        var emails = auth.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim().ToLowerInvariant()).ToList();
+        var admins = await db.Users.AsNoTracking()
+            .Where(u => u.Id != move.UserId && u.LeftAt == null && (u.IsAdmin || emails.Contains(u.Email.ToLower())))
+            .ToListAsync(ct);
+        return [.. admins.Where(u => u.EmailNotifications && auth.IsAdmin(u))];
     }
+
+    /// <summary>Whether they are told as a manager of the department left; otherwise as an administrator.</summary>
+    private static bool Manages(User recipient, string department) =>
+        recipient.Role == UserRole.Manager && department.Length > 0 && TeamTasks.SameDepartment(recipient.Department, department);
 
     public static EmailMessage Compose(User person, User recipient, DepartmentMove move, string? publicUrl)
     {
@@ -71,9 +75,10 @@ public class DepartmentMoveNotifier(
         if (move.Created > 0)
             parts.Add((move.Created == 1 ? "Un task creat de el și lucrat de altcineva are" : $"{move.Created} task-uri create de el și lucrate de alții au")
                       + " nevoie de un nou creator, care să primească răspunsul.");
-        var what = string.Join(" ", parts) + " Le găsești în Echipă → De realocat.";
+        var manages = Manages(recipient, move.From);
+        var what = string.Join(" ", parts) + $" Le găsești în {(manages ? "Echipă" : "Administrare")} → De realocat.";
         var url = publicUrl?.Trim().TrimEnd('/');
-        var link = string.IsNullOrEmpty(url) ? null : $"{url}/?view=reassign";
+        var link = string.IsNullOrEmpty(url) ? null : manages ? $"{url}/?view=reassign" : $"{url}/admin.html#realocat";
 
         var text = new StringBuilder();
         text.Append("Bună, ").Append(recipient.DisplayName ?? recipient.Email).Append(",\n\n");

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { seesTeams, type User } from '../api/auth'
+import type { User } from '../api/auth'
 import {
   loadCollapsed,
   PROJECT_LIMITS,
@@ -113,7 +113,7 @@ export default function Sidebar({ user, view, counts, tags, projects = [], onSel
           }}
         />
 
-        {seesTeams(user) && (
+        {user.role === 'manager' && (
           <>
             <h2 className="nav-heading">Organizare</h2>
             <ul className="nav-list">

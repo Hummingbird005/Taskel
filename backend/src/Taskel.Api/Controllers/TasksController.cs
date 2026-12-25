@@ -56,7 +56,7 @@ public class TasksController(
     }
 
     /// <summary>
-    /// A project's tasks, for its people (who read every one), whoever created it and administrators; a manager who
+    /// A project's tasks, for its people (who read every one) and whoever created it; a manager who
     /// sees the project through people of their department gets that department's tasks. Open ones and those
     /// completed in the last <see cref="RecentDays"/> days.
     /// </summary>

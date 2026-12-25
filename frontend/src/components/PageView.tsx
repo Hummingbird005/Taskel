@@ -58,11 +58,11 @@ export default function PageView({
         />
       )
     case 'team':
-      return <Team user={user} today={today} onSessionExpired={onSessionExpired} initialTab={teamTab} onOpenProject={onOpenProject} />
+      return <Team today={today} onSessionExpired={onSessionExpired} initialTab={teamTab} onOpenProject={onOpenProject} />
     case 'teamTasks':
-      return <TeamTasks user={user} today={today} onSessionExpired={onSessionExpired} />
+      return <TeamTasks today={today} onSessionExpired={onSessionExpired} />
     case 'groups':
-      return <Groups user={user} onSessionExpired={onSessionExpired} onChanged={onGroupsChanged} />
+      return <Groups onSessionExpired={onSessionExpired} onChanged={onGroupsChanged} />
     case 'projects':
       return (
         <Projects user={user} onSessionExpired={onSessionExpired} onChanged={onProjectsChanged} onOpenTasks={onOpenProject} />

@@ -39,6 +39,7 @@ public class ProjectTests(TaskelApiFactory factory)
 
         Assert.False((await user.GetApiAsync<UserResponse>("/api/auth/me"))!.CanCreateProjects);
         Assert.True((await manager.GetApiAsync<UserResponse>("/api/auth/me"))!.CanCreateProjects);
+        Assert.False((await admin.GetApiAsync<UserResponse>("/api/auth/me"))!.CanCreateProjects);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.PostApiAsync("/api/projects", Request(NewName()))).StatusCode);
         await CreatedAsync(manager, Request(NewName()));
 
@@ -71,7 +72,7 @@ public class ProjectTests(TaskelApiFactory factory)
         var (salesManager, _) = await CreateAsync(UserRole.Manager, sales);
         var (otherManager, _) = await CreateAsync(UserRole.Manager, NewDepartment());
         var (admin, _) = await CreateAsync(UserRole.Admin, null);
-        var groupResponse = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [danUser.Id]));
+        var groupResponse = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [danUser.Id]));
         var group = (await groupResponse.Content.ReadApiAsync<GroupDetail>())!;
 
         var project = await CreatedAsync(lead, Request(NewName(), [anaUser.Id], [group.Id]));
@@ -85,9 +86,11 @@ public class ProjectTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/api/projects/{project.Id}")).StatusCode);
         Assert.Contains(await ListAsync(salesManager), p => p.Id == project.Id && !p.IsMember && !p.CanManage);
         Assert.DoesNotContain(await ListAsync(otherManager), p => p.Id == project.Id);
-        Assert.Contains(await ListAsync(admin), p => p.Id == project.Id && p.CanManage);
+        // An administrator who is not in it: only on their own page.
+        Assert.DoesNotContain(await ListAsync(admin), p => p.Id == project.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/projects/{project.Id}")).StatusCode);
 
-        // Only the lead, the creator and administrators change it.
+        // Only the lead and the creator change it.
         var rename = Request(project.Name + " 2", [anaUser.Id, danUser.Id], []);
         Assert.Equal(HttpStatusCode.Forbidden, (await ana.PutApiAsync($"/api/projects/{project.Id}", rename)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await salesManager.PutApiAsync($"/api/projects/{project.Id}", rename)).StatusCode);
@@ -129,9 +132,14 @@ public class ProjectTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/admin/users/{anaUser.Id}/leave", null)).StatusCode);
         Assert.Empty((await lead.GetApiAsync<ProjectDetail>($"/api/projects/{project.Id}"))!.Members);
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/admin/users/{leadUser.Id}/leave", null)).StatusCode);
-        Assert.Null((await admin.GetApiAsync<ProjectDetail>($"/api/projects/{project.Id}"))!.Lead);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/projects/{project.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/projects/{project.Id}")).StatusCode);
+        // Nobody can change it now; the administrator gives it a lead, who can.
+        var orphan = Assert.Single((await admin.GetApiAsync<List<AdminProject>>("/api/admin/projects"))!, p => p.Id == project.Id);
+        Assert.Null(orphan.Lead);
+        var (dan, danUser) = await CreateAsync(UserRole.User, NewDepartment());
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutApiAsync($"/api/admin/projects/{project.Id}/lead", new ChangeLeadRequest(danUser.Id))).StatusCode);
+        Assert.Equal(danUser.Id, (await dan.GetApiAsync<ProjectDetail>($"/api/projects/{project.Id}"))!.Lead!.Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await dan.DeleteAsync($"/api/projects/{project.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dan.GetAsync($"/api/projects/{project.Id}")).StatusCode);
     }
 }

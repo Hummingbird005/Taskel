@@ -200,7 +200,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
     }
 
     /// <summary>
-    /// A project's documents (idea e), for whoever lists its tasks: its people, whoever created it, administrators and
+    /// A project's documents (idea e), for whoever lists its tasks: its people, whoever created it and
     /// the managers who see it through their department.
     /// </summary>
     [HttpGet("projects/{projectId:guid}/files")]
@@ -315,7 +315,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         if (await projects.TaskScopeAsync(projectId, me.Value.User, me.Value.Role, ct) is null) return null;
         var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
         return new ProjectFileAccess(me.Value.User, project.Name, project.Status == ProjectStatus.Closed,
-            ProjectPeople.CanManage(project, me.Value.User, me.Value.Role),
+            ProjectPeople.CanManage(project, me.Value.User),
             await projects.IsPersonAsync(projectId, me.Value.User.Id, ct));
     }
 

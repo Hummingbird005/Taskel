@@ -13,8 +13,8 @@ using Taskel.Api.Validation;
 namespace Taskel.Api.Controllers;
 
 /// <summary>
-/// A department's workload, for its manager. A manager sees the people who share their department;
-/// an administrator may look at any department. A person's tasks are the ones they are responsible
+/// A department's workload, for its manager. A manager sees the people who share their department.
+/// A person's tasks are the ones they are responsible
 /// for: assigned to them, or created by them and not handed to someone else or to a group.
 /// </summary>
 [ApiController]
@@ -43,7 +43,7 @@ public class TeamController(
         if (role == UserRole.User) return NotAManager();
 
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        if (named is not null && role != UserRole.Admin && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
+        if (named is not null && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
         var requested = named ?? user.Department;
         if (requested is null) return Ok(Array.Empty<TaskResponse>());
 
@@ -57,7 +57,7 @@ public class TeamController(
     }
 
     /// <summary>
-    /// Moves a task someone in the manager's department is responsible for (an administrator: anyone) to another day,
+    /// Moves a task someone in the manager's department is responsible for to another day,
     /// another level within its day, or both. A taken level pushes the person's other tasks on that day down. The
     /// reason is required: it is kept in the task's history, with what changed, and the person responsible is told.
     /// </summary>
@@ -75,7 +75,7 @@ public class TeamController(
         var responsibleId = task?.AssigneeId ?? (task is { GroupId: null } ? task.UserId : null);
         if (task is null || responsibleId is null) return NotFound();
         var responsible = await db.Users.AsNoTracking().FirstAsync(u => u.Id == responsibleId, ct);
-        if (role != UserRole.Admin && !TeamTasks.SameDepartment(task.Department, user.Department)) return OtherDepartment();
+        if (!TeamTasks.SameDepartment(task.Department, user.Department)) return OtherDepartment();
         if (task.IsCompleted)
             return Problem(statusCode: StatusCodes.Status409Conflict, title: "This task is completed; it can no longer be moved.");
         if (request.DueDate is { } due && task.StartDate is { } start && start > due)
@@ -135,17 +135,10 @@ public class TeamController(
 
         // With no department named, the caller's own is shown (which may be none at all).
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        if (named is not null && role != UserRole.Admin && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
+        if (named is not null && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
         var requested = named ?? user.Department;
 
-        List<string> departments;
-        if (role == UserRole.Admin) departments = await AllDepartmentsAsync(ct);
-        else departments = user.Department is null ? [] : [user.Department];
-        var withoutDepartment = role == UserRole.Admin
-            ? await db.Tasks.WaitingWithoutDepartment().CountAsync(ct) + await db.Tasks.OrphanedWithoutDepartment().CountAsync(ct)
-            : 0;
-        if (requested is null)
-            return Ok(new TeamResponse(null, departments, [], TeamStats.Empty, 0, withoutDepartment));
+        if (requested is null) return Ok(new TeamResponse(null, [], TeamStats.Empty));
         var toReassign = await db.Tasks.WaitingIn(requested).CountAsync(ct) + await db.Tasks.OrphanedIn(requested).CountAsync(ct);
 
         var people = await db.Users.AsNoTracking()
@@ -169,7 +162,7 @@ public class TeamController(
         // Show the department as it is written on the accounts, not as it was typed in the query.
         var name = people.Select(p => p.Department).FirstOrDefault() ?? requested;
         // The totals count every task of the department, also what people who have since moved completed here.
-        return Ok(new TeamResponse(name, departments, members, StatsFor(tasks, day, now), toReassign, withoutDepartment));
+        return Ok(new TeamResponse(name, members, StatsFor(tasks, day, now), toReassign));
     }
 
     /// <summary>
@@ -197,7 +190,7 @@ public class TeamController(
         if (projectId is { } pid && !await projects.Visible(user, role).AnyAsync(p => p.Id == pid, ct)) return NotFound();
 
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        if (named is not null && role != UserRole.Admin && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
+        if (named is not null && !TeamTasks.SameDepartment(named, user.Department)) return OtherDepartment();
         var requested = named ?? user.Department;
         if (requested is null) return Ok(new TeamCalendarResponse(null, from.Value, to.Value, []));
 
@@ -233,7 +226,7 @@ public class TeamController(
 
     private const int MaxCalendarDays = 92;
 
-    /// <summary>The leave of someone in the manager's department (an administrator: anyone's).</summary>
+    /// <summary>The leave of someone in the manager's department.</summary>
     [HttpGet("members/{id:guid}/absence")]
     public async Task<ActionResult<AbsenceResponse>> GetAbsence(Guid id, CancellationToken ct)
     {
@@ -276,7 +269,7 @@ public class TeamController(
         if (role == UserRole.User) return (NotAManager(), null, null);
         var member = await db.Users.Include(u => u.Substitute).FirstOrDefaultAsync(u => u.Id == id && u.LeftAt == null, ct);
         if (member is null) return (NotFound(), null, null);
-        if (role != UserRole.Admin && !TeamTasks.SameDepartment(member.Department, user.Department)) return (OtherDepartment(), null, null);
+        if (!TeamTasks.SameDepartment(member.Department, user.Department)) return (OtherDepartment(), null, null);
         return (null, member, user);
     }
 
@@ -286,9 +279,9 @@ public class TeamController(
     /// <summary>
     /// The workload of each project the department's people are in (or the caller leads, created or is in): open,
     /// overdue and completed tasks, progress, the nearest due dates, each person's load and the risk. The whole project
-    /// for its people, its creator and administrators; the department's tasks for a manager who is not in it.
+    /// for its people and its creator; the department's tasks for a manager who is not in it.
     /// </summary>
-    /// <param name="department">For an administrator, the department whose projects to show.</param>
+    /// <param name="department">The department to show. Managers may only name their own.</param>
     /// <param name="closed">Also the closed projects.</param>
     [HttpGet("projects")]
     public async Task<ActionResult<TeamProjectsResponse>> GetProjects(
@@ -336,8 +329,8 @@ public class TeamController(
         var result = new List<ProjectWorkload>();
         foreach (var project in list)
         {
-            // Its people, its creator and administrators see all of it; a manager otherwise, the department's part.
-            var whole = role == UserRole.Admin || project.CreatedById == myId || myProjects.Contains(project.Id);
+            // Its people and its creator see all of it; a manager otherwise, the department's part.
+            var whole = project.CreatedById == myId || myProjects.Contains(project.Id);
             var scope = whole ? null : requested;
             var its = tasks.Where(t => t.ProjectId == project.Id && (scope is null || TeamTasks.SameDepartment(t.Department, scope))).ToList();
             var open = its.Where(t => !t.IsCompleted).ToList();
@@ -386,7 +379,7 @@ public class TeamController(
     /// those completed in the last 30 days. Also for someone who has left the department, for what they did there;
     /// older tasks are in the archive.
     /// </summary>
-    /// <param name="department">For an administrator, the department to look in; the person's own by default.</param>
+    /// <param name="department">The department to look in. Managers may only name their own.</param>
     [HttpGet("members/{id:guid}/tasks")]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> GetMemberTasks(
         Guid id, [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department, CancellationToken ct)
@@ -399,9 +392,9 @@ public class TeamController(
         var member = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
         if (member is null) return NotFound();
         var named = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        var shown = role == UserRole.Admin ? named ?? member.Department : user.Department;
-        if (shown is null) return OtherDepartment();
-        if (role != UserRole.Admin && !await HasWorkedInAsync(id, shown, ct)) return OtherDepartment();
+        var shown = user.Department;
+        if (shown is null || (named is not null && !TeamTasks.SameDepartment(named, shown))) return OtherDepartment();
+        if (!await HasWorkedInAsync(id, shown, ct)) return OtherDepartment();
 
         var ids = await OpenOrCompletedSince(shown, DateTime.UtcNow.AddDays(-30))
             .Where(t => t.AssigneeId == id || (t.AssigneeId == null && t.UserId == id))
@@ -548,30 +541,16 @@ public class TeamController(
         var (user, role) = me.Value;
         if (role == UserRole.User) return NotAManager();
 
-        // A task of the manager's department (an administrator: any), held by that person: also one they completed
+        // A task of the manager's department, held by that person: also one they completed
         // here before moving to another department.
         var mine = user.Department;
-        if (role != UserRole.Admin && (mine is null || !await HasWorkedInAsync(id, mine, ct))) return OtherDepartment();
+        if (mine is null || !await HasWorkedInAsync(id, mine, ct)) return OtherDepartment();
         var attachment = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(a =>
             a.Id == attachmentId && a.TaskId == taskId
             && db.Tasks.Any(t => t.Id == taskId && (t.AssigneeId ?? t.UserId) == id
-                && (role == UserRole.Admin || Like.Lower(t.Department) == Like.Lower(mine))), ct);
+                && Like.Lower(t.Department) == Like.Lower(mine)), ct);
         if (attachment is null) return NotFound();
         var ownerId = await db.Tasks.Where(t => t.Id == taskId).Select(t => t.UserId).FirstAsync(ct);
         return await AttachmentDownload.SendAsync(this, attachments, attachment, db, await db.Audit.OfTaskAsync(ownerId, ct), logger, view, ct);
-    }
-
-    private async Task<List<string>> AllDepartmentsAsync(CancellationToken ct)
-    {
-        var names = await db.Users.AsNoTracking()
-            .Where(u => u.Department != null)
-            .Select(u => u.Department!)
-            .Distinct()
-            .ToListAsync(ct);
-        return names
-            .GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
     }
 }

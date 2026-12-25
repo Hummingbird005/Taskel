@@ -42,7 +42,7 @@ public class ReassignCreatorTests(TaskelApiFactory factory)
 
     private async Task<Guid> GroupAsync(HttpClient admin, params Guid[] members)
     {
-        var response = await admin.PostApiAsync("/api/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. members]));
+        var response = await admin.PostApiAsync("/api/admin/groups", new SaveGroupRequest($"Grup {Guid.NewGuid():N}"[..20], [.. members]));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadApiAsync<GroupDetail>())!.Id;
     }

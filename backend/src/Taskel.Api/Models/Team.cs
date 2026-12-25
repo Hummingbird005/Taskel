@@ -46,15 +46,11 @@ public record TeamMember(UserSummary User, UserRole Role, TeamStats Stats);
 
 /// <summary>A department's people and their workload, as a manager sees it.</summary>
 /// <param name="Department">The department shown; null when the manager has none set.</param>
-/// <param name="Departments">The departments the caller may look at: their own, or all of them for an administrator.</param>
 /// <param name="ToReassign">
 /// Open tasks left by people who moved or left, waiting for the manager: to give to someone, or to choose a new creator for.
 /// </param>
-/// <param name="ToReassignWithoutDepartment">
-/// For administrators: open tasks left by people who had no department, which only an administrator can give out.
-/// </param>
-public record TeamResponse(string? Department, IReadOnlyList<string> Departments, IReadOnlyList<TeamMember> Members, TeamStats Totals,
-    int ToReassign = 0, int ToReassignWithoutDepartment = 0);
+public record TeamResponse(string? Department, IReadOnlyList<TeamMember> Members, TeamStats Totals,
+    int ToReassign = 0);
 
 /// <summary>Someone whose completed tasks are in a department's archive.</summary>
 /// <param name="IsMember">Whether they are in the department now.</param>
@@ -89,6 +85,11 @@ public record ReassignHeldRequest(
     [Required, MinLength(1), MaxLength(TeamLimits.MaxReassignAtOnce)] IReadOnlyList<Guid> TaskIds,
     [Required] Guid? AssigneeId,
     [StringLength(2000), SafeText] string? Note);
+
+/// <summary>How many tasks wait in a department's <b>De realocat</b> lists, for the administrators.</summary>
+/// <param name="Department">Null: those of people who had no department, whom no manager answers for.</param>
+/// <param name="HasManager">Whether the department has a manager, who sees them too.</param>
+public record WaitingDepartment(string? Department, int Count, bool HasManager);
 
 /// <summary>An open task whose creator moved or left while someone else held it: it waits for a new creator.</summary>
 /// <param name="From">Who created it.</param>
@@ -138,8 +139,8 @@ public record ProjectUpcomingTask(Guid Id, string Title, DateOnly DueDate, UserS
 public record ProjectPersonLoad(UserSummary User, int Open, int Overdue, int CompletedLast30Days);
 
 /// <summary>
-/// A project's workload, as a manager sees it on <b>Echipă → Proiecte</b>: the whole project for its people, its creator
-/// and administrators; only the tasks of the manager's department otherwise (<see cref="Department"/>).
+/// A project's workload, as a manager sees it on <b>Echipă → Proiecte</b>: the whole project for its people and its
+/// creator; only the tasks of the manager's department otherwise (<see cref="Department"/>).
 /// </summary>
 /// <param name="Department">The department the figures are limited to; null when they cover the whole project.</param>
 /// <param name="Completed">All tasks completed in the project (in the scope), for the progress.</param>

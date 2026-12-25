@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { seesTeams, type User } from '../api/auth'
+import type { User } from '../api/auth'
 import { ApiError } from '../api/client'
 import { DEFAULT_DASHBOARD_SETTINGS, dashboardApi, type DashboardSettings } from '../api/dashboard'
 import { attachmentsApi, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from '../api/attachments'
@@ -135,7 +135,7 @@ export default function Workspace({ user, onLogout, onSessionExpired }: Props) {
   const [closedAbsence, setClosedAbsence] = useState<string | null>(null)
   const [closedTokenWarning, setClosedTokenWarning] = useState<string | null>(null)
   const [view, setView] = useState<View>(() => {
-    if (reassignLinked && seesTeams(user)) return { kind: 'team' }
+    if (reassignLinked && user.role === 'manager') return { kind: 'team' }
     if (pageLinked === 'integrations' || pageLinked === 'absence') return { kind: pageLinked }
     const project = projectFromLink()
     // Named once the project is read, below.

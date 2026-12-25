@@ -134,7 +134,8 @@ public class DepartmentArchiveTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden,
             (await otherManager.GetAsync($"/api/team/archive?department={Uri.EscapeDataString(department)}")).StatusCode);
         Assert.Empty((await ArchiveAsync(otherManager)).Tasks);
-        var byAdmin = await ArchiveAsync(admin, $"?department={Uri.EscapeDataString(department.ToUpperInvariant())}");
-        Assert.Equal(TeamController.ArchivePageSize, byAdmin.Tasks.Count);
+        Assert.Equal(TeamController.ArchivePageSize,
+            (await ArchiveAsync(manager, $"?department={Uri.EscapeDataString(department.ToUpperInvariant())}")).Tasks.Count);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/team/archive")).StatusCode);
     }
 }

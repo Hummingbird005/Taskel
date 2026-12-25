@@ -61,7 +61,7 @@ public class TeamTasksTests(TaskelApiFactory factory)
     }
 
     [Fact]
-    public async Task Only_Managers_See_It_And_Each_Only_Their_Department_Unless_Administrator()
+    public async Task Only_Managers_See_It_And_Each_Only_Their_Department()
     {
         var department = NewDepartment();
         var (user, _) = await CreateAsync(UserRole.User, department);
@@ -72,9 +72,9 @@ public class TeamTasksTests(TaskelApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/team/tasks")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"/api/team/tasks?department={NewDepartment()}")).StatusCode);
-        var seenByAdmin = (await admin.GetApiAsync<List<TaskResponse>>($"/api/team/tasks?department={Uri.EscapeDataString(department)}"))!;
-        Assert.Contains(seenByAdmin, t => t.Id == task.Id);
-        Assert.Empty((await admin.GetApiAsync<List<TaskResponse>>("/api/team/tasks"))!);
+        Assert.Contains((await manager.GetApiAsync<List<TaskResponse>>("/api/team/tasks"))!, t => t.Id == task.Id);
+        // Being an administrator gives nothing here.
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync($"/api/team/tasks?department={Uri.EscapeDataString(department)}")).StatusCode);
     }
 
     [Fact]

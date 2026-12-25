@@ -134,6 +134,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
     }
   }
 
+  const searchBy = groups.length > 0 ? 'nume, email sau grup' : 'nume sau email'
   const shown = open ? query : (selected?.label ?? '')
   const empty = open && needle.length > 0 && options.length === 0 && !found.searching
 
@@ -152,7 +153,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
         spellCheck={false}
         autoFocus={autoFocus}
         value={shown}
-        placeholder={open ? 'Caută după nume, email sau grup' : (emptyLabel ?? placeholder)}
+        placeholder={open ? `Caută după ${searchBy}` : (emptyLabel ?? placeholder)}
         onFocus={() => {
           setOpen(true)
           setActive(0)
@@ -216,7 +217,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
               {found.failed ? 'Căutarea persoanelor nu a mers. Încearcă din nou.' : 'Nicio persoană și niciun grup nu se potrivește.'}
             </p>
           )}
-          {!needle && <p className="target-hint">Scrie câteva litere din nume, email sau grup.</p>}
+          {!needle && <p className="target-hint">Scrie câteva litere din {searchBy}.</p>}
         </div>
       )}
     </div>

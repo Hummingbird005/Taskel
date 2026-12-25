@@ -16,12 +16,9 @@ export interface User {
   /** Has the administration, whatever their role. */
   isAdmin: boolean
   department: string | null
-  /** The Proiecte role: given on its own, or implied by being a manager or an administrator. */
+  /** The Proiecte role: given on its own, or implied by being a manager. */
   canCreateProjects: boolean
 }
-
-/** Who has the pages of a department: its managers, and administrators for every one. */
-export const seesTeams = (user: User) => user.isAdmin || user.role === 'manager'
 
 /** What the sign-in screen should offer. */
 export interface AuthOptions {

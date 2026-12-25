@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { User } from '../api/auth'
 import { attachmentsApi } from '../api/attachments'
 import { ApiError } from '../api/client'
 import type { TaskItem } from '../api/tasks'
@@ -19,7 +18,6 @@ import TeamBoard from './TeamBoard'
 import TaskRow from './TaskRow'
 
 interface Props {
-  user: User
   today: string
   onSessionExpired: () => void
 }
@@ -63,8 +61,7 @@ function groupByDay(tasks: TaskItem[], today: string): DayGroup[] {
  * For managers: every task the people of their department answer for, by day, with a filter by person. A task
  * opens for reading; it can be moved to another day or given to someone else.
  */
-export default function TeamTasks({ user, today, onSessionExpired }: Props) {
-  const [department, setDepartment] = useState<string | null>(null)
+export default function TeamTasks({ today, onSessionExpired }: Props) {
   const [team, setTeam] = useState<TeamData | null>(null)
   const [tasks, setTasks] = useState<TaskItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +74,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([teamApi.get(today, department), teamApi.tasks(department)])
+    Promise.all([teamApi.get(today), teamApi.tasks()])
       .then(([teamData, list]) => {
         if (cancelled) return
         setTeam(teamData)
@@ -92,7 +89,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
     return () => {
       cancelled = true
     }
-  }, [today, department, version, onSessionExpired])
+  }, [today, version, onSessionExpired])
 
   const shown = useMemo(
     () => (tasks ?? []).filter((t) => (!person || responsibleOf(t).id === person) && (!project || t.project?.id === project)),
@@ -112,7 +109,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
       const updated = await teamApi.reschedule(task.id, change)
       setTasks((prev) => prev?.map((t) => (t.id === updated.id ? updated : t)) ?? null)
       // On the new day, a level may have pushed other tasks down.
-      if (updated.priorityLevel != null) setTasks(await teamApi.tasks(department))
+      if (updated.priorityLevel != null) setTasks(await teamApi.tasks())
       return null
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -150,31 +147,9 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   if (!team || !tasks) return <TaskListSkeleton rows={6} />
 
   const personShown = team.members.find((m) => m.user.id === person)?.user ?? null
-  const canChooseDepartment = user.isAdmin && team.departments.length > 0
   return (
     <div className="team-tasks">
       <div className="team-tasks-toolbar">
-        {canChooseDepartment && (
-          <label className="team-department">
-            <span>Departament</span>
-            <select
-              value={team.department ?? ''}
-              onChange={(e) => {
-                setPerson('')
-                setProject('')
-                setDepartment(e.target.value || null)
-              }}
-              aria-label="Departament"
-            >
-              {!team.department && <option value="">Alege un departament</option>}
-              {team.departments.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {team.members.length > 0 && (
           <label className="team-department">
             <span>Persoana</span>
@@ -227,7 +202,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
 
       {!team.department ? (
         <EmptyState icon="users" title="Niciun departament">
-          {user.isAdmin ? 'Alege un departament.' : 'Contul tău nu are un departament setat.'}
+          Contul tău nu are un departament setat.
         </EmptyState>
       ) : mode === 'board' ? (
         person ? (
@@ -266,7 +241,6 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
       {reassigning && personShown && (
         <MemberReassignDialog
           member={personShown}
-          department={team.department}
           people={team.members.map((m) => m.user)}
           onSessionExpired={onSessionExpired}
           onChanged={() => setVersion((v) => v + 1)}

@@ -30,14 +30,19 @@ export interface GroupDetail extends GroupSummary {
   members: UserSummary[]
 }
 
-export const groupsApi = {
-  list: () => request<GroupListItem[]>('/groups'),
-  get: (id: string) => request<GroupDetail>(`/groups/${id}`),
-  /** The people the signed-in manager or administrator may put in a group. */
-  candidates: () => request<UserSummary[]>('/groups/candidates'),
+const groupsAt = (path: string) => ({
+  list: () => request<GroupListItem[]>(path),
+  get: (id: string) => request<GroupDetail>(`${path}/${id}`),
+  /** The people who may be put in a group. */
+  candidates: () => request<UserSummary[]>(`${path}/candidates`),
   create: (name: string, memberIds: string[]) =>
-    request<GroupDetail>('/groups', { method: 'POST', body: JSON.stringify({ name, memberIds }) }),
+    request<GroupDetail>(path, { method: 'POST', body: JSON.stringify({ name, memberIds }) }),
   update: (id: string, name: string, memberIds: string[]) =>
-    request<GroupDetail>(`/groups/${id}`, { method: 'PUT', body: JSON.stringify({ name, memberIds }) }),
-  remove: (id: string) => request<void>(`/groups/${id}`, { method: 'DELETE' }),
-}
+    request<GroupDetail>(`${path}/${id}`, { method: 'PUT', body: JSON.stringify({ name, memberIds }) }),
+  remove: (id: string) => request<void>(`${path}/${id}`, { method: 'DELETE' }),
+})
+
+/** The groups in Taskel: a manager changes those they created, with people of their department. */
+export const groupsApi = groupsAt('/groups')
+/** The same groups in the administration, where every one made in Taskel can be changed, with anyone. */
+export const allGroupsApi = groupsAt('/admin/groups')

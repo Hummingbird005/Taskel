@@ -202,7 +202,7 @@ public class IntervalAndCalendarTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync($"/api/team/calendar?{query}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"/api/team/calendar?{query}&department=Other")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync($"/api/team/calendar?{query}")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
+        Assert.Equal(HttpStatusCode.Forbidden,
             (await admin.GetAsync($"/api/team/calendar?{query}&department={Uri.EscapeDataString(department)}")).StatusCode);
 
         var noDepartment = await CreateAsync(UserRole.Manager, null);

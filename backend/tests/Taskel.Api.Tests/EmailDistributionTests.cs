@@ -148,7 +148,7 @@ public class EmailDistributionTests(TaskelApiFactory factory)
         var (manager, managerUser) = await factory.CreateUserAsync();
         await factory.SetRoleAsync(managerUser.Id, UserRole.Admin, null);
         var (member, memberUser) = await factory.CreateUserAsync();
-        var created = await manager.PostApiAsync("/api/groups", new SaveGroupRequest("Ofertare " + Guid.NewGuid().ToString("N")[..6], [memberUser.Id]));
+        var created = await manager.PostApiAsync("/api/admin/groups", new SaveGroupRequest("Ofertare " + Guid.NewGuid().ToString("N")[..6], [memberUser.Id]));
         var group = (await created.Content.ReadApiAsync<GroupDetail>())!;
 
         var ids = await DistributeAsync(manager, Email(NewAddress(), [$"group:{group.Id}"]));

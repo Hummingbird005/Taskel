@@ -248,7 +248,7 @@ public class AuthController(
         Problem(statusCode: StatusCodes.Status403Forbidden, type: "account-deactivated",
             title: "This account has been deactivated. Ask an administrator if you think it is a mistake.");
 
-    private UserResponse ToResponse(User user) => UserResponse.From(user, authOptions.Value.EffectiveRole(user));
+    private UserResponse ToResponse(User user) => UserResponse.From(user, authOptions.Value.IsAdmin(user));
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
