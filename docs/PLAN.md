@@ -355,11 +355,29 @@ server's configuration, encryption.
   server was off.
 - **Setări sistem → Copii de siguranță**: time, how many are kept, the list, the last failure, **Fă o copie acum**.
 
-### PR 37 · Warnings and restoring
+### PR 37 · Warnings and restoring (done: #80)
 
 - An email to administrators when a copy fails (at most one a day), a message in the application when the last good one is older than two
   days, a warning when the disk is almost full.
 - Restore scripts for Linux and Windows, which keep the database they replace.
+
+## Leave and substitutes
+
+Decisions: the substitute is any colleague with an active account and does not have to accept. When the substitute is
+away too, or not in the task's project, the task stays with the person and whoever gives it is told. Tasks for groups are
+unchanged. Not included: counting leave days, approvals, importing leave from another program, access for the
+substitute to the person's other tasks.
+
+### PR 38 · The leave and the redirection
+
+- The **Concediu** page: period, substitute, ending it early. New tasks go to the substitute, from every place that
+  gives one, Outlook included; the history and the email say why.
+- A warning before giving a task, and the **în concediu** mark next to the name.
+
+### PR 39 · Handover and the team
+
+- Choosing open tasks to hand over when setting the leave; a summary on return.
+- The manager sees who is away in the team calendar and can set the leave of someone in the department.
 
 ## For every PR
 

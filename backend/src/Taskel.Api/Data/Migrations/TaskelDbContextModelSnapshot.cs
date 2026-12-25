@@ -579,12 +579,18 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<Guid>("FromUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("GivenById")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsReturn")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Note")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<bool>("OnLeave")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("ReturnPending")
                         .HasColumnType("boolean");
@@ -601,6 +607,8 @@ namespace Taskel.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FromUserId");
+
+                    b.HasIndex("GivenById");
 
                     b.HasIndex("TaskId");
 
@@ -838,6 +846,12 @@ namespace Taskel.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("AwayFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("AwayUntil")
+                        .HasColumnType("date");
+
                     b.Property<bool>("CanManageProjects")
                         .HasColumnType("boolean");
 
@@ -902,6 +916,9 @@ namespace Taskel.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<Guid?>("SubstituteId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Department");
@@ -914,6 +931,8 @@ namespace Taskel.Api.Data.Migrations
 
                     b.HasIndex("KeycloakSubject")
                         .IsUnique();
+
+                    b.HasIndex("SubstituteId");
 
                     b.ToTable("users", (string)null);
                 });
@@ -1073,6 +1092,11 @@ namespace Taskel.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Taskel.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("GivenById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Taskel.Api.Models.TaskItem", null)
                         .WithMany("Forwards")
                         .HasForeignKey("TaskId")
@@ -1207,6 +1231,16 @@ namespace Taskel.Api.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Taskel.Api.Models.User", b =>
+                {
+                    b.HasOne("Taskel.Api.Models.User", "Substitute")
+                        .WithMany()
+                        .HasForeignKey("SubstituteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Substitute");
                 });
 
             modelBuilder.Entity("Taskel.Api.Models.Group", b =>

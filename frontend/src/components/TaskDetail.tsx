@@ -12,6 +12,7 @@ import { buildThread } from '../lib/thread'
 import { isOverdue } from '../lib/taskViews'
 import { validateNotes } from '../lib/validation'
 import DistributeTask from './DistributeTask'
+import { AwayMark } from './Away'
 import ForwardTask from './ForwardTask'
 import { takeoverMark } from '../lib/takeover'
 import Icon from './Icon'
@@ -547,7 +548,9 @@ function MailFacts({
           </span>
         ),
       )}
-      <span className="mail-facts-people">{people}</span>
+      <span className="mail-facts-people">
+        {people} {!task.isCompleted && <AwayMark user={task.assignee} />}
+      </span>
       {takeover && (
         <span className="chip takeover" title={takeover.title}>
           <Icon name="forward" size={13} />

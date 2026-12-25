@@ -8,6 +8,7 @@ import { describePeriod } from '../lib/dates'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { tasksLabel } from '../lib/text'
 import { LIMITS, validateNotes } from '../lib/validation'
+import { AwayNotice } from './Away'
 import Icon from './Icon'
 import Button from './ui/Button'
 import TargetPicker from './TargetPicker'
@@ -130,6 +131,7 @@ export default function ForwardTask({ task, groups, currentUserId, onSubmit, onC
           {error}
         </p>
       )}
+      {userId && <AwayNotice userIds={[userId]} projectId={task.project?.id} />}
       {busyWarning && !error && (
         <output className="composer-warning">
           <Icon name="alert" size={15} />

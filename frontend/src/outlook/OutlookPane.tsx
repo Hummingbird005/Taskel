@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Icon from '../components/Icon'
+import type { UserAbsence } from '../api/users'
+import { awayText } from '../lib/absence'
 import { expiresIn, expiresSoon } from '../lib/tokens'
 import { paneApi, PaneError, savedToken, saveToken, type Group, type Me, type PaneProject, type PaneProjectPeople, type Person } from './api'
 import {
@@ -257,7 +259,7 @@ export default function OutlookPane() {
       return people.map((p: Person) => ({
         value: p.id,
         name: p.displayName || p.email,
-        detail: p.id === me?.id ? `${p.email} · tu` : p.email,
+        detail: p.id === me?.id ? `${p.email} · tu` : p.awayUntil ? `${p.email} · în concediu` : p.email,
         kind: 'person',
       }))
     },
@@ -438,6 +440,8 @@ export default function OutlookPane() {
 
           <section className="ox-section">
             <h2 className="ox-label">Cui trimiți</h2>
+            {/* Above the field: its list opens over what is below. */}
+            {token && <AwayWarnings token={token} chosen={chosen} projectId={projectId || null} />}
             <RecipientPicker groups={offeredGroups} search={searchPeople} chosen={chosen} onChange={setChosen} disabled={stage.name === 'sending'} />
             <p className="ox-hint">
               {chosen.length === 0
@@ -613,6 +617,41 @@ function EmailCard({ email }: { email: OutlookEmail }) {
         )}
       </div>
     </section>
+  )
+}
+
+/** Which of the chosen people are on leave, and who gets the email instead. */
+function AwayWarnings({ token, chosen, projectId }: { token: string; chosen: Recipient[]; projectId: string | null }) {
+  const [answers, setAnswers] = useState<Record<string, UserAbsence>>({})
+  const ids = chosen.filter((r) => r.kind === 'person').map((r) => r.value).join(',')
+  const project = projectId ?? ''
+
+  useEffect(() => {
+    if (!ids) return
+    let cancelled = false
+    for (const id of ids.split(','))
+      paneApi
+        .absence(token, id, project || null)
+        .then((answer) => !cancelled && setAnswers((prev) => ({ ...prev, [`${id}|${project}`]: answer })))
+        .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [token, ids, project])
+
+  const texts = chosen.flatMap((r) => {
+    const answer = answers[`${r.value}|${project}`]
+    const text = answer && awayText(r.name, answer)
+    return text ? [text] : []
+  })
+  return (
+    texts.length > 0 && (
+      <div className="ox-warning ox-away" role="status">
+        {texts.map((text) => (
+          <span key={text}>{text}</span>
+        ))}
+      </div>
+    )
   )
 }
 

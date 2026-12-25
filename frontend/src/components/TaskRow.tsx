@@ -4,6 +4,7 @@ import { formatDueDate, formatRange } from '../lib/dates'
 import { emailOrigin, isUnread } from '../lib/inbox'
 import { takeoverMark } from '../lib/takeover'
 import { isOverdue } from '../lib/taskViews'
+import { AwayMark } from './Away'
 import Icon from './Icon'
 
 interface Props {
@@ -134,6 +135,7 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             <span className="chip person" title={`Alocat către ${task.assignee.email}`}>
               <Icon name="send" size={13} />
               {task.assignee.displayName}
+              {!task.isCompleted && <AwayMark user={task.assignee} />}
             </span>
           )}
           {task.group && !task.assignee && (
@@ -152,6 +154,7 @@ export default function TaskRow({ task, today, onOpen, onClaim, showHolder = fal
             <span className="chip person" title={`${task.isCompleted ? 'Rezolvat de' : 'Acum la'} ${holder.email}`}>
               <Icon name="user" size={13} />
               {task.isCompleted ? 'Rezolvat de' : 'Acum la'}: {holder.displayName}
+              {!task.isCompleted && <AwayMark user={holder} />}
             </span>
           )}
           {takeover && (

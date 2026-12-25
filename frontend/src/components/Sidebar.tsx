@@ -126,8 +126,11 @@ export default function Sidebar({ user, view, counts, tags, projects = [], onSel
           </>
         )}
 
-        <h2 className="nav-heading">Aplicații</h2>
-        <ul className="nav-list">{item({ kind: 'integrations' }, 'plug', 'Integrări')}</ul>
+        <h2 className="nav-heading">Contul meu</h2>
+        <ul className="nav-list">
+          {item({ kind: 'absence' }, 'umbrella', 'Concediu')}
+          {item({ kind: 'integrations' }, 'plug', 'Integrări')}
+        </ul>
       </div>
 
       <ThemePicker />

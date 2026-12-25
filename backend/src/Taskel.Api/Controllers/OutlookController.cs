@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Controllers;
 
@@ -14,7 +15,7 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/outlook")]
-public class OutlookController(TaskelDbContext db, IntegrationSettings settings) : ControllerBase
+public class OutlookController(TaskelDbContext db, IntegrationSettings settings, Absences absences) : ControllerBase
 {
     /// <summary>
     /// The Outlook add-in's manifest, pointing at this Taskel: an administrator downloads it and deploys it, or a
@@ -33,11 +34,18 @@ public class OutlookController(TaskelDbContext db, IntegrationSettings settings)
     /// Who an email can be given to: every person, then every group, as
     /// <c>person|group TAB value TAB name TAB detail</c>, where value is what
     /// <c>from-email/distribute</c> takes as a recipient. The caller's own line says so in its detail.
+    /// Someone on leave has one more field, saying until when and where the task goes; the detail stays as it was, as
+    /// the macro reads the address from it.
     /// </summary>
     [HttpGet("recipients")]
     public async Task<ContentResult> Recipients(CancellationToken ct)
     {
         var me = User.GetUserId();
+        var today = Absences.Today();
+        // Few people are away at once; for each, what happens to an email given to them now.
+        var away = new Dictionary<Guid, string>();
+        foreach (var id in await db.Users.Where(u => u.LeftAt == null && u.AwayFrom <= today && u.AwayUntil >= today).Select(u => u.Id).ToListAsync(ct))
+            if (await absences.OutcomeAsync(id, me, null, ct) is { } outcome) away[id] = AwayText(outcome);
         var people = await db.Users.AsNoTracking()
             .Select(u => new { u.Id, u.Email, u.DisplayName })
             .ToListAsync(ct);
@@ -50,7 +58,8 @@ public class OutlookController(TaskelDbContext db, IntegrationSettings settings)
                      .Select(p => new { p.Id, p.Email, Name = string.IsNullOrWhiteSpace(p.DisplayName) ? p.Email : p.DisplayName })
                      .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            Line(text, "person", person.Id.ToString(), person.Name, person.Id == me ? $"{person.Email} (eu)" : person.Email);
+            Line(text, "person", person.Id.ToString(), person.Name, person.Id == me ? $"{person.Email} (eu)" : person.Email,
+                away.GetValueOrDefault(person.Id));
         }
         foreach (var group in groups.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -59,8 +68,13 @@ public class OutlookController(TaskelDbContext db, IntegrationSettings settings)
         return Content(text.ToString(), "text/plain", Encoding.UTF8);
     }
 
-    private static void Line(StringBuilder text, string kind, string value, string name, string detail) =>
-        text.Append(kind).Append('\t').Append(value).Append('\t').Append(Clean(name)).Append('\t').Append(Clean(detail)).Append('\n');
+    private static string AwayText(AbsenceOutcome outcome) =>
+        $"în concediu până pe {outcome.Away.AwayUntil:dd.MM.yyyy}, "
+        + (outcome.GoesTo is { } substitute ? $"ajunge la {substitute.DisplayName ?? substitute.Email}" : "task-ul îl așteaptă");
+
+    private static void Line(StringBuilder text, string kind, string value, string name, string detail, string? away = null) =>
+        text.Append(kind).Append('\t').Append(value).Append('\t').Append(Clean(name)).Append('\t').Append(Clean(detail))
+            .Append(away is null ? "" : '\t' + Clean(away)).Append('\n');
 
     /// <summary>Names are single-line already; a tab or line break would still break the format, so none gets through.</summary>
     private static string Clean(string value) =>

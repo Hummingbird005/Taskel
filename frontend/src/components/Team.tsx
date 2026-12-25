@@ -9,6 +9,7 @@ import type { TaskItem } from '../api/tasks'
 import { teamApi, type ProjectWorkload, type Team as TeamData, type TeamMember } from '../api/team'
 import { countLabel, tasksLabel } from '../lib/text'
 import { rescheduleError } from '../lib/reschedule'
+import { AwayMark } from './Away'
 import Icon, { type IconName } from './Icon'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
@@ -360,6 +361,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
                           <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} />
                           <span className="member-name">
                             {member.user.displayName}
+                            <AwayMark user={member.user} />
                             {ROLE_LABEL[member.role] && <small className="muted">{ROLE_LABEL[member.role]}</small>}
                           </span>
                         </button>

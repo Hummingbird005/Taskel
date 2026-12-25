@@ -41,12 +41,6 @@ public class IntegrationsApiFactory : TaskelApiFactory
         await SetRoleAsync(user.Id, UserRole.Admin, null);
         return (client, user);
     }
-
-    public async Task<T> InDbAsync<T>(Func<TaskelDbContext, Task<T>> action)
-    {
-        using var scope = Services.CreateScope();
-        return await action(scope.ServiceProvider.GetRequiredService<TaskelDbContext>());
-    }
 }
 
 [CollectionDefinition(Name)]

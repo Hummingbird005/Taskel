@@ -14,6 +14,7 @@ export type View =
   | { kind: 'tag'; tag: string }
   | { kind: 'project'; id: string; name: string }
   | { kind: 'integrations' }
+  | { kind: 'absence' }
   | { kind: 'team' }
   | { kind: 'teamTasks' }
   | { kind: 'groups' }
@@ -66,6 +67,7 @@ export function tasksInView(tasks: TaskItem[], view: View, today: string): TaskI
       return tasks.filter((t) => t.project?.id === view.id)
     case 'dashboard':
     case 'integrations':
+    case 'absence':
     case 'team':
     case 'teamTasks':
     case 'groups':
@@ -193,7 +195,7 @@ export function sourceOf(
 }
 
 /** Views that show a page of their own rather than a list of tasks. */
-export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'team', 'teamTasks', 'groups', 'projects', 'admin', 'settings', 'audit'])
+export const PAGE_VIEWS: ReadonlySet<View['kind']> = new Set(['integrations', 'absence', 'team', 'teamTasks', 'groups', 'projects', 'admin', 'settings', 'audit'])
 
 export function viewTitle(view: View): string {
   switch (view.kind) {
@@ -225,6 +227,8 @@ export function viewTitle(view: View): string {
       return view.name
     case 'integrations':
       return 'Integrări'
+    case 'absence':
+      return 'Concediu'
     case 'team':
       return 'Echipă'
     case 'teamTasks':
@@ -276,7 +280,7 @@ export function viewHint(view: View): string | null {
     case 'delegated':
       return 'Task-uri create de tine și date altcuiva sau unui grup. Rămân ale tale: le poți modifica, realoca și șterge.'
     case 'forwarded':
-      return 'Task-uri primite de tine de la altcineva și date mai departe. Nu mai sunt la tine: le poți doar citi, ca să vezi ce s-a întâmplat cu ele.'
+      return 'Task-uri primite de tine de la altcineva și date mai departe, sau ajunse la înlocuitor cât ai fost în concediu. Nu mai sunt la tine: le poți doar citi, ca să vezi ce s-a întâmplat cu ele.'
     case 'claimable':
       return 'Task-uri date unui grup din care faci parte. Le vede tot grupul, până când unul dintre voi apasă „Preia”.'
     case 'project':

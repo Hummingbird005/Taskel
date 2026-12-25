@@ -79,9 +79,10 @@
   <tr><td><b class="ui">Finalizate</b></td><td>Ce ai terminat în ultimele 30 de zile. Pe cele mai vechi le găsești în arhivă, cu butonul de la sfârșitul listei.</td></tr>
   <tr><td><b class="ui">De preluat</b></td><td>Task-uri date unui grup din care faci parte și pe care nu le-a luat încă nimeni.</td></tr>
   <tr><td><b class="ui">Delegate</b></td><td>Task-uri create de tine și date altcuiva.</td></tr>
-  <tr><td><b class="ui">Direcționate</b></td><td>Task-uri primite de tine și date mai departe.</td></tr>
+  <tr><td><b class="ui">Direcționate</b></td><td>Task-uri primite de tine și date mai departe, sau ajunse la înlocuitor cât ai fost în concediu.</td></tr>
   <tr><td><b class="ui">Proiecte</b></td><td><b class="ui">Toate proiectele</b>, apoi proiectele active din care faci parte, fiecare cu numărul task-urilor tale deschise din el. Un clic deschide lista proiectului. Proiectele încheiate nu apar aici, ci doar în <b class="ui">Toate proiectele</b>, la <b class="ui">Încheiate</b>. Când ai mai mult de 6, apar doar cele 6 cu cele mai multe task-uri deschise; <b class="ui">Încă … proiecte</b> le arată pe toate, cu un câmp <b class="ui">Caută un proiect</b> când sunt peste 10. Un clic pe titlul <b class="ui">Proiecte</b> strânge secțiunea (rămân vizibile <b class="ui">Toate proiectele</b> și proiectul deschis); aplicația ține minte alegerea.</td></tr>
   <tr><td><b class="ui">Etichete</b></td><td>Câte o vedere pentru fiecare etichetă pe care ai folosit-o. Când ai mai mult de 8, apar doar cele 8 cu cele mai multe task-uri deschise; <b class="ui">Încă … etichete</b> le arată pe toate, cu un câmp <b class="ui">Caută o etichetă</b> când sunt peste 12. Un clic pe titlul <b class="ui">Etichete</b> strânge secțiunea (rămâne vizibilă doar eticheta deschisă); aplicația ține minte alegerea.</td></tr>
+  <tr><td><b class="ui">Concediu</b></td><td>Perioada în care lipsești și cine îți primește task-urile noi.</td></tr>
   <tr><td><b class="ui">Integrări</b></td><td>Notificările pe email și legătura cu Outlook.</td></tr>
 </table>
 <p>Numărul din dreptul unei vederi arată câte task-uri <i>deschise</i> conține. Jos, în meniu, alegi tema de culori și te deconectezi.</p>
@@ -357,6 +358,42 @@
   <tr><td>Om din proiectul task-ului</td><td>da</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 </table>
 
+<h2>Concediul și înlocuitorul</h2>
+<p>Când urmează să lipsești, spune-i lui Taskel perioada și cine te înlocuiește. Task-urile noi care ți se dau ajung atunci direct la înlocuitor.</p>
+<ol class="steps">
+  <li>În meniu, la <b class="ui">Contul meu</b>, deschide <b class="ui">Concediu</b>.</li>
+  <li>Alege <b class="ui">Prima zi</b> și <b class="ui">Ultima zi</b>; amândouă fac parte din concediu.</li>
+  <li>La <b class="ui">Înlocuitor</b>, caută un coleg după nume. Poți lăsa câmpul gol.</li>
+  <li>Apasă <b class="ui">Setează concediul</b>. Înlocuitorul află perioada pe email; nu trebuie să confirme, deci e bine să vorbiți înainte.</li>
+</ol>
+<figure>
+  <img src="../../screenshots/absence.png" alt="Ecranul Concediu">
+  <figcaption>Ecranul <b>Concediu</b>, în timpul concediului.</figcaption>
+</figure>
+<h3>Ce se întâmplă cât lipsești</h3>
+<ul>
+  <li>Task-urile noi care ți se dau, inclusiv cele trimise din Outlook, ajung la înlocuitor și rămân la el și după ce te întorci. Le găsești la <b class="ui">Direcționate</b>, unde le poți citi.</li>
+  <li>Ce aveai deja rămâne la tine. Tot la tine revin task-urile direcționate cu <b class="ui">Revine la mine după finalizare</b>.</li>
+  <li>Task-urile date unui grup din care faci parte rămân la grup, ca de obicei.</li>
+  <li>Emailurile de la Taskel vin în continuare. Le poți opri din <b class="ui">Integrări</b>.</li>
+</ul>
+<p>Te-ai întors mai devreme? Apasă <b class="ui">M-am întors</b>. Pentru un concediu care nu a început, butonul este <b class="ui">Renunță la concediu</b>. Ca să schimbi perioada sau înlocuitorul, modifici câmpurile și apeși <b class="ui">Salvează modificarea</b>.</p>
+<h3>Când dai un task cuiva aflat în concediu</h3>
+<p>Lângă nume apare <b>în concediu</b>, iar sub câmp scrie până când lipsește și la cine ajunge task-ul.</p>
+<figure>
+  <img src="../../screenshots/absence-notice.png" alt="Avertizarea la alegerea unei persoane în concediu">
+  <figcaption>Avertizarea dinainte de a da task-ul.</figcaption>
+</figure>
+<p>Task-ul rămâne la persoana aleasă, iar mesajul îți spune asta, când:</p>
+<ul>
+  <li>nu are înlocuitor;</li>
+  <li>și înlocuitorul este în concediu;</li>
+  <li>task-ul e într-un proiect din care înlocuitorul nu face parte;</li>
+  <li>înlocuitorul ești chiar tu.</li>
+</ul>
+<h3>Când înlocuiești pe cineva</h3>
+<p>În <b class="ui">Concediu</b>, la <b class="ui">Înlocuiești</b>, vezi pe cine și în ce perioadă. Fiecare task ajuns astfel la tine spune de ce, în email și în firul lui. Lucrezi pe el ca pe orice task primit. La celelalte task-uri ale colegului nu ai acces.</p>
+
 <h2>Task-uri din email</h2>
 <p>Din Outlook, un email devine task dintr-un clic. Titlul este subiectul emailului, mesajul conține expeditorul, data și textul, iar fișierele atașate emailului se atașează task-ului. Task-ul primește eticheta <code>email</code>.</p>
 <p>Există două variante; folosește-o pe cea pe care ți-o recomandă administratorul:</p>
@@ -468,6 +505,7 @@
   <li>un task direcționat de tine cu întoarcere a fost rezolvat și revine la tine;</li>
   <li>un task este dat unui grup din care faci parte;</li>
   <li>ești adăugat într-un proiect, pe nume, ca responsabil sau prin unul dintre grupurile tale. Butonul din email deschide lista proiectului;</li>
+  <li>un coleg te alege înlocuitor pe durata concediului;</li>
   <li>unul dintre tokenurile tale API este pe cale să expire.</li>
 </ul>
 <p>Emailul arată ca un <b>card</b> în stilul temei Soft: în colț, motivul (Task nou, Distribuit, Mesaj nou…), ce s-a întâmplat („Maria Ionescu ți-a distribuit un task”), titlul task-ului, apoi ca pastile termenul (cu roșu dacă e azi sau a trecut), prioritatea și nivelul, la cine ajunge răspunsul tău și fișierele, mesajul primit și butonul coral <b class="ui">Deschide în Taskel</b>. Butonul deschide direct task-ul în aplicație (după conectare, dacă nu ești conectat). Nu primești email pentru propriile acțiuni.</p>

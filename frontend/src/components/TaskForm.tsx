@@ -18,6 +18,7 @@ import {
   validateTags,
   validateTitle,
 } from '../lib/validation'
+import { AwayNotice } from './Away'
 import Icon from './Icon'
 import TargetPicker from './TargetPicker'
 import Button from './ui/Button'
@@ -166,6 +167,9 @@ export default function TaskForm({
   const busyWho = busyPerson ? busyPerson.displayName + ' mai are' : 'Mai ai'
   const busyWarning =
     busyCount > 0 && dueDate ? `${busyWho} ${tasksLabel(busyCount)} în ${describePeriod(startDate || null, dueDate)}` : null
+
+  // Someone who already has the task keeps it: only a new choice can reach a substitute.
+  const awayAsked = assigneeId !== '' && assigneeId !== initial.assigneeId
 
   // Editing an existing task, as opposed to writing a new one.
   const isEditing = taskId !== undefined
@@ -382,6 +386,7 @@ export default function TaskForm({
           {formError}
         </p>
       )}
+      {awayAsked && <AwayNotice userIds={[assigneeId]} projectId={projectId || null} />}
       {busyWarning && !formError && (
         <output className="composer-warning">
           <Icon name="alert" size={15} />

@@ -324,10 +324,12 @@ public record TakeoverResponse(UserSummary From, DateTime At, TakeoverKind How)
             : null;
 }
 
-public record UserSummary(Guid Id, string Email, string DisplayName, bool HasLeft = false)
+/// <param name="AwayUntil">The last day of their leave, while they are on leave.</param>
+public record UserSummary(Guid Id, string Email, string DisplayName, bool HasLeft = false, DateOnly? AwayUntil = null)
 {
     public static UserSummary From(User user) => user.LeftAt is null
-        ? new(user.Id, user.Email, user.DisplayName ?? user.Email)
+        ? new(user.Id, user.Email, user.DisplayName ?? user.Email,
+            AwayUntil: user.AwayUntil is not null && Absences.IsAway(user, Absences.Today()) ? user.AwayUntil : null)
         : new(user.Id, user.Email, $"{user.DisplayName ?? user.Email} (plecat)", true);
 }
 
@@ -396,7 +398,8 @@ public record TaskResponse(
                 f.Note,
                 f.At,
                 f.IsReturn,
-                f.ReturnPending))
+                f.ReturnPending,
+                f.OnLeave))
             .ToList(),
         task.Attachments.OrderBy(a => a.UploadedAt).Select(AttachmentResponse.From).ToList(),
         access,

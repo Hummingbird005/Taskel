@@ -1,3 +1,4 @@
+import type { UserAbsence } from '../api/users'
 // The pane talks to Taskel with a personal API token, like the macro. A cookie session would not do: inside
 // Outlook on the web the pane is a third-party frame, where browsers do not send Taskel's cookie.
 
@@ -78,6 +79,8 @@ export interface Person {
   id: string
   email: string
   displayName: string
+  /** The last day of their leave, while they are on leave. */
+  awayUntil?: string | null
 }
 
 export interface Group {
@@ -107,6 +110,9 @@ export const paneApi = {
     call<{ expiresAt: string | null }>(token, '/auth/token').then((t) => t.expiresAt),
   /** Up to 20 people whose name or email contains the text. */
   searchPeople: (token: string, text: string) => call<Person[]>(token, `/users?search=${encodeURIComponent(text)}`),
+  /** Whether someone is on leave, and where a task given to them now goes. */
+  absence: (token: string, userId: string, projectId: string | null) =>
+    call<UserAbsence>(token, `/users/${userId}/absence${projectId ? `?projectId=${projectId}` : ''}`),
   groups: (token: string) => call<Group[]>(token, '/groups'),
   projects: (token: string) => call<PaneProject[]>(token, '/projects?status=active'),
   project: (token: string, id: string) => call<PaneProjectPeople>(token, `/projects/${id}`),

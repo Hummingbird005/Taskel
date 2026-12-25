@@ -14,7 +14,7 @@ namespace Taskel.Api.Services;
 /// <see cref="WaitingPrefix"/>; it opens again by itself once every copy is answered. A reason the user wrote
 /// themselves is never replaced or cleared.
 /// </remarks>
-public class Distributions(TaskelDbContext db, TaskNotifier notifier)
+public class Distributions(TaskelDbContext db, TaskNotifier notifier, Absences absences)
 {
     public const string WaitingPrefix = "Distribuit către ";
 
@@ -26,6 +26,7 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier)
         IReadOnlyList<(Guid? AssigneeId, Guid? GroupId)> targets, string? message, DateOnly? dueDate, CancellationToken ct)
     {
         var copies = new List<TaskItem>();
+        var onLeave = new Dictionary<Guid, User>();
         foreach (var (assigneeId, groupId) in targets)
         {
             var copy = new TaskItem
@@ -56,6 +57,8 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier)
                     UploadedAt = file.UploadedAt
                 });
             }
+            // Each copy waits for its own answer, also when two of them reach the same substitute.
+            if (await absences.RedirectAsync(copy, actorId, ct) is { } away) onLeave[copy.Id] = away;
             db.Tasks.Add(copy);
             db.TaskMessages.Add(new TaskMessage
             {
@@ -68,7 +71,7 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier)
         await db.SaveChangesAsync(ct);
 
         foreach (var copy in copies)
-            await notifier.TaskReceivedAsync(copy, actorId, TaskNotificationReason.Distributed, message, ct);
+            await notifier.TaskReceivedAsync(copy, actorId, TaskNotificationReason.Distributed, message, onLeave.GetValueOrDefault(copy.Id), ct);
         return copies;
     }
 
@@ -119,7 +122,7 @@ public class Distributions(TaskelDbContext db, TaskNotifier notifier)
         await db.SaveChangesAsync(ct);
         await SyncAsync(parent, ct);
         await db.SaveChangesAsync(ct);
-        await notifier.TaskReceivedAsync(copy, actorId, TaskNotificationReason.SentBack, message, ct);
+        await notifier.TaskReceivedAsync(copy, actorId, TaskNotificationReason.SentBack, message, ct: ct);
     }
 
     /// <summary>Closes the copies nobody answered, when the distributor completes the task without waiting.</summary>

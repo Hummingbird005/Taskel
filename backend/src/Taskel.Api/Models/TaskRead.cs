@@ -27,7 +27,9 @@ public enum InboxActivityKind
     /// <summary>The task was put on hold, with the reason.</summary>
     Waiting,
     /// <summary>A message in the task's conversation; <see cref="InboxActivity.MessageKind"/> says which.</summary>
-    Message
+    Message,
+    /// <summary>The task went to the substitute of someone on leave, who is the author.</summary>
+    OnLeave
 }
 
 /// <param name="Author">Who did it; null for what Taskel itself recorded.</param>

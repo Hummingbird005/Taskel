@@ -5,6 +5,7 @@ import { teamApi, type ReassignEntry, type TeamMember } from '../api/team'
 import type { TaskItem } from '../api/tasks'
 import { formatTimestamp } from '../lib/dates'
 import { tasksLabel } from '../lib/text'
+import { AwayNotice } from './Away'
 import Icon from './Icon'
 import TaskDetail from './TaskDetail'
 import TaskRow from './TaskRow'
@@ -325,6 +326,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
               {members.map((m) => (
                 <option key={m.user.id} value={m.user.id}>
                   {m.user.displayName} · {tasksLabel(m.stats.open)}
+                  {m.user.awayUntil ? ' · în concediu' : ''}
                 </option>
               ))}
             </select>
@@ -334,6 +336,7 @@ function ReassignList({ kind, title, hint, entries, members, department, anyone,
           <span>Mesaj (opțional)</span>
           <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Ce trebuie să știe" />
         </label>
+        {kind === 'held' && person && <AwayNotice userIds={[person]} />}
         <div className="reassign-actions">
           {canReturn && (
             <Button loading={busy === 'group'} disabled={busy !== null} onClick={() => void give('group')}>

@@ -221,6 +221,10 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/notifications` | ✓    | Turn emails for received tasks on or off      |
 | GET    | `/api/users?search=` | ✓    | Up to 20 people whose name or email contains the text (without `search`: every account) |
 | GET    | `/api/users/{id}/workload` | ✓ | How many open tasks a user has in a period  |
+| GET    | `/api/users/{id}/absence` | ✓ | Whether a user is on leave, and who gets a task given to them now |
+| GET    | `/api/absence`       | ✓    | Your own leave, and whom you replace          |
+| PUT    | `/api/absence`       | ✓    | Set or change your leave and your substitute  |
+| DELETE | `/api/absence`       | ✓    | End your leave, or give up the one to come    |
 | GET    | `/api/team`          | manager | Workload of the people in a department (`projectId`: one project's tasks) |
 | GET    | `/api/team/calendar` | manager | A department's dated open tasks, per person, for a period (`projectId` too) |
 | GET    | `/api/team/projects` | manager | The department's projects: workload, progress, nearest due dates, people, risk (`closed=true` adds closed ones) |
@@ -686,6 +690,32 @@ Someone who received a task can pass it on to another user or to a group (`POST 
   unwind a chain one step at a time. `PUT` with `isCompleted: true` is refused while a return is pending, and
   the creator reassigning the task cancels every pending return. Tasks expose it as `returnsTo` (who completing
   sends it to) and each forward step as `returnPending` / `isReturn`.
+
+### Leave and substitutes
+
+Each person sets their own leave on the **Concediu** page: the first and the last day, both included, and optionally a
+substitute, any colleague with an active account. The substitute does not have to accept, but is told by email, again
+if the period changes.
+
+![The Concediu page: on leave until 10 January, new tasks go to Andrei Stan, the M-am întors button, the two days and the substitute](docs/screenshots/absence.png)
+
+- During the leave, a task given to the person goes to the substitute at once: when it is created, assigned,
+  forwarded, distributed, reassigned by a manager, or sent from Outlook. It stays with the substitute afterwards.
+- The step is kept in the task's `forwards`, with `onLeave: true`. The person away finds the task under
+  **Direcționate** and can read it. The substitute's email says why it came to them.
+- What the person already had stays with them, and so does what comes back to them (a forwarded task with "return to
+  me", an answer to a distributed one). Tasks for a group and one's own are unchanged.
+- Whoever gives the task sees beforehand where it goes, and an **în concediu** mark next to the name.
+  `GET /api/users/{id}/absence?projectId=` answers the same: `until`, `goesTo`, or in `kept` why it stays.
+- It stays with the person when they have no substitute (`noSubstitute`), the substitute is away too
+  (`substituteAway`: it is never passed two steps), is not in the task's project (`substituteOutsideProject`), or is
+  the one giving it (`youAreSubstitute`).
+- If the substitute's day has no room for the task's priority level, the task loses the level.
+- **M-am întors** ends the leave early. Until then a message on every page reminds the person that they are on leave.
+- Days start at midnight in Romania. A leave has at most 366 days and starts within a year. Colleagues see the last day
+  and the substitute. Taskel does not count leave days and has no approvals.
+
+![Giving a task to someone on leave: the în concediu mark and the sentence saying who gets it](docs/screenshots/absence-notice.png)
 
 ### Distributing
 
@@ -1274,6 +1304,9 @@ The button opens the task directly: the link is `PublicUrl/?task=<id>`, and the 
 loads (after signing in, if needed), instead of the due-date reminder. The task's own notes are not included.
 
 ![A notification as a raised cream card: the Distribuit label, Maria Ionescu distributed a task, the title, the due date, priority, who the answer goes to and the file as pills, her message in an inset box and the coral Deschide în Taskel button](docs/screenshots/notification-card.png)
+
+Someone chosen as a substitute gets an email with the period, and the notification of a task that reached them that way
+says whose leave it is (see [Leave and substitutes](#leave-and-substitutes)).
 
 Each user can turn the emails off under **Integrări → Notificări pe email** (`GET`/`PUT /api/notifications`).
 They are on by default, including for existing accounts.

@@ -63,6 +63,21 @@ export function formatLongDate(iso: string): string {
   return fromIso(iso).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
+/** "10 ianuarie", for sentences, with the year when it is not the current one. */
+export function formatDay(iso: string): string {
+  const date = fromIso(iso)
+  return date.toLocaleDateString(LOCALE, {
+    day: 'numeric',
+    month: 'long',
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  })
+}
+
+/** "de pe 3 ianuarie până pe 10 ianuarie", or "pe 3 ianuarie" for a single day. */
+export function formatPeriod(from: string, until: string): string {
+  return from === until ? `pe ${formatDay(from)}` : `de pe ${formatDay(from)} până pe ${formatDay(until)}`
+}
+
 /** Short weekday name, e.g. "mie.". */
 export function formatWeekday(iso: string): string {
   return fromIso(iso).toLocaleDateString(LOCALE, { weekday: 'short' })

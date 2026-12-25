@@ -105,6 +105,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             user.Property(u => u.ShowDueAlert).HasDefaultValue(true);
             user.Property(u => u.EmailNotifications).HasDefaultValue(true);
             user.Property(u => u.InboxSince).HasDefaultValueSql("now()");
+            user.HasOne(u => u.Substitute).WithMany().HasForeignKey(u => u.SubstituteId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Group>(group =>
@@ -189,6 +190,7 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             forward.HasOne(f => f.From).WithMany().HasForeignKey(f => f.FromUserId).OnDelete(DeleteBehavior.Cascade);
             forward.HasOne(f => f.ToUser).WithMany().HasForeignKey(f => f.ToUserId).OnDelete(DeleteBehavior.SetNull);
             forward.HasOne(f => f.ToGroup).WithMany().HasForeignKey(f => f.ToGroupId).OnDelete(DeleteBehavior.SetNull);
+            forward.HasOne<User>().WithMany().HasForeignKey(f => f.GivenById).OnDelete(DeleteBehavior.SetNull);
             forward.HasIndex(f => f.FromUserId);
         });
 

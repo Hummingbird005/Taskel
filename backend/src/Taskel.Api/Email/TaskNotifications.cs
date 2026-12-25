@@ -61,8 +61,9 @@ public class TaskNotifier(
     /// while nobody has taken it. The person who did it is never told, and neither is anyone who
     /// turned the notifications off. Never throws: a notification must not fail the action.
     /// </summary>
+    /// <param name="onLeave">Who the task was given to, when it went to their substitute instead: the email says so.</param>
     public async Task TaskReceivedAsync(TaskItem task, Guid actorId, TaskNotificationReason reason, string? note = null,
-        CancellationToken ct = default)
+        User? onLeave = null, CancellationToken ct = default)
     {
         // The action is done: whoever closes the page now must not cost the others their email.
         ct = CancellationToken.None;
@@ -81,7 +82,7 @@ public class TaskNotifier(
             var revoked = await db.TaskRevocations.Where(r => r.TaskId == task.Id).Select(r => r.UserId).ToListAsync(ct);
             await queue.AddAsync(db, [.. recipients
                 .Where(u => u.Id != actorId && u.EmailNotifications && !revoked.Contains(u.Id))
-                .Select(u => new Notice(u.Id, Compose(task, u, actor, group, reason, note, settings.Notifications.PublicUrl), task.Id))]);
+                .Select(u => new Notice(u.Id, Compose(task, u, actor, group, reason, note, settings.Notifications.PublicUrl, onLeave), task.Id))]);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -146,10 +147,12 @@ public class TaskNotifier(
     /// Written in Romanian, like the interface.
     /// </summary>
     public static EmailMessage Compose(TaskItem task, User recipient, User actor, Group? group,
-        TaskNotificationReason reason, string? note, string? publicUrl)
+        TaskNotificationReason reason, string? note, string? publicUrl, User? onLeave = null)
     {
         var actorName = NameOf(actor);
         var what = WhatHappened(group, reason);
+        if (onLeave is { AwayUntil: { } until })
+            what += $" Ajunge la tine pentru că {NameOf(onLeave)} e în concediu până pe {AbsenceNotifier.Day(until)} și te-a ales înlocuitor.";
         var noteLabel = reason switch
         {
             TaskNotificationReason.Returned => "Rezolvarea lui ",

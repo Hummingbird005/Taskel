@@ -99,7 +99,9 @@ export function buildThread(task: TaskItem, messages: TaskMessage[], canSendBack
     original: true,
   })
   if (email && !onCopy) {
-    const given = task.forwards.length === 0 && task.assignee ? ` și i l-a dat lui ${task.assignee.displayName}` : ''
+    // Given to someone on leave, it went on from them at once.
+    const first = task.forwards.length === 0 ? task.assignee : task.forwards[0].onLeave ? task.forwards[0].from : null
+    const given = first ? ` și i l-a dat lui ${first.displayName}` : ''
     items.push({ type: 'event', key: 'brought', at: task.createdAt, who: user(task.createdBy), what: `a adus emailul în Taskel${given}`, icon: 'mail' })
   }
   // On a copy the instructions are the distribution's message, already in the thread.
@@ -118,7 +120,16 @@ export function buildThread(task: TaskItem, messages: TaskMessage[], canSendBack
 
   task.forwards.forEach((step, i) => {
     const to: Party = step.toUser ? user(step.toUser) : { name: step.toGroup ? `grupul ${step.toGroup.name}` : '—' }
-    if (step.note) {
+    if (step.onLeave) {
+      items.push({
+        type: 'event',
+        key: `forward-${i}`,
+        at: step.at,
+        who: null,
+        what: `${step.from.displayName} avea concediu: task-ul a ajuns la înlocuitor, ${to.name}`,
+        icon: 'umbrella',
+      })
+    } else if (step.note) {
       items.push({
         type: 'message',
         key: `forward-${i}`,

@@ -4,6 +4,7 @@ import AdminUsers from './AdminUsers'
 import AuditLog from './AuditLog'
 import EmailNotifications from './EmailNotifications'
 import Groups from './Groups'
+import AbsencePanel from './AbsencePanel'
 import Integrations from './Integrations'
 import Projects from './Projects'
 import SystemSettings from './SystemSettings'
@@ -48,6 +49,8 @@ export default function PageView({
           <Integrations onSessionExpired={onSessionExpired} />
         </>
       )
+    case 'absence':
+      return <AbsencePanel userId={user.id} today={today} onSessionExpired={onSessionExpired} />
     case 'team':
       return <Team user={user} today={today} onSessionExpired={onSessionExpired} initialTab={teamTab} onOpenProject={onOpenProject} />
     case 'teamTasks':
