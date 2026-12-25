@@ -27,14 +27,17 @@ export interface AuthOptions {
   keycloak: boolean
   /** The text on that button. */
   keycloakName: string | null
+  /** Whether an administrator named in the server's configuration has yet to create their account, with the setup code. */
+  adminSetup: boolean
 }
 
 export const DEFAULT_AUTH_OPTIONS: AuthOptions = {
-  localRegistration: true,
+  localRegistration: false,
   activeDirectory: false,
   activeDirectoryDomain: null,
   keycloak: false,
   keycloakName: null,
+  adminSetup: false,
 }
 
 /** Where the browser goes to sign in with Keycloak: the API sends it on to Keycloak and back. */
@@ -57,7 +60,9 @@ export const authApi = {
   /** Signs in with an Active Directory account. */
   loginDirectory: (username: string, password: string) =>
     request<User>('/auth/login/directory', post({ username, password })),
-  register: (email: string, password: string) => request<User>('/auth/register', post({ email, password })),
+  /** Creates a local account. The setup code is only for an administrator named in the server's configuration. */
+  register: (email: string, password: string, setupCode?: string) =>
+    request<User>('/auth/register', post({ email, password, setupCode })),
   /** Ends the session. For a Keycloak session, returns the address that ends the Keycloak session too. */
   logout: async (): Promise<string | null> => {
     const result = await request<{ logoutUrl: string | null } | undefined>('/auth/logout', { method: 'POST' })

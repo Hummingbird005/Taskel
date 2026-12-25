@@ -51,7 +51,7 @@
   <tr><td>Domeniu</td><td>Cont de Active Directory. Parola se verifică la controlerul de domeniu.</td></tr>
   <tr><td>Keycloak</td><td>Cont care se conectează prin Keycloak.</td></tr>
 </table>
-<p>Un cont are un singur tip. Un cont local devine cont de domeniu sau Keycloak atunci când persoana cu aceeași adresă de email se conectează prima dată pe acea cale: își păstrează task-urile, iar parola locală nu mai funcționează.</p>
+<p>Un cont are un singur tip. Un cont local devine cont de domeniu sau Keycloak atunci când persoana cu aceeași adresă de email se conectează prima dată pe acea cale: își păstrează task-urile, iar parola locală, sesiunile deschise și token-urile API de dinainte nu mai funcționează. Token-ul pentru Outlook trebuie creat din nou.</p>
 <h3>Schimbarea rolului</h3>
 <p>Alege rolul din lista din dreptul persoanei. Se salvează imediat și se aplică de la următoarea acțiune a persoanei, fără reconectare.</p>
 <p>Lista este blocată în două situații:</p>
@@ -256,14 +256,14 @@
   <li>Sunt săriți utilizatorii fără adresă de email, cei a căror adresă aparține deja unui cont de domeniu și cei a căror adresă aparține unui cont local, dar nu este verificată în Keycloak.</li>
 </ul>
 <h3>Conturile existente</h3>
-<div class="warn"><strong>Preluarea conturilor locale</strong>Un cont local cu aceeași adresă de email este preluat de contul Keycloak (își păstrează task-urile, parola locală nu mai funcționează) <b>doar dacă adresa este marcată ca verificată în Keycloak</b>. Altfel, conectarea este refuzată cu un mesaj explicit. Regula există ca nimeni să nu poată prelua contul altcuiva punându-și în Keycloak adresa lui. Conturile de domeniu nu sunt preluate niciodată.</div>
+<div class="warn"><strong>Preluarea conturilor locale</strong>Un cont local cu aceeași adresă de email este preluat de contul Keycloak (își păstrează task-urile; parola locală, sesiunile și token-urile API de dinainte nu mai funcționează) <b>doar dacă adresa este marcată ca verificată în Keycloak</b>. Altfel, conectarea este refuzată cu un mesaj explicit. Regula există ca nimeni să nu poată prelua contul altcuiva punându-și în Keycloak adresa lui. Aceeași condiție se aplică adreselor de administrator din configurația serverului (<code>Auth:AdminEmails</code>). Conturile de domeniu nu sunt preluate niciodată.</div>
 <p>La deconectarea din Taskel se închide și sesiunea din Keycloak, deci la următoarea conectare se cere din nou parola.</p>
 <h3>Mesaje de refuz la conectare</h3>
 <table>
   <tr><th style="width:46%">Mesajul văzut de utilizator</th><th>Cauza</th></tr>
   <tr><td>Contul tău din Keycloak nu are o adresă de email validă</td><td>Utilizatorul nu are email în Keycloak.</td></tr>
   <tr><td>Adresa de email … este folosită deja</td><td>Adresa aparține unui cont de domeniu sau altui cont Keycloak.</td></tr>
-  <tr><td>Există deja un cont local cu adresa ta…</td><td>Adresa nu este verificată în Keycloak. Bifează „Email verified” la utilizator.</td></tr>
+  <tr><td>Adresa ta trebuie să fie verificată în Keycloak…</td><td>Adresa nu este verificată în Keycloak. Bifează „Email verified” la utilizator.</td></tr>
   <tr><td>Contul tău din Keycloak nu are acces la Taskel</td><td>Lipsește rolul obligatoriu.</td></tr>
   <tr><td>Conectarea cu Keycloak nu a reușit</td><td>Altă cauză; detaliile sunt în jurnalul serverului.</td></tr>
 </table>
@@ -400,7 +400,7 @@
 <h2>Recomandări de securitate</h2>
 <ul>
   <li><b>Folosește doar HTTPS</b> pentru adresa aplicației.</li>
-  <li><b>Oprește înregistrarea liberă</b> a conturilor locale pe un server accesibil din internet (setarea <code>Auth:AllowLocalRegistration</code>, în configurația serverului). Adresele conturilor locale nu sunt verificate, iar oricine s-ar putea înregistra.</li>
+  <li><b>Lasă oprită înregistrarea liberă</b> a conturilor locale (setarea <code>Auth:AllowLocalRegistration</code>, în configurația serverului; oprită implicit). Adresele conturilor locale nu sunt verificate, iar oricine s-ar putea înregistra.</li>
   <li><b>Lasă bifate</b> „Cere conexiune criptată (TLS)”, LDAPS și „Cere HTTPS pentru Keycloak”.</li>
   <li><b>Restrânge accesul</b> cu „Grup obligatoriu” (Active Directory) sau „Rol obligatoriu” (Keycloak), dacă nu toți angajații trebuie să folosească aplicația.</li>
   <li><b>Dă rolul de administrator</b> cât mai puținor persoane, dar nu uneia singure.</li>

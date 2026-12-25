@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.ComponentModel.DataAnnotations;
+using Taskel.Api.Directory;
 using Taskel.Api.Validation;
 
 namespace Taskel.Api.Models;
@@ -82,11 +83,18 @@ public class User
     /// the inbox start from the moment it was added, so their old tasks do not all show as unread.
     /// </summary>
     public DateTime InboxSince { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// A session is valid only while it carries this value: a new one ends every session opened before. Null until that
+    /// happens the first time.
+    /// </summary>
+    public Guid? SessionStamp { get; set; }
 }
 
 public record RegisterRequest(
     [Required, StringLength(StrictEmailAttribute.MaxLength), StrictEmail] string Email,
-    [Required, StringLength(128, MinimumLength = 8)] string Password);
+    [Required, StringLength(128, MinimumLength = 8)] string Password,
+    [StringLength(AuthOptions.MaxSetupCodeLength)] string? SetupCode = null);
 
 public record LoginRequest(
     [Required, StringLength(StrictEmailAttribute.MaxLength), SafeText] string Email,
@@ -132,8 +140,10 @@ public record UpdateUserRequest(
 /// <summary>What the sign-in screen should offer.</summary>
 /// <param name="Keycloak">Whether the "sign in with Keycloak" button is offered.</param>
 /// <param name="KeycloakName">The text on that button, e.g. the company's single sign-on name.</param>
+/// <param name="AdminSetup">Whether an administrator named in the configuration can create their account with the setup code.</param>
 public record AuthOptionsResponse(
-    bool LocalRegistration, bool ActiveDirectory, string? ActiveDirectoryDomain, bool Keycloak = false, string? KeycloakName = null);
+    bool LocalRegistration, bool ActiveDirectory, string? ActiveDirectoryDomain, bool Keycloak = false, string? KeycloakName = null,
+    bool AdminSetup = false);
 
 /// <param name="LogoutUrl">Where to send the browser to end the Keycloak session too; null for other accounts.</param>
 public record LogoutResponse(string? LogoutUrl);

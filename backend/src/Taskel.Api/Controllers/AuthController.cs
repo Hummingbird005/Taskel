@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Taskel.Api.Audit;
+using Taskel.Api.Auth;
 using Taskel.Api.Data;
 using Taskel.Api.Directory;
 using Taskel.Api.Integrations;
@@ -33,12 +33,20 @@ public class AuthController(
 
     /// <summary>What the sign-in screen should offer. Public, so it can be read before signing in.</summary>
     [HttpGet("options")]
-    public ActionResult<AuthOptionsResponse> Options()
+    public async Task<ActionResult<AuthOptionsResponse>> Options(CancellationToken ct)
     {
         var ad = settings.Directory;
         var keycloak = settings.Keycloak;
         return Ok(new AuthOptionsResponse(authOptions.Value.AllowLocalRegistration, ad.IsUsable, ad.IsUsable ? ad.Domain : null,
-            keycloak.IsUsable, keycloak.IsUsable ? keycloak.DisplayName : null));
+            keycloak.IsUsable, keycloak.IsUsable ? keycloak.DisplayName : null, await AdminSetupAsync(ct)));
+    }
+
+    /// <summary>Whether an administrator named in the configuration has no account yet and could create it with the setup code.</summary>
+    private async Task<bool> AdminSetupAsync(CancellationToken ct)
+    {
+        if (!authOptions.Value.HasSetupCode) return false;
+        var named = authOptions.Value.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(NormalizeEmail).Distinct().ToList();
+        return named.Count > 0 && await db.Users.CountAsync(u => named.Contains(u.Email), ct) < named.Count;
     }
 
     /// <summary>
@@ -53,13 +61,27 @@ public class AuthController(
         return Challenge(new AuthenticationProperties { RedirectUri = PublicAddress.HomeOf(Request, settings) }, KeycloakOptions.Scheme);
     }
 
+    /// <summary>
+    /// Creates a local account and signs in. An address named in <see cref="AuthOptions.AdminEmails"/> needs the setup
+    /// code, whether or not registration is open: the account is an administrator's from the start.
+    /// </summary>
     [HttpPost("register")]
+    [EnableRateLimiting(LoginRateLimit)]
     public async Task<ActionResult<UserResponse>> Register(RegisterRequest request, CancellationToken ct)
     {
-        if (!authOptions.Value.AllowLocalRegistration)
+        var auth = authOptions.Value;
+        var email = NormalizeEmail(request.Email);
+        var isAdmin = auth.IsAdminEmail(email);
+        var hasCode = auth.IsSetupCode(request.SetupCode);
+        if ((request.SetupCode is not null && !hasCode) || (isAdmin && !hasCode && auth.AllowLocalRegistration))
+        {
+            await RefuseSignInAsync(AuditVia.Local, null, AuditResult.Refused, "setup-code", ct);
+            return Problem(statusCode: StatusCodes.Status403Forbidden, type: "setup-code",
+                title: "This account needs the setup code from the server's configuration (Auth:SetupCode).");
+        }
+        if (!auth.AllowLocalRegistration && !(isAdmin && hasCode))
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Creating local accounts is turned off.");
 
-        var email = NormalizeEmail(request.Email);
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
             return EmailTaken();
 
@@ -236,14 +258,9 @@ public class AuthController(
     private ObjectResult InvalidCredentials(string title) =>
         Problem(statusCode: StatusCodes.Status401Unauthorized, title: title);
 
-    private Task SignInAsync(User user)
-    {
-        var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Email, user.Email)],
-            CookieAuthenticationDefaults.AuthenticationScheme);
-        return HttpContext.SignInAsync(
+    private Task SignInAsync(User user) =>
+        HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity),
+            SessionClaims.PrincipalOf(user),
             new AuthenticationProperties { IsPersistent = true });
-    }
 }

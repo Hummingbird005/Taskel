@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 using Taskel.Api.Models;
 
@@ -76,8 +78,26 @@ public class AuthOptions
 {
     public const string Section = "Auth";
 
-    /// <summary>Whether anyone can create a local (email + password) account.</summary>
-    public bool AllowLocalRegistration { get; set; } = true;
+    /// <summary>
+    /// Whether anyone can create a local (email + password) account. Off unless asked for (on in Development): the
+    /// addresses are not verified.
+    /// </summary>
+    public bool AllowLocalRegistration { get; set; }
+
+    public const int MinSetupCodeLength = 12;
+    public const int MaxSetupCodeLength = 256;
+    /// <summary>
+    /// The code with which the administrators named in <see cref="AdminEmails"/> create their local account, also while
+    /// registration is off. Without it nobody can register one of those addresses, as whoever did would be an administrator.
+    /// </summary>
+    public string? SetupCode { get; set; }
+    public bool HasSetupCode => SetupCode?.Trim().Length is >= MinSetupCodeLength and <= MaxSetupCodeLength;
+
+    /// <summary>Whether this is the setup code. Takes the same time wherever the two differ.</summary>
+    public bool IsSetupCode(string? code) =>
+        HasSetupCode && code is not null && CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(Encoding.UTF8.GetBytes(code.Trim())), SHA256.HashData(Encoding.UTF8.GetBytes(SetupCode!.Trim())));
+
     /// <summary>Sign-in attempts allowed per minute from one address, to slow password guessing and protect AD lockout.</summary>
     public int LoginAttemptsPerMinute { get; set; } = 10;
     /// <summary>
@@ -89,6 +109,8 @@ public class AuthOptions
     /// <summary>The role a user acts with: the configured administrators, otherwise the account's own role.</summary>
     public UserRole EffectiveRole(User user) => IsConfiguredAdmin(user) ? UserRole.Admin : user.Role;
 
-    public bool IsConfiguredAdmin(User user) =>
-        AdminEmails.Any(email => string.Equals(email?.Trim(), user.Email, StringComparison.OrdinalIgnoreCase));
+    public bool IsConfiguredAdmin(User user) => IsAdminEmail(user.Email);
+
+    public bool IsAdminEmail(string address) =>
+        AdminEmails.Any(email => string.Equals(email?.Trim(), address, StringComparison.OrdinalIgnoreCase));
 }

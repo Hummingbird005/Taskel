@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Email;
 using Taskel.Api.Models;
@@ -17,6 +18,8 @@ public class AccountLifecycle(TaskelDbContext db, AccountStatus accounts, Depart
     {
         if (user.LeftAt is not null) return null;
         user.LeftAt = DateTime.UtcNow;
+        // Should they come back, they sign in again: a session from before does not come back with them.
+        user.SessionStamp = Guid.NewGuid();
         user.LeftByDirectory = byDirectory;
         await db.SaveChangesAsync(ct);
         accounts.Forget(user.Id);
@@ -24,6 +27,22 @@ public class AccountLifecycle(TaskelDbContext db, AccountStatus accounts, Depart
         if (notify) await notifier.MovedAsync(db, [move], ct);
         return move;
     }
+
+    /// <summary>
+    /// A local account becomes one of Active Directory or Keycloak. Its address was never verified, so whoever made it
+    /// may not be the person signing in now: the password, the sessions and the API tokens from before stop working.
+    /// The caller saves, then calls <see cref="TakenOver"/>.
+    /// </summary>
+    public async Task TakeOverAsync(User user, CancellationToken ct)
+    {
+        user.PasswordHash = string.Empty;
+        user.SessionStamp = Guid.NewGuid();
+        // Not a bulk delete: the audit log records each revocation from the save.
+        db.ApiTokens.RemoveRange(await db.ApiTokens.Where(t => t.UserId == user.Id).ToListAsync(ct));
+    }
+
+    /// <summary>After the save of <see cref="TakeOverAsync"/>: the old sessions end now, not in a few seconds.</summary>
+    public void TakenOver(User user) => accounts.Forget(user.Id);
 
     /// <summary>Emails the managers about several departures at once.</summary>
     public Task NotifyAsync(IReadOnlyList<DepartmentMove> moves, CancellationToken ct) => notifier.MovedAsync(db, moves, ct);

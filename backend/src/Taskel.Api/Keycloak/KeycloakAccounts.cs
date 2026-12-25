@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Taskel.Api.Audit;
+using Taskel.Api.Auth;
 using Taskel.Api.Data;
+using Taskel.Api.Directory;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
 
@@ -14,7 +17,7 @@ public enum KeycloakRefusal
     NoEmail,
     /// <summary>The address belongs to an Active Directory account or another Keycloak account.</summary>
     EmailTaken,
-    /// <summary>The address belongs to a local account, and Keycloak has not verified it.</summary>
+    /// <summary>The address belongs to a local account or a configured administrator, and Keycloak has not verified it.</summary>
     EmailUnverified,
     /// <summary>The user lacks the role required to use Taskel.</summary>
     RoleMissing
@@ -24,7 +27,8 @@ public enum KeycloakRefusal
 public record KeycloakLink(User? User, KeycloakRefusal? Refusal, bool Created = false);
 
 /// <summary>Keeps Taskel accounts in step with the Keycloak accounts that sign in or are imported.</summary>
-public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
+public class KeycloakAccounts(
+    TaskelDbContext db, ExternalAccounts external, AccountLifecycle lifecycle, IOptions<AuthOptions> authOptions)
 {
     /// <summary>
     /// Returns the Taskel account for a Keycloak user at sign-in, creating or linking it, with the
@@ -67,7 +71,7 @@ public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
 
     /// <summary>
     /// Finds the account by its Keycloak id, otherwise by its email. A local account with the same
-    /// email is taken over (it keeps its tasks; its password stops working), but only on an address
+    /// email is taken over (it keeps its tasks; its password, sessions and API tokens stop working), but only on an address
     /// Keycloak verified: otherwise anyone able to set their own email in Keycloak could take over
     /// any local account. Accounts of Active Directory or of another Keycloak user are never taken.
     /// </summary>
@@ -86,7 +90,7 @@ public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
             if (refusal is not null) return new KeycloakLink(null, refusal);
             created = sameEmail is null;
             user = sameEmail ?? db.Users.Add(new User { Email = account.Email }).Entity;
-            user.PasswordHash = string.Empty;
+            if (!created) await lifecycle.TakeOverAsync(user, ct);
             user.KeycloakSubject = account.Subject;
         }
         else if (sameEmail is null && account.EmailVerified)
@@ -105,13 +109,18 @@ public class KeycloakAccounts(TaskelDbContext db, ExternalAccounts external)
             db.ChangeTracker.Clear();
             return new KeycloakLink(null, KeycloakRefusal.EmailTaken);
         }
+        lifecycle.TakenOver(user);
         return new KeycloakLink(user, null, created);
     }
 
-    /// <summary>Why an existing account with the same address may not become this Keycloak account; null when it may (or there is none).</summary>
-    private static KeycloakRefusal? Takeover(User? sameEmail, KeycloakUser account)
+    /// <summary>
+    /// Why this address cannot be given to a Keycloak account seen for the first time; null when it can. An address that
+    /// makes its account an administrator (<see cref="AuthOptions.AdminEmails"/>) must be verified, like a local account's.
+    /// </summary>
+    private KeycloakRefusal? Takeover(User? sameEmail, KeycloakUser account)
     {
-        if (sameEmail is null) return null;
+        if (sameEmail is null)
+            return !account.EmailVerified && authOptions.Value.IsAdminEmail(account.Email!) ? KeycloakRefusal.EmailUnverified : null;
         if (sameEmail.IsExternal) return KeycloakRefusal.EmailTaken;
         return account.EmailVerified ? null : KeycloakRefusal.EmailUnverified;
     }

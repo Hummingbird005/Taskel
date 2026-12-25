@@ -914,6 +914,9 @@ namespace Taskel.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasComputedColumnSql("lower(translate(coalesce(\"DisplayName\", \"Email\") || chr(1) || \"Email\", 'ĂÂÎȘŞȚŢÁÀÄÉÈËÍÏÓÖÚÜÇăâîșşțţáàäéèëíïóöúüç', 'AAISSTTAAAEEEIIOOUUCaaissttaaaeeeiioouuc'))", true);
 
+                    b.Property<Guid?>("SessionStamp")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("ShowDueAlert")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

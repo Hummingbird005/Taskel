@@ -57,6 +57,7 @@ public static class AuditText
         ["wrong-password"] = "Parolă greșită",
         ["no-local-password"] = "Contul nu are parolă în Taskel",
         ["account-deactivated"] = "Cont dezactivat",
+        ["setup-code"] = "Cod de instalare lipsă sau greșit",
         ["wrong-credentials"] = "Utilizator sau parolă greșită",
         ["directory-unavailable"] = "Active Directory nu răspunde",
         ["email-taken"] = "Adresa aparține altui cont",

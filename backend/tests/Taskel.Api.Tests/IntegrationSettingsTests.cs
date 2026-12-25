@@ -428,9 +428,9 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
 
     /// <summary>Goes through the whole sign-in as a browser would, with Keycloak saying <paramref name="idClaims"/>.</summary>
     private async Task<(HttpClient Browser, HttpResponseMessage Callback)> SignInWithKeycloakAsync(
-        Dictionary<string, object> idClaims, Dictionary<string, object>? accessClaims = null)
+        Dictionary<string, object> idClaims, Dictionary<string, object>? accessClaims = null, WebApplicationFactory<Program>? server = null)
     {
-        var browser = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var browser = (server ?? factory).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var start = await browser.GetAsync("/api/auth/keycloak/login");
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
@@ -535,7 +535,8 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
     public async Task A_Local_Account_Is_Taken_Over_Only_On_A_Verified_Address()
     {
         await SaveKeycloakAsync();
-        var (_, local) = await factory.CreateUserAsync();
+        var (localSession, local) = await factory.CreateUserAsync();
+        var (localToken, _) = await factory.CreateTokenClientAsync(localSession);
 
         var (_, unverified) = await SignInWithKeycloakAsync(Person(Guid.NewGuid().ToString(), local.Email, verified: false));
         Assert.Equal("https://taskel.test.invalid/?loginError=keycloak-email-unverified", unverified.Headers.Location!.AbsoluteUri);
@@ -545,9 +546,25 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
         Assert.Equal(local.Id, me!.Id);
         Assert.True(me.IsKeycloakAccount);
 
-        // The local password no longer works.
+        // What opened the local account no longer works: the session, the API token and the password.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await localSession.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await localToken.GetAsync("/api/tasks")).StatusCode);
         var login = await factory.CreateClient().PostApiAsync("/api/auth/login", new LoginRequest(local.Email, "test-password-123"));
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_Unverified_Address_Does_Not_Make_A_Configured_Administrator()
+    {
+        await SaveKeycloakAsync();
+        var address = $"admin-{Guid.NewGuid():N}@example.com";
+        using var server = factory.WithWebHostBuilder(b => b.UseSetting("Auth:AdminEmails:0", address));
+
+        var (_, unverified) = await SignInWithKeycloakAsync(Person(Guid.NewGuid().ToString(), address, verified: false), server: server);
+        Assert.Equal("https://taskel.test.invalid/?loginError=keycloak-email-unverified", unverified.Headers.Location!.AbsoluteUri);
+
+        var (browser, _) = await SignInWithKeycloakAsync(Person(Guid.NewGuid().ToString(), address), server: server);
+        Assert.Equal(UserRole.Admin, (await browser.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
     }
 
     [Fact]
