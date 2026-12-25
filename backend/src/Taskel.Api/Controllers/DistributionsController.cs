@@ -142,7 +142,7 @@ public class DistributionsController(ITaskRepository repository, Distributions d
         var userId = User.GetUserId();
         var task = await repository.GetAsync(userId, id, ct);
         if (task is null) return null;
-        return (task, TasksController.AccessOf(task, userId, await repository.GetGroupIdsAsync(userId, ct)));
+        return (task, TaskControllerBase.AccessOf(task, userId, await repository.GetGroupIdsAsync(userId, ct)));
     }
 
     private async Task<ActionResult<TaskResponse>> ReloadAsync(Guid id, CancellationToken ct) =>
