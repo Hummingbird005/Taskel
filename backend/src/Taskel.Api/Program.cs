@@ -99,6 +99,8 @@ builder.Services.AddScoped<AuditRetention>();
 builder.Services.AddHostedService<AuditCleaner>();
 builder.Services.AddScoped<TokenLifetime>();
 builder.Services.AddHostedService<ExpiredTokenCleaner>();
+builder.Services.AddScoped<TokenNotifier>();
+builder.Services.AddHostedService<TokenWarningScheduler>();
 
 // Sign-in attempts are limited per client address, to slow password guessing and to keep
 // repeated failures from locking accounts in Active Directory.

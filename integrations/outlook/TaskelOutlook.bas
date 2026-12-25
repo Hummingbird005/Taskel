@@ -674,6 +674,12 @@ Private Sub NoteAttachmentProblem(ByVal fileName As String, ByVal reason As Stri
     attachmentProblems = attachmentProblems & "- " & Left$(fileName, 80) & ": " & Left$(reason, 160) & vbCrLf
 End Sub
 
+' Whether Taskel refused the token because it expired: unlike one that was
+' revoked, it works again once it is extended in Taskel.
+Private Function TokenExpired(ByVal status As Long, ByVal detail As String) As Boolean
+    TokenExpired = (status = 401 And InStr(1, detail, "token_expired", vbTextCompare) > 0)
+End Function
+
 Private Function UploadFailureText(ByVal status As Long, ByVal detail As String) As String
     Select Case status
         Case 0
@@ -683,7 +689,11 @@ Private Function UploadFailureText(ByVal status As Long, ByVal detail As String)
         Case 409
             UploadFailureText = "the task already has the most files it can hold"
         Case 401
-            UploadFailureText = "the API token was rejected"
+            If TokenExpired(status, detail) Then
+                UploadFailureText = "the API token has expired"
+            Else
+                UploadFailureText = "the API token was rejected"
+            End If
         Case Else
             UploadFailureText = "Taskel answered with an error (" & status & ")"
     End Select
@@ -851,8 +861,14 @@ Private Function FailureText(ByVal status As Long, ByVal detail As String) As St
         Case -1
             FailureText = detail
         Case 401
-            FailureText = "Taskel rejected the API token. It may have been revoked." & vbCrLf & _
-                "Create a new token in Taskel and run ConfigureTaskel."
+            If TokenExpired(status, detail) Then
+                FailureText = "Your Taskel API token has expired." & vbCrLf & _
+                    "Extend it in Taskel: Integrari > Prelungeste. Then try again: the token stays " & _
+                    "the same, so there is nothing to change in Outlook."
+            Else
+                FailureText = "Taskel rejected the API token. It may have been revoked." & vbCrLf & _
+                    "Create a new token in Taskel and run ConfigureTaskel."
+            End If
         Case Else
             FailureText = "Taskel answered with an error (" & status & ")." & vbCrLf & vbCrLf & detail
     End Select

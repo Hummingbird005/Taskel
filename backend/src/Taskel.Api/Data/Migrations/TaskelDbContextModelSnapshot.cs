@@ -173,6 +173,9 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<Guid?>("TaskId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("TokenId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NextAttemptAt", "Id")
@@ -234,6 +237,9 @@ namespace Taskel.Api.Data.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("WarnedDays")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

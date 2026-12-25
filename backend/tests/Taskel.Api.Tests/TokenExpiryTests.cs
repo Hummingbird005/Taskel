@@ -1,9 +1,13 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Taskel.Api.Audit;
 using Taskel.Api.Auth;
+using Taskel.Api.Email;
 using Taskel.Api.Models;
 
 namespace Taskel.Api.Tests;
@@ -12,6 +16,17 @@ namespace Taskel.Api.Tests;
 public class TokenExpiryApiFactory : IntegrationsApiFactory
 {
     protected override string ConnectionString => WithDatabase("taskel_test_tokens");
+
+    /// <summary>The emails wait until a test sends them.</summary>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureServices(services =>
+        {
+            foreach (var worker in services.Where(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(NotificationWorker)).ToList())
+                services.Remove(worker);
+        });
+    }
 }
 
 public class TokenExpiryTests(TokenExpiryApiFactory factory) : IClassFixture<TokenExpiryApiFactory>
@@ -164,5 +179,139 @@ public class TokenExpiryTests(TokenExpiryApiFactory factory) : IClassFixture<Tok
             return await db.SaveChangesAsync();
         });
         Assert.Equal(60, (await admin.GetApiAsync<TokenSettingsResponse>(Settings))!.ValidMonths);
+    }
+
+    private async Task<T> WithAsync<TService, T>(Func<TService, Task<T>> action) where TService : notnull
+    {
+        using var scope = factory.Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    /// <summary>Looks for tokens about to expire as if <paramref name="later"/> had passed.</summary>
+    private Task<int> WarnAsync(TimeSpan later = default) => WithAsync<TokenNotifier, int>(n => n.WarnAsync(DateTime.UtcNow + later));
+
+    private Task<List<OutgoingEmail>> WaitingAsync(Guid userId) =>
+        factory.InDbAsync(db => db.OutgoingEmails.AsNoTracking().Where(e => e.RecipientId == userId).OrderBy(e => e.Id).ToListAsync());
+
+    private async Task SendAllAsync()
+    {
+        while (await WithAsync<NotificationSender, SendOutcome>(s => s.SendNextAsync(DateTime.UtcNow)) != SendOutcome.Nothing) { }
+    }
+
+    [Fact]
+    public async Task The_Owner_Is_Told_Two_Weeks_Before_And_On_The_Last_Day_Once_Each()
+    {
+        var (session, user) = await factory.CreateUserAsync();
+        var (_, token) = await factory.CreateTokenClientAsync(session, "Laptop <birou>");
+        await ExpireAsync(token.Id, DateTime.UtcNow.AddDays(15));
+        await WarnAsync();
+        Assert.Empty(await WaitingAsync(user.Id));
+
+        // Telling is not something the audit log records.
+        Assert.Empty(await RecordedAsync(async () =>
+        {
+            await WarnAsync(TimeSpan.FromDays(1.5));
+            await WarnAsync(TimeSpan.FromDays(1.6));
+        }));
+        var first = Assert.Single(await WaitingAsync(user.Id));
+        Assert.Equal(token.Id, first.TokenId);
+        Assert.Contains("„Laptop <birou>” expiră pe ", first.Subject);
+        Assert.Contains("https://taskel.test.invalid/?view=integrations", first.Body);
+        Assert.Contains("https://taskel.test.invalid/?view=integrations", first.HtmlBody);
+        Assert.Contains("Laptop &lt;birou&gt;", first.HtmlBody);
+        Assert.DoesNotContain("<birou>", first.HtmlBody);
+
+        await WarnAsync(TimeSpan.FromDays(14.5));
+        await WarnAsync(TimeSpan.FromDays(14.6));
+        Assert.Equal(2, (await WaitingAsync(user.Id)).Count);
+        await SendAllAsync();
+        Assert.Equal(2, factory.Emails.NotificationsTo(user.Email).Count);
+
+        // Once extended, it is told again the next time it is about to expire.
+        (await session.PostAsync($"{Tokens}/{token.Id}/extend", null)).EnsureSuccessStatusCode();
+        await ExpireAsync(token.Id, DateTime.UtcNow.AddHours(5));
+        await WarnAsync();
+        await WarnAsync();
+        Assert.Single(await WaitingAsync(user.Id));
+    }
+
+    [Fact]
+    public async Task A_Warning_Is_Not_Sent_Once_The_Token_Is_Extended_Or_Revoked()
+    {
+        var (session, user) = await factory.CreateUserAsync();
+        var (_, extended) = await factory.CreateTokenClientAsync(session, "Extended");
+        var (_, revoked) = await factory.CreateTokenClientAsync(session, "Revoked");
+        var (_, kept) = await factory.CreateTokenClientAsync(session, "Kept");
+        foreach (var token in new[] { extended, revoked, kept }) await ExpireAsync(token.Id, DateTime.UtcNow.AddDays(3));
+        await WarnAsync();
+        Assert.Equal(3, (await WaitingAsync(user.Id)).Count);
+
+        (await session.PostAsync($"{Tokens}/{extended.Id}/extend", null)).EnsureSuccessStatusCode();
+        await SendOneAsync(extended.Id);
+        Assert.Empty(factory.Emails.NotificationsTo(user.Email));
+
+        (await session.DeleteAsync($"{Tokens}/{revoked.Id}")).EnsureSuccessStatusCode();
+        await WithAsync<NotificationSender, int>(async s => { await s.TidyAsync(DateTime.UtcNow); return 0; });
+        Assert.Equal(kept.Id, Assert.Single(await WaitingAsync(user.Id)).TokenId);
+        await SendAllAsync();
+        Assert.Contains("„Kept”", Assert.Single(factory.Emails.NotificationsTo(user.Email)).Subject);
+    }
+
+    /// <summary>Sends the email about one token, before any other.</summary>
+    private async Task SendOneAsync(Guid tokenId)
+    {
+        await factory.InDbAsync(db => db.OutgoingEmails.Where(e => e.TokenId == tokenId)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.NextAttemptAt, DateTime.UtcNow.AddDays(-1))));
+        Assert.Equal(SendOutcome.Dropped, await WithAsync<NotificationSender, SendOutcome>(s => s.SendNextAsync(DateTime.UtcNow)));
+    }
+
+    [Fact]
+    public async Task Nobody_Is_Told_Who_Left_Or_Wants_No_Emails_And_Nothing_About_An_Expired_Token()
+    {
+        var (quietSession, quiet) = await factory.CreateUserAsync();
+        var (_, quietToken) = await factory.CreateTokenClientAsync(quietSession);
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == quiet.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailNotifications, false)));
+        var (leftSession, left) = await factory.CreateUserAsync();
+        var (_, leftToken) = await factory.CreateTokenClientAsync(leftSession);
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == left.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.LeftAt, DateTime.UtcNow)));
+        var (lateSession, late) = await factory.CreateUserAsync();
+        var (_, lateToken) = await factory.CreateTokenClientAsync(lateSession);
+        await ExpireAsync(quietToken.Id, DateTime.UtcNow.AddDays(3));
+        await ExpireAsync(leftToken.Id, DateTime.UtcNow.AddDays(3));
+        await ExpireAsync(lateToken.Id, DateTime.UtcNow.AddMinutes(-1));
+
+        await WarnAsync();
+        foreach (var id in new[] { quiet.Id, left.Id, late.Id }) Assert.Empty(await WaitingAsync(id));
+
+        // Not taken for told: with the notifications on again, the warning comes.
+        await factory.InDbAsync(db => db.Users.Where(u => u.Id == quiet.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailNotifications, true)));
+        await WarnAsync();
+        Assert.Single(await WaitingAsync(quiet.Id));
+    }
+
+    [Fact]
+    public async Task A_Program_Learns_When_Its_Token_Expires_And_That_It_Did()
+    {
+        var (session, _) = await factory.CreateUserAsync();
+        var (client, token) = await factory.CreateTokenClientAsync(session);
+        var soon = DateTime.UtcNow.AddDays(2);
+        await ExpireAsync(token.Id, soon);
+        Assert.InRange((await client.GetApiAsync<CurrentTokenResponse>("/api/auth/token"))!.ExpiresAt!.Value, soon.AddSeconds(-1), soon.AddSeconds(1));
+        // Only for a token: a browser session has none.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/auth/token")).StatusCode);
+
+        await ExpireAsync(token.Id, DateTime.UtcNow.AddSeconds(-1));
+        var refused = await client.GetAsync("/api/outlook/recipients");
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        var text = await refused.Content.ReadAsStringAsync();
+        Assert.Equal(ApiTokens.ExpiredCode, JsonDocument.Parse(text).RootElement.GetProperty("code").GetString());
+        // The macro reads only the beginning of an answer.
+        Assert.Contains(ApiTokens.ExpiredCode, text[..Math.Min(300, text.Length)]);
+
+        // A revoked token gives no reason.
+        (await session.DeleteAsync($"{Tokens}/{token.Id}")).EnsureSuccessStatusCode();
+        var unknown = await client.GetAsync("/api/outlook/recipients");
+        Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
+        Assert.Empty(await unknown.Content.ReadAsStringAsync());
     }
 }

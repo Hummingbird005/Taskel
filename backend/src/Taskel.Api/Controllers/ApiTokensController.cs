@@ -64,6 +64,7 @@ public class ApiTokensController(TaskelDbContext db, TokenLifetime lifetime) : C
         var token = await db.ApiTokens.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct);
         if (token is null) return NotFound();
         token.ExpiresAt = await lifetime.NextExpiryAsync(ct);
+        token.WarnedDays = null;
         try
         {
             await db.SaveChangesAsync(ct);
@@ -94,5 +95,21 @@ public class ApiTokensController(TaskelDbContext db, TokenLifetime lifetime) : C
             return NotFound();
         }
         return NoContent();
+    }
+}
+
+/// <summary>Tells a program about the token it uses, so that it can warn before the token expires.</summary>
+[ApiController]
+[Authorize(AuthenticationSchemes = ApiTokens.Scheme)]
+[Route("api/auth/token")]
+public class CurrentTokenController(TaskelDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<CurrentTokenResponse>> Get(CancellationToken ct)
+    {
+        var id = Guid.Parse(User.FindFirst(ApiTokens.IdClaim)!.Value);
+        var token = await db.ApiTokens.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
+        // Revoked since the request came.
+        return token is null ? Unauthorized() : Ok(new CurrentTokenResponse(token.ExpiresAt));
     }
 }

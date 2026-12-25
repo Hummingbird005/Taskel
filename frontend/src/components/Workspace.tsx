@@ -32,6 +32,7 @@ import {
 import Dashboard from './Dashboard'
 import InboxView from './InboxView'
 import EmailWarning from './EmailWarning'
+import TokenWarning from './TokenWarning'
 import NewTaskDialog from './NewTaskDialog'
 import DueAlert from './DueAlert'
 import Icon from './Icon'
@@ -70,16 +71,17 @@ function taskFromLink(): string | null {
 }
 
 /**
- * Whether the address asks for the team's "De realocat" list (`?view=reassign`), as the email about a colleague's move
- * gives it. Read once, like `?task=`.
+ * The page named in the address: the team's "De realocat" list (`?view=reassign`), as the email about a colleague's
+ * move gives it, or Integrări (`?view=integrations`), as the one about a token that expires. Read once, like `?task=`.
  */
-function reassignFromLink(): boolean {
+function pageFromLink(): 'reassign' | 'integrations' | null {
   const params = new URLSearchParams(window.location.search)
-  if (params.get('view') !== 'reassign') return false
+  const page = params.get('view')
+  if (page !== 'reassign' && page !== 'integrations') return null
   params.delete('view')
   const rest = params.toString()
   window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
-  return true
+  return page
 }
 
 /**
@@ -129,9 +131,12 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [archive, setArchive] = useState<Archive>(EMPTY_ARCHIVE)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [reassignLinked] = useState(reassignFromLink)
+  const [pageLinked] = useState(pageFromLink)
+  const reassignLinked = pageLinked === 'reassign'
+  const [closedTokenWarning, setClosedTokenWarning] = useState<string | null>(null)
   const [view, setView] = useState<View>(() => {
     if (reassignLinked && user.role !== 'user') return { kind: 'team' }
+    if (pageLinked === 'integrations') return { kind: 'integrations' }
     const project = projectFromLink()
     // Named once the project is read, below.
     return project ? { kind: 'project', id: project, name: '' } : { kind: 'dashboard' }
@@ -806,6 +811,13 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
           )}
           {user.role === 'admin' && view.kind !== 'settings' && (
             <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
+          )}
+          {view.kind !== 'integrations' && (
+            <TokenWarning
+              closed={closedTokenWarning}
+              onClose={setClosedTokenWarning}
+              onOpen={() => selectView({ kind: 'integrations' })}
+            />
           )}
           {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
           {hint && !loading && <p className="view-hint muted">{hint}</p>}

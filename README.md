@@ -214,6 +214,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | POST   | `/api/auth/tokens`   | session | Create an API token (shown once)           |
 | POST   | `/api/auth/tokens/{id}/extend` | session | Give an API token, expired or not, a whole period from now |
 | DELETE | `/api/auth/tokens/{id}` | session | Revoke an API token                     |
+| GET    | `/api/auth/token`    | token   | When the API token of this request expires; null if never |
 | GET    | `/api/dashboard`     | ✓    | Your dashboard preferences                    |
 | PUT    | `/api/dashboard`     | ✓    | Save your dashboard preferences               |
 | GET    | `/api/notifications` | ✓    | Your email notification preference            |
@@ -361,7 +362,14 @@ Authorization: Bearer tsk_…
 - An administrator sets the period under **Setări sistem → Token-uri API**: any number of months or years (up to 100
   years), or **Nu expiră niciodată**. A shorter period also shortens the tokens that have more left, counted from that
   day; a longer one, or none, applies to a token when it is extended.
+- **Its owner is warned** by email 14 days before it expires and again on the last day (see
+  [Email notifications](#email-notifications-for-received-tasks); not if they turned these off), and in those 14 days
+  also in Taskel and in the Outlook pane.
+- An expired token is answered with `401` and `"code": "token_expired"`, so that a program can tell it from one that
+  was revoked; `GET /api/auth/token` tells a program when its token expires.
 - Tokens made before they expired got 60 months from the day Taskel was updated.
+
+![The warning in Taskel that a token expires in 9 days, with a link to Integrări](docs/screenshots/token-warning.png)
 
 ![Setări sistem: how long API tokens work, in months or years, or without expiry](docs/screenshots/settings-tokens.png)
 
@@ -1239,7 +1247,8 @@ An email goes out when:
 - a task is forwarded: to the new assignee, with the forwarder's message;
 - a forwarded task comes back: to the forwarder, with the resolution;
 - an email is given to people from Outlook: to each of them, with the instructions;
-- a task is given or forwarded to a group: to every member of the group.
+- a task is given or forwarded to a group: to every member of the group;
+- an [API token](#api-tokens) is about to expire: to its owner, 14 days before and on the last day.
 
 The person who did it is never emailed, and neither is anyone for a task they keep for themselves. Taking a
 group task, handing it back, editing and completing are not announced.
