@@ -33,6 +33,8 @@ public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, Integr
     /// </summary>
     public async Task JoinedAsync(Guid projectId, IEnumerable<Guid> joined, Guid actorId, CancellationToken ct = default)
     {
+        // The action is done: whoever closes the page now must not cost the others their email.
+        ct = CancellationToken.None;
         try
         {
             var ids = joined.Where(id => id != actorId).ToHashSet();
@@ -54,11 +56,8 @@ public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, Integr
                     : members.Contains(recipient.Id) ? JoinedAs.Member
                     : JoinedAs.Group;
                 var group = throughGroups.Where(g => g.UserId == recipient.Id).Select(g => g.Name).Order().FirstOrDefault();
-                if (!queue.TryEnqueue(ComposeJoined(project, recipient, actor, how, group, settings.Notifications.PublicUrl)))
-                {
-                    logger.LogWarning("The notification queue is full; a project notification was dropped");
-                    return;
-                }
+                await queue.AddAsync(db, new Notice(recipient.Id,
+                    ComposeJoined(project, recipient, actor, how, group, settings.Notifications.PublicUrl), ProjectId: project.Id));
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -129,25 +128,30 @@ public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, Integr
         {
             try
             {
+                // Together, so a summary is neither lost nor sent twice.
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                var queued = false;
                 var lead = project.Lead;
                 if (lead is not null && lead.LeftAt is null && lead.EmailNotifications
                     && await DigestAsync(project, utcNow, ct) is { } digest
                     && ComposeWeekly(project, lead, digest, settings.Notifications.PublicUrl) is { } message)
                 {
-                    if (!queue.TryEnqueue(message))
-                    {
-                        logger.LogWarning("The notification queue is full; the weekly project summaries wait for the next check");
-                        break;
-                    }
-                    sent++;
+                    await queue.AddAsync(db, new Notice(lead.Id, message, ProjectId: project.Id));
+                    queued = true;
                 }
                 // Marked as done for the week even with nothing to tell, so it is not looked at again until next Monday.
                 project.LastDigestAt = utcNow;
                 await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                if (!queued) continue;
+                sent++;
+                queue.Wake();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogError(ex, "The weekly summary of project {ProjectId} failed", project.Id);
+                // Not marked as done by the next project's save.
+                db.Entry(project).State = EntityState.Detached;
             }
         }
         return sent;

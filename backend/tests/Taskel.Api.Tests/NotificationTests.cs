@@ -103,6 +103,8 @@ public class NotificationTests(TaskelApiFactory factory)
         var (_, bobUser) = await factory.CreateUserAsync();
         var (_, carolUser) = await factory.CreateUserAsync();
         var task = await CreateAsync(alice, new CreateTaskRequest("Mutat", null, AssigneeId: bobUser.Id));
+        // Before the task leaves him: an email about a task someone can no longer open is not sent.
+        await WaitForAsync(bobUser.Email, 1);
 
         await alice.PutApiAsync($"/api/tasks/{task.Id}/assignee", new AssignTaskRequest(carolUser.Id));
         // The same person again, and back to the creator: no news for anyone.

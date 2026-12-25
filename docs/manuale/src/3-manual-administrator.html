@@ -144,7 +144,7 @@
   <li>Dacă apare confirmarea și mesajul a ajuns, apasă <b class="ui">Salvează</b>.</li>
 </ol>
 <p>La eșec, sub formular apare motivul dat de serverul de email (autentificare refuzată, certificat, expirarea timpului), de obicei suficient pentru a găsi cauza.</p>
-<div class="note"><strong>De știut</strong>Toate răspunsurile pleacă de pe această unică adresă; cine răspunde la ele scrie acestei căsuțe. Notificările se trimit în fundal: dacă serverul de email refuză una, task-ul rămâne alocat, iar mesajul nu se retrimite.</div>
+<div class="note"><strong>De știut</strong>Toate răspunsurile pleacă de pe această unică adresă; cine răspunde la ele scrie acestei căsuțe. Notificările se trimit în fundal: dacă serverul de email nu merge, task-ul rămâne alocat, iar notificarea se reîncearcă timp de 24 de ore, și după o repornire a serverului Taskel. După ce salvezi setările de email, cele în așteptare se reîncearcă imediat.</div>
 <p>Emailurile au aspectul temei Soft: un card crem cu pastile și un buton coral. Outlook pentru Windows nu afișează umbrele și colțurile rotunjite, așa că acolo cardul apare plat, cu o margine subțire; conținutul este același. Fiecare email are și o variantă text simplu, pentru programele care nu afișează HTML. Răspunsurile către clienți arată ca un email obișnuit, fără logo sau link Taskel.</p>
 
 <h2>Active Directory (LDAP)</h2>

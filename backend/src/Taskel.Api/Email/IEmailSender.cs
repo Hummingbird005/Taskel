@@ -41,4 +41,18 @@ public interface IEmailSender
 
 public class EmailNotConfiguredException() : Exception("Email sending is not configured.");
 
-public class EmailSendException(string message, Exception inner) : Exception(message, inner);
+/// <summary>What a failed send says about trying again.</summary>
+public enum EmailFailure
+{
+    /// <summary>The mail server could not be used: not reached, no sign-in, no TLS, or it refuses the sender. All messages are affected.</summary>
+    Server,
+    /// <summary>The server did not take this message for now.</summary>
+    Temporary,
+    /// <summary>The server refused this message or address for good.</summary>
+    Refused
+}
+
+public class EmailSendException(string message, Exception inner, EmailFailure failure = EmailFailure.Server) : Exception(message, inner)
+{
+    public EmailFailure Failure => failure;
+}

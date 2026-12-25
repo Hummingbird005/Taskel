@@ -1258,9 +1258,18 @@ They are on by default, including for existing accounts.
 
 Things to know:
 
-- Notifications are sent in the background after the action has succeeded. If the mail server refuses one, it
-  is logged and dropped: the task is still assigned, and nothing is retried.
-- Emails waiting to be sent are held in memory (up to 2000) and are lost if the server restarts.
+- Notifications are sent in the background after the action has succeeded; a failure never undoes the action.
+- They wait in the database (`outgoing_emails`), so a restart does not lose them. One that cannot be sent is tried
+  again after 1, 5 and 15 minutes, then every hour, for 24 hours. An address the mail server refuses for good is
+  given up at once and does not hold up the others. Saving the mail server's settings tries the waiting ones at once.
+- Before every attempt Taskel checks that the person is still here, still wants notifications and can still open the
+  task or project; otherwise the email is dropped. Turning notifications off for everyone drops all that wait.
+- The email's text is deleted as soon as the mail server takes it. One that was given up stays 7 days, or until its
+  task is deleted; why it failed is in the server's log.
+- Rarely, the same email can arrive twice: when the server stops right between sending it and noting that it did.
+  Taskel knows that the mail server took an email, not that it reached the person.
+- The reply to the customer of an email task does not wait: if it cannot be sent, the task is not completed and the
+  person sees why.
 - Local accounts' addresses are not verified. With open registration, someone could register with another
   person's address and have tasks assigned to it, making Taskel email that person. On a server reachable from
   the internet, set `Auth__AllowLocalRegistration=false` or `Email__Notifications__Enabled=false`.

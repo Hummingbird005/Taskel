@@ -12,7 +12,9 @@ namespace Taskel.Api.Controllers;
 public class EmailSettingsController(
     TaskelDbContext db,
     IntegrationSettings settings,
-    IEmailSender email) : IntegrationSettingsControllerBase(db, settings)
+    IEmailSender email,
+    NotificationQueue queue,
+    NotificationSender notifications) : IntegrationSettingsControllerBase(db, settings)
 {
     [HttpGet]
     public async Task<ActionResult<EmailSettingsResponse>> GetEmail(CancellationToken ct) => Ok(await EmailResponseAsync(ct));
@@ -21,6 +23,7 @@ public class EmailSettingsController(
     public async Task<ActionResult<EmailSettingsResponse>> SaveEmail(EmailSettingsRequest request, CancellationToken ct)
     {
         await Settings.SaveEmailAsync(request.ToSettings(), request.Password, User.GetUserId(), ct);
+        await TryWaitingAsync();
         return Ok(await EmailResponseAsync(ct));
     }
 
@@ -28,6 +31,7 @@ public class EmailSettingsController(
     public async Task<ActionResult<EmailSettingsResponse>> ResetEmail(CancellationToken ct)
     {
         await Settings.ResetAsync(IntegrationKinds.Email, ct);
+        await TryWaitingAsync();
         return Ok(await EmailResponseAsync(ct));
     }
 
@@ -57,6 +61,13 @@ public class EmailSettingsController(
                 detail: Reason(ex));
         }
         return Ok(new EmailTestResponse(to));
+    }
+
+    /// <summary>The settings may work now: what waited for the mail server is tried again at once.</summary>
+    private async Task TryWaitingAsync()
+    {
+        await notifications.RetryWaitingAsync();
+        queue.Resume();
     }
 
     private async Task<EmailSettingsResponse> EmailResponseAsync(CancellationToken ct)

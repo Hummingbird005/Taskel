@@ -59,7 +59,7 @@ database and adds the [demo data](DEMO-ACCOUNTS.md) on an empty database.
 | `Directory/` | Active Directory sign-in over LDAP and the mapping of directory accounts, roles and groups |
 | `Keycloak/` | Keycloak sign-in: the OpenID Connect handler's setup and events, reading the tokens, linking accounts, the admin API client for the test and the import, the sign-out address |
 | `Integrations/` | The integration settings an administrator saves (`IntegrationSettings`), what Active Directory and Keycloak accounts share (`ExternalAccounts`: roles and groups), and the public address of the interface |
-| `Email/` | SMTP sending, the notification queue and its background worker, the reply (`ReplyComposer`) and notification (`TaskNotifier.Compose`) builders, `ProjectNotifier` (the project emails) with its weekly scheduler, and `SoftMail`, the shared inline styles of their HTML |
+| `Email/` | SMTP sending, `NotificationQueue` (notifications wait in the table `outgoing_emails`), `NotificationSender` (sends, retries and gives up on them) and `NotificationWorker`, which runs it, the reply (`ReplyComposer`) and notification (`TaskNotifier.Compose`) builders, `ProjectNotifier` (the project emails) with its weekly scheduler, and `SoftMail`, the shared inline styles of their HTML |
 | `Attachments/` | Storing files on disk, the size limit, download headers, and `PreviewType`: which files may be shown rather than downloaded, recognised from their first bytes |
 | `Validation/` | Attributes shared by request records (`SafeText`, `StrictEmail`, `DueDateRange`) |
 
@@ -204,6 +204,13 @@ decides reading (`ProjectPeople.TaskScopeAsync`), adding and removing. `TaskAtta
 `IStoredFile`, which is all `AttachmentDownload` needs. `ProjectsController.Delete` removes the files from disk after the
 rows. In the frontend `ProjectFiles` is a section of the project page; `uploadFile` in `api/attachments.ts` is the one
 XMLHttpRequest upload with progress.
+
+**Sending notifications.** A notifier writes a `Notice` (who, the message, the task or project it is about) with
+`NotificationQueue.AddAsync`, after the action is saved, in the context's transaction if it has one. Give the task or
+project: `NotificationSender` drops the email if the person can no longer open it. A row is leased while it is sent, so
+several servers can share the table. `EmailFailure` tells a problem of the server from one of the message: three
+server failures in a row pause the queue (`ServerPause`) for 1, 5, then 15 minutes. Tests that need another time call
+`SendNextAsync` with it, on a factory without the worker (`EmailQueueTests`).
 
 **Project emails.** `Email/ProjectNotifier` composes both emails in the Soft card (`Frame`). `JoinedAsync` gets the ids
 that are new in the project (`ProjectMoves.PeopleAsync` before and after, in `ProjectsController` Create, Update and

@@ -49,6 +49,7 @@ builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOpt
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
 builder.Services.AddSingleton<NotificationQueue>();
+builder.Services.AddScoped<NotificationSender>();
 builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<TaskNotifier>();
 builder.Services.AddScoped<ProjectNotifier>();

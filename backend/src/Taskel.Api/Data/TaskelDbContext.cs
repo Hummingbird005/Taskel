@@ -30,6 +30,8 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
     public DbSet<DirectorySyncRun> DirectorySyncRuns => Set<DirectorySyncRun>();
     /// <summary>The audit log. Written through <see cref="Audit"/>; its rows are never changed.</summary>
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    /// <summary>Notifications waiting to be sent. Written through <see cref="NotificationQueue"/>.</summary>
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
     /// <summary>The keys that protect sign-in cookies and the stored integration secrets (ASP.NET Core Data Protection).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -268,6 +270,15 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             entry.HasIndex(e => new { e.ActorId, e.At });
             entry.HasIndex(e => new { e.TargetId, e.At });
             entry.HasIndex(e => new { e.Action, e.At });
+        });
+
+        modelBuilder.Entity<OutgoingEmail>(email =>
+        {
+            email.ToTable("outgoing_emails");
+            email.HasKey(e => e.Id);
+            email.Property(e => e.LastError).HasMaxLength(OutgoingEmail.MaxErrorLength);
+            // No foreign keys: an email being sent must not hold up the deletion of its task.
+            email.HasIndex(e => new { e.NextAttemptAt, e.Id }).HasFilter("\"FailedAt\" IS NULL");
         });
 
         modelBuilder.Entity<AppSetting>(setting =>
