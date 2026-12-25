@@ -90,7 +90,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
     /// <summary>Why the caller may not attach a file to this task now; null when they may.</summary>
     private async Task<ActionResult?> RefuseUploadAsync(TaskItem task, Guid userId, CancellationToken ct)
     {
-        var access = TasksController.AccessOf(task, userId, await tasks.GetGroupIdsAsync(userId, ct));
+        var access = TaskControllerBase.AccessOf(task, userId, await tasks.GetGroupIdsAsync(userId, ct));
         if (access is not (TaskAccess.Creator or TaskAccess.Assignee))
         {
             return Problem(statusCode: StatusCodes.Status403Forbidden,
@@ -184,7 +184,7 @@ public class AttachmentsController(ITaskRepository tasks, TaskelDbContext db, At
         var task = await tasks.GetAsync(userId, taskId, ct);
         var attachment = task?.Attachments.FirstOrDefault(a => a.Id == id);
         if (task is null || attachment is null) return NotFound();
-        var access = TasksController.AccessOf(task, userId, await tasks.GetGroupIdsAsync(userId, ct));
+        var access = TaskControllerBase.AccessOf(task, userId, await tasks.GetGroupIdsAsync(userId, ct));
         if (access is not (TaskAccess.Creator or TaskAccess.Assignee))
         {
             return Problem(statusCode: StatusCodes.Status403Forbidden,

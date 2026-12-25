@@ -82,6 +82,10 @@ Take `POST /api/tasks` (create a task):
    `ITaskRepository`, and queues a notification email (`TaskNotifier`) when someone else receives it.
 4. **The response** is a `TaskResponse`, which includes the caller's `access` to the task.
 
+`TasksController` has the lists and what the creator does with a task (create, edit, assign, delete);
+`TaskStepsController` has the steps of the work on it (forward, claim, release, reply, wait, resume, complete), at the
+same `/api/tasks` addresses. What both need is in `TaskControllerBase`.
+
 ### Changes at the same moment
 
 - `[Atomic]` on an action runs it in one transaction: all of its changes and notifications are kept, or none.
@@ -103,7 +107,7 @@ This is the rule most features depend on, so it lives in two places only:
   never a `403`, so the API does not reveal that a task exists. It is written as a `UNION` of four lookups,
   each served by an index, not as one `WHERE` with `OR` and `EXISTS`: with a million tasks the `OR` made
   PostgreSQL read the whole table (seconds per list), the union takes milliseconds.
-- `TasksController.AccessOf(task, userId, groups)`: what they may do with a task they can reach.
+- `TaskControllerBase.AccessOf(task, userId, groups)`: what they may do with a task they can reach.
 
 | `TaskAccess` | Who | May |
 |---|---|---|
@@ -138,7 +142,7 @@ Outlook macro's list has the sentence in a fifth field, as older macros read the
 interface, `components/Away.tsx` has the mark (`AwayMark`) and the warning (`AwayNotice`).
 
 **Distributing.** `Services/Distributions.cs` holds the rules, called from `DistributionsController` and from
-`TasksController.Complete`/`Update`/`Delete`: creating the copies, recording answers, sending back, closing open
+`TaskStepsController.Complete` and `TasksController.Update`/`Delete`: creating the copies, recording answers, sending back, closing open
 copies, and `SyncAsync`, which keeps the distributed task on hold (reason starting with `WaitingPrefix`) while any
 copy is open and opens it when none is. A reason written by hand is left alone. Completing a copy (by its
 assignee: an answer; by its creator: a close) goes through `CopyCompletedAsync`. Whatever gives a copy to someone else,
@@ -146,7 +150,7 @@ assignee: an answer; by its creator: a close) goes through `CopyCompletedAsync`.
 
 **The email reply.** `Email/ReplyComposer.cs` writes it, in text and HTML: the answer, then, only for a reply to a
 colleague, the history (task fields, forwards and the conversation), then the original email (the task's
-description) quoted. `TasksController.SendCompletionReplyAsync` picks the files: every `WithAnswer` file for a
+description) quoted. `TaskStepsController.SendCompletionReplyAsync` picks the files: every `WithAnswer` file for a
 colleague, only those attached now for the email's sender, up to `MaxReplyAttachmentBytes`.
 `SmtpEmailSender.BuildMessage` sends `multipart/alternative` with the files when there is HTML or a file. People's
 text is always HTML-encoded.
@@ -192,7 +196,7 @@ manager's or administrator's role. `ProjectsController.Visible` is the one place
 `LeadId` where they led. These rules live in `Services/ProjectPeople`, which the tasks use too: `CannotJoinAsync` (a
 task may go into the project), `CannotReceiveAsync` (a person or group may get its task), `TaskScopeAsync` (who lists
 its tasks) and `ProjectsOf` (the projects a user is in, a union of three indexed lookups). `tasks.ProjectId` (partial
-index) is checked in `TasksController`, `DistributionsController` and `ReassignmentController`. `EfTaskRepository.VisibleTo`
+index) is checked in both task controllers, `DistributionsController` and `ReassignmentController`. `EfTaskRepository.VisibleTo`
 (one task) adds the tasks of the user's projects; `VisibleIds` (the lists) does not, so a project's tasks of other
 people appear only in its own list (`GET /api/projects/{id}/tasks`). In the frontend, `Workspace` merges that list
 with the user's own tasks (kept up to date) for the `{ kind: 'project' }` view; `lib/projectPeople.useProject` loads a
@@ -278,7 +282,7 @@ PostgreSQL keeps microseconds and .NET ticks); the client drops the duplicate by
 into `tasks`, and a link to a task in neither is loaded with `tasksApi.get`.
 
 **Returns.** A forward made with `returnToMe` has `ReturnPending`. `TaskItem.PendingReturn()` is the latest such
-step not yet answered; when the assignee completes, `TasksController.Complete` hands the task back to that step's
+step not yet answered; when the assignee completes, `TaskStepsController.Complete` hands the task back to that step's
 sender instead (`ReturnAsync`): it adds a step with `IsReturn` and the message as its note, clears the pending
 flag and notifies with `TaskNotificationReason.Returned`. Nested forwards unwind one step per completion.
 
@@ -477,7 +481,7 @@ messages (`foldedKeys`). `ReplyBox` writes the answer at the end: `replyTargets`
 goes to, and its split button completes the task (`complete`) or only sends (`POST /api/tasks/{id}/reply`), or
 writes a message (`POST /api/tasks/{id}/messages`). The toolbar holds Răspunde, Distribuie, Direcționează and
 Pune în așteptare (`WaitForm`, the reason required). The server's rule for states is in `TaskItem.State` and the
-`wait`, `resume`, `complete` and `reply` actions of `TasksController`.
+`wait`, `resume`, `complete` and `reply` actions of `TaskStepsController`.
 
 **List or inbox.** The header's **Listă / Inbox** switch sets `viewMode` in `Workspace`, remembered in
 `localStorage` (`taskel.taskView`). In inbox mode `InboxView` renders the same tasks newest activity first, overdue

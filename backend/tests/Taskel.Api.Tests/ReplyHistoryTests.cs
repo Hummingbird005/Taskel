@@ -156,7 +156,7 @@ public class ReplyHistoryTests(TaskelApiFactory factory)
         var (ion, ionUser) = await factory.CreateUserAsync();
         var (andrei, andreiUser) = await factory.CreateUserAsync();
         var taskId = await EmailFromOutlookAsync(ion, andreiUser.Id, NewSender());
-        var big = await UploadAsync(andrei, taskId, "arhiva.zip", new byte[TasksController.MaxReplyAttachmentBytes + 1]);
+        var big = await UploadAsync(andrei, taskId, "arhiva.zip", new byte[TaskStepsController.MaxReplyAttachmentBytes + 1]);
         var small = await UploadAsync(andrei, taskId, "rezumat.pdf", "%PDF-1.7"u8.ToArray());
 
         await OkAsync(CompleteAsync(andrei, taskId, "Vezi fișierele.", big.Id, small.Id));
