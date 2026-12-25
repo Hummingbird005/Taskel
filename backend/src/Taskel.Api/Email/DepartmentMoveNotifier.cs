@@ -18,6 +18,8 @@ public class DepartmentMoveNotifier(
     /// <summary>Never throws: an email must not undo the move.</summary>
     public async Task MovedAsync(TaskelDbContext db, IReadOnlyList<DepartmentMove> moves, CancellationToken ct = default)
     {
+        // The action is done: whoever closes the page now must not cost the others their email.
+        ct = CancellationToken.None;
         try
         {
             if (!settings.Notifications.Enabled || !settings.Smtp.IsConfigured) return;
@@ -27,11 +29,7 @@ public class DepartmentMoveNotifier(
                 if (person is null) continue;
                 foreach (var recipient in await RecipientsAsync(db, move, ct))
                 {
-                    if (!queue.TryEnqueue(Compose(person, recipient, move, settings.Notifications.PublicUrl)))
-                    {
-                        logger.LogWarning("The notification queue is full; a department move notification was dropped");
-                        return;
-                    }
+                    await queue.AddAsync(db, new Notice(recipient.Id, Compose(person, recipient, move, settings.Notifications.PublicUrl)));
                 }
             }
         }

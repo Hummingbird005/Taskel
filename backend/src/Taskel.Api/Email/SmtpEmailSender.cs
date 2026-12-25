@@ -37,9 +37,26 @@ public class SmtpEmailSender(IntegrationSettings settings, ILogger<SmtpEmailSend
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Sending a {Kind} through {Host}:{Port} failed", kind, smtp.Host, smtp.Port);
-            throw new EmailSendException("The SMTP server did not accept the message.", ex);
+            throw new EmailSendException("The SMTP server did not accept the message.", ex, FailureOf(ex));
         }
     }
+
+    /// <summary>Whether an error is about the server, or about this one message.</summary>
+    public static EmailFailure FailureOf(Exception ex) => ex switch
+    {
+        // Not an email address.
+        ParseException => EmailFailure.Refused,
+        SmtpCommandException { ErrorCode: SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted } refused =>
+            (int)refused.StatusCode switch
+            {
+                // Wants a sign-in, or a better one.
+                530 or 535 => EmailFailure.Server,
+                // 5.7.x is the server's policy (no relaying, for one), which an administrator can change.
+                >= 500 when !refused.Message.StartsWith("5.7.", StringComparison.Ordinal) => EmailFailure.Refused,
+                _ => EmailFailure.Temporary
+            },
+        _ => EmailFailure.Server
+    };
 
     /// <summary>TLS from the start on port 465, STARTTLS on any other port; none only when TLS is not required.</summary>
     private static SecureSocketOptions SecurityFor(SmtpOptions smtp)

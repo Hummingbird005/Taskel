@@ -24,6 +24,8 @@ public interface ITaskRepository
     /// </summary>
     Task<IReadOnlyList<TaskItem>> GetProjectTasksAsync(Guid projectId, string? department, DateTime completedSince,
         CancellationToken ct = default);
+    /// <summary>Whether <see cref="GetAsync"/> would find the task for this user.</summary>
+    Task<bool> CanOpenAsync(Guid userId, Guid id, CancellationToken ct = default);
     Task<TaskItem?> GetAsync(Guid userId, Guid id, CancellationToken ct = default);
     Task<TaskItem> AddAsync(TaskItem item, CancellationToken ct = default);
     /// <summary>Saves changes made to a task returned by <see cref="GetAsync"/>.</summary>

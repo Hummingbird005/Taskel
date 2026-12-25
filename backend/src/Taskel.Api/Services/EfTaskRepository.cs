@@ -48,6 +48,13 @@ public class EfTaskRepository(TaskelDbContext db) : ITaskRepository
         return WithDetails().Where(t => ids.Contains(t.Id) || (t.ProjectId != null && projects.Contains(t.ProjectId.Value)));
     }
 
+    public Task<bool> CanOpenAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var ids = VisibleIds(userId);
+        var projects = ProjectPeople.ProjectsOf(db, userId);
+        return db.Tasks.AnyAsync(t => t.Id == id && (ids.Contains(t.Id) || (t.ProjectId != null && projects.Contains(t.ProjectId.Value))), ct);
+    }
+
     public async Task<IReadOnlyList<TaskItem>> GetProjectTasksAsync(Guid projectId, string? department, DateTime completedSince,
         CancellationToken ct = default)
     {

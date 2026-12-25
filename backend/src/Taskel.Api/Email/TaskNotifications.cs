@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
@@ -17,50 +16,6 @@ public class NotificationOptions
     public bool Enabled { get; set; } = true;
     /// <summary>Address of the Taskel web interface, e.g. <c>https://taskel.example.com</c>. Added to the emails as a link when set.</summary>
     public string? PublicUrl { get; set; }
-}
-
-/// <summary>
-/// Emails waiting to be sent. Notifications are a courtesy: they are sent after the request that
-/// caused them has answered, and a failure never undoes the action.
-/// </summary>
-public class NotificationQueue
-{
-    public const int Capacity = 2000;
-
-    private readonly Channel<EmailMessage> _channel = Channel.CreateBounded<EmailMessage>(
-        new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
-
-    /// <summary>False when the queue is full and the message was dropped.</summary>
-    public bool TryEnqueue(EmailMessage message) => _channel.Writer.TryWrite(message);
-
-    public IAsyncEnumerable<EmailMessage> ReadAllAsync(CancellationToken ct) => _channel.Reader.ReadAllAsync(ct);
-}
-
-/// <summary>Sends the queued notifications, one at a time.</summary>
-public class NotificationWorker(NotificationQueue queue, IEmailSender sender, ILogger<NotificationWorker> logger) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        await foreach (var message in queue.ReadAllAsync(stoppingToken))
-        {
-            try
-            {
-                await sender.SendAsync(message, stoppingToken);
-            }
-            catch (EmailNotConfiguredException ex)
-            {
-                logger.LogDebug(ex, "A task notification was not sent: no SMTP server is configured");
-            }
-            catch (EmailSendException)
-            {
-                // Already logged by the sender. The task itself is unaffected.
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Sending a task notification failed");
-            }
-        }
-    }
 }
 
 /// <summary>Why someone is being told about a task.</summary>
@@ -109,6 +64,8 @@ public class TaskNotifier(
     public async Task TaskReceivedAsync(TaskItem task, Guid actorId, TaskNotificationReason reason, string? note = null,
         CancellationToken ct = default)
     {
+        // The action is done: whoever closes the page now must not cost the others their email.
+        ct = CancellationToken.None;
         try
         {
             if (!settings.Notifications.Enabled || !settings.Smtp.IsConfigured) return;
@@ -122,15 +79,9 @@ public class TaskNotifier(
 
             // Nobody is told about a task they lost when they moved to another department.
             var revoked = await db.TaskRevocations.Where(r => r.TaskId == task.Id).Select(r => r.UserId).ToListAsync(ct);
-            foreach (var recipient in recipients.Where(u => u.Id != actorId && u.EmailNotifications && !revoked.Contains(u.Id)))
-            {
-                var message = Compose(task, recipient, actor, group, reason, note, settings.Notifications.PublicUrl);
-                if (!queue.TryEnqueue(message))
-                {
-                    logger.LogWarning("The notification queue is full; a task notification was dropped");
-                    return;
-                }
-            }
+            await queue.AddAsync(db, [.. recipients
+                .Where(u => u.Id != actorId && u.EmailNotifications && !revoked.Contains(u.Id))
+                .Select(u => new Notice(u.Id, Compose(task, u, actor, group, reason, note, settings.Notifications.PublicUrl), task.Id))]);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -146,6 +97,8 @@ public class TaskNotifier(
     public async Task TellAsync(TaskItem task, Guid recipientId, Guid actorId, TaskNotificationReason reason, string? note,
         CancellationToken ct = default)
     {
+        // The action is done: whoever closes the page now must not cost the others their email.
+        ct = CancellationToken.None;
         try
         {
             if (!settings.Notifications.Enabled || !settings.Smtp.IsConfigured || recipientId == actorId) return;
@@ -153,8 +106,8 @@ public class TaskNotifier(
             var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == actorId, ct);
             if (recipient is null || actor is null || !recipient.EmailNotifications) return;
             if (await db.TaskRevocations.AnyAsync(r => r.TaskId == task.Id && r.UserId == recipientId, ct)) return;
-            if (!queue.TryEnqueue(Compose(task, recipient, actor, null, reason, note, settings.Notifications.PublicUrl)))
-                logger.LogWarning("The notification queue is full; a task notification was dropped");
+            await queue.AddAsync(db,
+                new Notice(recipient.Id, Compose(task, recipient, actor, null, reason, note, settings.Notifications.PublicUrl), task.Id));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

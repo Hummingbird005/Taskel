@@ -296,11 +296,28 @@ tasks and messages never reach it.
 - For administrators: filters by person, action and period, search, the values before and after; export as Excel and
   CSV, itself recorded.
 
-### PR 30 · The rest, and the clean-up
+### PR 30 · The rest, and the clean-up (done: #73)
 
 - Files (added, downloaded, opened, deleted), project exports, projects, groups, reassignments, deleted tasks.
 - Entries older than the retention period are deleted once a day; the deletion is itself recorded.
 - A deleted task is told by its creator, holder, project and date, never by its title: a title is text of the task.
+
+## Notifications that are not lost
+
+Decisions: a notification is retried for 24 hours, then given up; a given-up one is kept 7 days. The reply to the
+customer of an email task stays immediate, so nobody thinks it left when it did not.
+
+### PR 31 · They wait in the database
+
+- Survive a restart, retried after 1, 5, 15 minutes, then hourly; a refused address is given up at once.
+- Checked again before sending: the person is here, wants notifications and can open the task or project.
+- The text is deleted once sent.
+
+### PR 32 · The administrator sees them
+
+- **Setări sistem → Server de email**: how many wait, how many failed, the last error; the failed ones with recipient,
+  date and reason, never subject or text, with **Reîncearcă** and **Renunță**.
+- Administrators are warned in the application when emails have not left for over an hour.
 
 ## For every PR
 
