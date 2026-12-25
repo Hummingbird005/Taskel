@@ -30,10 +30,10 @@
 <ul>
   <li><b>Nu poți modifica task-urile altora</b> doar pentru că ești manager. Le citești, le poți schimba termenul și nivelul și le poți da altcuiva din echipă; nu le poți edita, finaliza sau șterge. Excepție fac, firesc, task-urile create de tine sau alocate ție.</li>
   <li><b>Nu vezi alte departamente.</b> Vezi doar oamenii care au același departament ca tine. Excepție: într-un proiect din care faci parte vezi toate task-urile lui, oricui ar fi date.</li>
-  <li><b>Nu schimbi roluri și departamente.</b> Asta face administratorul.</li>
+  <li><b>Nu schimbi roluri și departamente.</b> Asta face administratorul. Dacă ești și administrator, o faci din pagina separată <b class="ui">Administrare</b>, descrisă în <b>Manualul administratorului</b>.</li>
 </ul>
 <div class="warn"><strong>Departamentul contează</strong>Echipa ta este formată din conturile care au exact același departament ca al tău. Dacă nu ai un departament setat, ecranul Echipă este gol și afișează „Nu ai un departament setat”. Dacă lipsește cineva din listă, cere administratorului să îi seteze departamentul (sau să fie corectat în Active Directory ori Keycloak, dacă de acolo vine).</div>
-<p>În meniu, managerii au o secțiune în plus, <b class="ui">Organizare</b>, cu <b class="ui">Echipă</b> și <b class="ui">Grupuri</b>.</p>
+<p>În meniu, managerii au o secțiune în plus, <b class="ui">Organizare</b>, cu <b class="ui">Echipă</b>, <b class="ui">Task-urile echipei</b> și <b class="ui">Grupuri</b>.</p>
 
 <h2>Încărcarea echipei</h2>
 <p>Deschide <b class="ui">Echipă</b>. Fila <b class="ui">Încărcare</b> este afișată implicit.</p>
@@ -180,7 +180,7 @@
   <li>el <b>nu mai vede</b> task-urile pe care le avea, nici pe cele finalizate, și nu mai primește emailuri despre ele;</li>
   <li>task-urile lui <b>deschise</b> ajung în fila <b class="ui">De realocat</b> a echipei tale, la <b class="ui">De dat cuiva</b>; până nu le dai cuiva, nu le lucrează nimeni;</li>
   <li>task-urile <b>create de el</b> pe care le lucrează alții (date unui coleg, unui grup sau distribuite) rămân la ei, dar apar la <b class="ui">Au nevoie de un nou creator</b>: altfel răspunsul, la final, n-ar ajunge la nimeni;</li>
-  <li>primești un email „De realocat”, cu un buton care deschide direct lista (dacă departamentul nu are manager, emailul ajunge la administratori);</li>
+  <li>primești un email „De realocat”, cu un buton care deschide direct lista (dacă departamentul nu are manager, emailul ajunge la administratori). Administratorii văd și ei lista și pot da task-urile oricui, și din alt departament;</li>
   <li>ce a rezolvat rămâne în <b class="ui">Arhivă</b>.</li>
 </ul>
 <figure>
@@ -347,7 +347,7 @@
 <h4>De ce cifrele din Încărcare nu se potrivesc cu ce văd eu în Delegate?</h4>
 <p>Încărcarea numără toate task-urile de care răspunde persoana, inclusiv cele create de ea sau primite de la alții, nu doar pe cele date de tine.</p>
 <h4>Pot vedea task-urile unui om din alt departament?</h4>
-<p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine) și a celor din proiectele din care faci parte. Administratorii pot vedea orice departament.</p>
+<p>Nu, în afara celor în care ești implicat direct (create de tine, alocate ție sau direcționate de tine) și a celor din proiectele din care faci parte. Nici administratorii nu le văd.</p>
 <h4>Un proiect nu apare la Echipă → Proiecte.</h4>
 <p>Fila arată proiectele <b>active</b> în care sunt oameni din departamentul tău, plus cele din care faci parte. Bifa pentru proiectele încheiate le arată și pe acestea. Un proiect fără niciun om din departament nu apare.</p>
 <h4>Nu primesc rezumatul de luni.</h4>
@@ -355,4 +355,4 @@
 <h4>Un coleg s-a mutat în alt departament. Ce se întâmplă cu task-urile lui?</h4>
 <p>Ce a finalizat la tine rămâne în <b class="ui">Arhivă</b>, unde îl găsești la „Au plecat din departament”. Task-urile lui deschise ajung în <b class="ui">De realocat</b>, ca să le dai altcuiva; el nu le mai vede.</p>
 <h4>Am două departamente în subordine.</h4>
-<p>Un cont are un singur departament. Soluția obișnuită este ca administratorul să dea aceluiași nume de departament ambelor echipe, sau să îți urmărească el, cu rolul de administrator, al doilea departament.</p>
+<p>Un cont are un singur departament. Soluția obișnuită este ca administratorul să dea aceluiași nume de departament ambelor echipe, sau ca al doilea departament să aibă managerul lui.</p>

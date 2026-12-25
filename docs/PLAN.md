@@ -379,10 +379,30 @@ substitute to the person's other tasks.
 - Choosing open tasks to hand over when setting the leave; a summary on return.
 - The manager sees who is away in the team calendar and can set the leave of someone in the department.
 
-### PR 40 · Reassigning by the manager
+### PR 40 · Reassigning by the manager (done: #83)
 
 - A manager gives open tasks of someone in the department to a colleague, whether or not anyone is on leave: from the
   opened task, or several at once from the team's tasks or the person's calendar. Both people are told by email.
+
+## A separate administration
+
+Decisions: an administrator who also works in Taskel sees there what any user or manager sees; the administration is a
+page of its own. Administrators read only the tasks that wait to be reassigned.
+
+### PR 41 · The interface (done: #90)
+
+- `/admin.html`, with its own menu: **Stare**, **Utilizatori**, **Setări sistem**, **Jurnal**.
+
+### PR 42 · Administrator apart from the role (done: #91)
+
+- The **Administrator** box, on top of the role user or manager; also from Active Directory and Keycloak.
+
+### PR 43 · The rights (done: #92)
+
+- In Taskel only the role counts, on the server too. New pages: **Grupuri**, **Proiecte** (with changing the lead) and
+  **De realocat** (every department).
+
+### PR 44 · Manuals, installation guides and screenshots
 
 ## For every PR
 

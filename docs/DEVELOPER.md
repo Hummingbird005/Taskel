@@ -261,7 +261,7 @@ and is dropped once the token is extended, which clears `ApiToken.WarnedDays`, o
 several servers can share the table. `EmailFailure` tells a problem of the server from one of the message: three
 server failures in a row pause the queue (`ServerPause`) for 1, 5, then 15 minutes. Tests that need another time call
 `SendNextAsync` with it, on a factory without the worker (`EmailQueueTests`). `StatusAsync` is what administrators see
-(`OutgoingEmailsState`, and the banner `EmailWarning`): `BlockedByServer` separates a mail server that does not work,
+(`OutgoingEmailsState`, `ServerState`, and `lib/serverProblems.ts` for the count in the menu): `BlockedByServer` separates a mail server that does not work,
 which warns them, from one bad address, which does not.
 
 **Project emails.** `Email/ProjectNotifier` composes both emails in the Soft card (`Frame`). `JoinedAsync` gets the ids
