@@ -71,6 +71,11 @@ public class User
     /// <summary>Who gets the tasks given to this person while they are on leave (see <c>Absences</c>); null when nobody does.</summary>
     public Guid? SubstituteId { get; set; }
     public User? Substitute { get; set; }
+    /// <summary>
+    /// When the latest leave was set. Once it is over or ended, the tasks that reached the substitute since then are the
+    /// person's summary on return, until they have seen it (null).
+    /// </summary>
+    public DateTime? AwaySetAt { get; set; }
 
     /// <summary>
     /// Since when the inbox tracks what the user read: activity before it counts as read. Accounts that existed before

@@ -24,6 +24,10 @@ interface Props {
   /** Opens a project's list of tasks. */
   onOpenProject?: (project: { id: string; name: string }) => void
   onAttachmentLimitChanged: () => void
+  /** Opens one of the user's tasks over the page. */
+  onOpenTask: (id: string) => void
+  /** The user's tasks changed on the server. */
+  onTasksChanged: () => void
   /** The team page's tab to open with, from a link in an email. */
   teamTab?: TeamTab
 }
@@ -39,6 +43,8 @@ export default function PageView({
   onProjectsChanged,
   onOpenProject,
   onAttachmentLimitChanged,
+  onOpenTask,
+  onTasksChanged,
   teamTab,
 }: Props) {
   switch (kind) {
@@ -50,7 +56,15 @@ export default function PageView({
         </>
       )
     case 'absence':
-      return <AbsencePanel userId={user.id} today={today} onSessionExpired={onSessionExpired} />
+      return (
+        <AbsencePanel
+          userId={user.id}
+          today={today}
+          onSessionExpired={onSessionExpired}
+          onOpenTask={onOpenTask}
+          onHandedOver={onTasksChanged}
+        />
+      )
     case 'team':
       return <Team user={user} today={today} onSessionExpired={onSessionExpired} initialTab={teamTab} onOpenProject={onOpenProject} />
     case 'teamTasks':

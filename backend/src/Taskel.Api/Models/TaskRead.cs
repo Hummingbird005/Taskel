@@ -29,7 +29,9 @@ public enum InboxActivityKind
     /// <summary>A message in the task's conversation; <see cref="InboxActivity.MessageKind"/> says which.</summary>
     Message,
     /// <summary>The task went to the substitute of someone on leave, who is the author.</summary>
-    OnLeave
+    OnLeave,
+    /// <summary>Someone going on leave gave the task to their substitute.</summary>
+    HandedOver
 }
 
 /// <param name="Author">Who did it; null for what Taskel itself recorded.</param>

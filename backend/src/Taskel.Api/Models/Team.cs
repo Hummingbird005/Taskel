@@ -33,7 +33,9 @@ public record CalendarTask(Guid Id, string Title, DateOnly? StartDate, DateOnly 
 
 /// <param name="Tasks">Open tasks with a due date that fall, at least partly, inside the requested period.</param>
 /// <param name="Unscheduled">Open tasks without a due date, which no calendar can place.</param>
-public record CalendarMember(UserSummary User, IReadOnlyList<CalendarTask> Tasks, int Unscheduled);
+/// <param name="Away">Their leave, when it touches the requested period.</param>
+/// <param name="Substitute">Who gets their new tasks during it.</param>
+public record CalendarMember(UserSummary User, IReadOnlyList<CalendarTask> Tasks, int Unscheduled, AbsencePeriod? Away = null, UserSummary? Substitute = null);
 
 public record TeamCalendarResponse(string? Department, DateOnly From, DateOnly To, IReadOnlyList<CalendarMember> Members);
 

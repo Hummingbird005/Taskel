@@ -399,7 +399,8 @@ public record TaskResponse(
                 f.At,
                 f.IsReturn,
                 f.ReturnPending,
-                f.OnLeave))
+                f.OnLeave && !f.HandedOver,
+                f.HandedOver))
             .ToList(),
         task.Attachments.OrderBy(a => a.UploadedAt).Select(AttachmentResponse.From).ToList(),
         access,

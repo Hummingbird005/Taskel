@@ -59,22 +59,31 @@ public class Absences(TaskelDbContext db, ProjectPeople projects)
         if ((task.AssigneeId ?? (task.GroupId is null ? task.UserId : null)) is not { } holderId) return null;
         if (await OutcomeAsync(holderId, giverId, task.ProjectId, ct) is not { GoesTo: { } substitute } outcome) return null;
 
+        PassOn(task, outcome.Away, substitute, giverId);
+        return outcome.Away;
+    }
+
+    /// <summary>
+    /// Moves a task from someone on leave to their substitute, with a step in its history; the caller saves.
+    /// <paramref name="givenById"/> is the person themselves when they hand it over. Needs the task's steps loaded.
+    /// </summary>
+    public static void PassOn(TaskItem task, User away, User substitute, Guid givenById)
+    {
         // After the step that gave it to them, however close: the history is sorted by time, kept to the microsecond.
         var at = DateTime.UtcNow;
         if (task.Forwards.Count > 0 && task.Forwards.Max(f => f.At).AddMilliseconds(1) is var next && next > at) at = next;
         task.Forwards.Add(new TaskForward
         {
             TaskId = task.Id,
-            FromUserId = outcome.Away.Id,
-            From = outcome.Away,
+            FromUserId = away.Id,
+            From = away,
             ToUserId = substitute.Id,
             ToUser = substitute,
             At = at,
             OnLeave = true,
-            GivenById = giverId
+            GivenById = givenById
         });
         task.AssigneeId = substitute.Id == task.UserId ? null : substitute.Id;
         task.GroupId = null;
-        return outcome.Away;
     }
 }

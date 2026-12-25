@@ -22,7 +22,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/team")]
 public class TeamController(
     TaskelDbContext db, CurrentUser currentUser, AttachmentStore attachments, TaskNotifier notifier, PriorityLevels levels,
-    ProjectPeople projects, Absences absences, ILogger<TeamController> logger)
+    ProjectPeople projects, Absences absences, AbsenceEditor absenceEditor, ILogger<TeamController> logger)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the team's list.</summary>
@@ -569,7 +569,7 @@ public class TeamController(
         var requested = named ?? user.Department;
         if (requested is null) return Ok(new TeamCalendarResponse(null, from.Value, to.Value, []));
 
-        var people = await db.Users.AsNoTracking()
+        var people = await db.Users.AsNoTracking().Include(u => u.Substitute)
             .Where(u => u.LeftAt == null && u.Department != null && EF.Functions.ILike(u.Department, Like.Exactly(requested), @"\"))
             .ToListAsync(ct);
         var open = await InProject(HeldIn(requested), projectId).AsNoTracking()
@@ -588,7 +588,10 @@ public class TeamController(
                     .ThenBy(t => t.DueDate)
                     .Select(t => new CalendarTask(t.Id, t.Title, t.StartDate, t.DueDate!.Value, t.Priority))
                     .ToList(),
-                byPerson[p.Id].Count(t => t.DueDate is null)))
+                byPerson[p.Id].Count(t => t.DueDate is null),
+                p is { AwayFrom: { } awayFrom, AwayUntil: { } awayUntil } && awayFrom <= to && awayUntil >= from
+                    ? new AbsencePeriod(awayFrom, awayUntil) : null,
+                p.AwayFrom <= to && p.AwayUntil >= from && p.Substitute is { LeftAt: null } substitute ? UserSummary.From(substitute) : null))
             .OrderBy(m => m.User.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -597,6 +600,51 @@ public class TeamController(
     }
 
     private const int MaxCalendarDays = 92;
+
+    /// <summary>The leave of someone in the manager's department (an administrator: anyone's).</summary>
+    [HttpGet("members/{id:guid}/absence")]
+    public async Task<ActionResult<AbsenceResponse>> GetAbsence(Guid id, CancellationToken ct)
+    {
+        var (error, member, _) = await MemberAsync(id, ct);
+        return error ?? Ok(await absenceEditor.ToResponseAsync(member!, own: false, ct));
+    }
+
+    /// <summary>
+    /// Sets or changes the leave of someone who cannot do it themselves, as when they are ill. They and the substitute
+    /// are told by email.
+    /// </summary>
+    [HttpPut("members/{id:guid}/absence")]
+    public async Task<ActionResult<AbsenceResponse>> SaveAbsence(Guid id, SaveAbsenceRequest request, CancellationToken ct)
+    {
+        var (error, member, manager) = await MemberAsync(id, ct);
+        if (error is not null) return error;
+        await absenceEditor.SaveAsync(member!, request, manager!, ModelState, ct);
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        return Ok(await absenceEditor.ToResponseAsync(member!, own: false, ct));
+    }
+
+    /// <summary>Ends that person's leave now, or gives up the one to come.</summary>
+    [HttpDelete("members/{id:guid}/absence")]
+    public async Task<ActionResult<AbsenceResponse>> EndAbsence(Guid id, CancellationToken ct)
+    {
+        var (error, member, manager) = await MemberAsync(id, ct);
+        if (error is not null) return error;
+        await absenceEditor.EndAsync(member!, manager!, ct);
+        return Ok(await absenceEditor.ToResponseAsync(member!, own: false, ct));
+    }
+
+    /// <summary>Someone with an account in use whom the caller manages, tracked, and the caller.</summary>
+    private async Task<(ActionResult? Error, User? Member, User? Manager)> MemberAsync(Guid id, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return (Unauthorized(), null, null);
+        var (user, role) = me.Value;
+        if (role == UserRole.User) return (NotAManager(), null, null);
+        var member = await db.Users.Include(u => u.Substitute).FirstOrDefaultAsync(u => u.Id == id && u.LeftAt == null, ct);
+        if (member is null) return (NotFound(), null, null);
+        if (role != UserRole.Admin && !SameDepartment(member.Department, user.Department)) return (OtherDepartment(), null, null);
+        return (null, member, user);
+    }
 
     private static IQueryable<TaskItem> InProject(IQueryable<TaskItem> tasks, Guid? projectId) =>
         projectId is { } id ? tasks.Where(t => t.ProjectId == id) : tasks;

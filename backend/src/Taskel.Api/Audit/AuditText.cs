@@ -10,7 +10,8 @@ public static class AuditText
         ("Conturi",
         [
             (AuditActions.AccountCreated, "Cont creat"), (AuditActions.AccountUpdated, "Cont modificat"),
-            (AuditActions.AccountLeft, "Marcat ca plecat"), (AuditActions.AccountReactivated, "Cont reactivat")
+            (AuditActions.AccountLeft, "Marcat ca plecat"), (AuditActions.AccountReactivated, "Cont reactivat"),
+            (AuditActions.AbsenceSet, "Concediu setat de manager"), (AuditActions.AbsenceEnded, "Concediu încheiat de manager")
         ]),
         ("Setări",
         [
@@ -148,6 +149,8 @@ public static class AuditText
         ["lead"] = "Responsabil",
         ["startDate"] = "Început",
         ["endDate"] = "Sfârșit",
+        ["leave"] = "Concediu",
+        ["substitute"] = "Înlocuitor",
         ["member"] = "Membru",
         ["members"] = "Membri",
         ["membersAdded"] = "Membri adăugați",

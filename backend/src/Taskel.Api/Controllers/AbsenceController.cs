@@ -2,21 +2,20 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
-using Taskel.Api.Email;
 using Taskel.Api.Models;
 using Taskel.Api.Services;
 
 namespace Taskel.Api.Controllers;
 
-/// <summary>The caller's own leave: when they are away and who gets their new tasks. See <see cref="Absences"/>.</summary>
+/// <summary>The caller's own leave: when they are away and who gets their tasks. See <see cref="AbsenceEditor"/>.</summary>
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
-public class AbsenceController(TaskelDbContext db, AbsenceNotifier notifier) : ControllerBase
+public class AbsenceController(TaskelDbContext db, AbsenceEditor editor) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AbsenceResponse>> Get(CancellationToken ct) =>
-        await LoadAsync(ct) is { } user ? Ok(await ToResponseAsync(user, ct)) : Unauthorized();
+        await LoadAsync(ct) is { } user ? Ok(await editor.ToResponseAsync(user, own: true, ct)) : Unauthorized();
 
     /// <summary>
     /// Sets the leave, or changes the one there is. The substitute is told by email when chosen and when the period
@@ -26,32 +25,9 @@ public class AbsenceController(TaskelDbContext db, AbsenceNotifier notifier) : C
     public async Task<ActionResult<AbsenceResponse>> Save(SaveAbsenceRequest request, CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } user) return Unauthorized();
-        var (from, until) = (request.From!.Value, request.Until!.Value);
-        if (until < from)
-            ModelState.AddModelError(nameof(request.Until), "The last day must not be before the first.");
-        else if (until.DayNumber - from.DayNumber >= Absences.MaxDays)
-            ModelState.AddModelError(nameof(request.Until), $"A leave can be at most {Absences.MaxDays} days long.");
-        else if (until < Absences.Today())
-            ModelState.AddModelError(nameof(request.Until), "The leave is already over.");
-        else if (from.DayNumber - Absences.Today().DayNumber > Absences.MaxDays)
-            ModelState.AddModelError(nameof(request.From), "The leave starts too far in the future.");
-        User? substitute = null;
-        if (request.SubstituteId is { } substituteId)
-        {
-            substitute = await db.Users.FirstOrDefaultAsync(u => u.Id == substituteId && u.LeftAt == null, ct);
-            if (substitute is null) ModelState.AddModelError(nameof(request.SubstituteId), "The user does not exist.");
-            else if (substituteId == user.Id) ModelState.AddModelError(nameof(request.SubstituteId), "Choose someone else as your substitute.");
-        }
+        await editor.SaveAsync(user, request, user, ModelState, ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
-
-        var changed = (user.AwayFrom, user.AwayUntil, user.SubstituteId) != (from, until, substitute?.Id);
-        user.AwayFrom = from;
-        user.AwayUntil = until;
-        user.SubstituteId = substitute?.Id;
-        user.Substitute = substitute;
-        await db.SaveChangesAsync(ct);
-        if (changed && substitute is not null) await notifier.ChosenAsync(user, substitute);
-        return Ok(await ToResponseAsync(user, ct));
+        return Ok(await editor.ToResponseAsync(user, own: true, ct));
     }
 
     /// <summary>Ends the leave now, or gives up the one to come. The tasks the substitute got stay with them.</summary>
@@ -59,38 +35,45 @@ public class AbsenceController(TaskelDbContext db, AbsenceNotifier notifier) : C
     public async Task<ActionResult<AbsenceResponse>> End(CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } user) return Unauthorized();
-        user.AwayFrom = null;
-        user.AwayUntil = null;
-        user.SubstituteId = null;
-        user.Substitute = null;
-        await db.SaveChangesAsync(ct);
-        return Ok(await ToResponseAsync(user, ct));
+        await editor.EndAsync(user, user, ct);
+        return Ok(await editor.ToResponseAsync(user, own: true, ct));
+    }
+
+    /// <summary>The summary on return was seen: it is not shown again.</summary>
+    [HttpDelete("summary")]
+    public async Task<ActionResult<AbsenceResponse>> SummarySeen(CancellationToken ct)
+    {
+        if (await LoadAsync(ct) is not { } user) return Unauthorized();
+        // During a leave there is nothing to see yet, and it must not be lost.
+        if (!AbsenceEditor.HasLeave(user))
+        {
+            user.AwaySetAt = null;
+            await db.SaveChangesAsync(ct);
+        }
+        return Ok(await editor.ToResponseAsync(user, own: true, ct));
+    }
+
+    /// <summary>The caller's open tasks, for choosing the ones the substitute takes over.</summary>
+    [HttpGet("handover")]
+    public async Task<ActionResult<HandoverResponse>> GetHandover(CancellationToken ct) =>
+        await LoadAsync(ct) is { } user ? Ok(await editor.HandoverAsync(user, ct)) : Unauthorized();
+
+    /// <summary>
+    /// Gives open tasks to the substitute now, whenever the leave starts, and tells them in one email. All or nothing.
+    /// Returns what is left to hand over.
+    /// </summary>
+    [HttpPost("handover")]
+    public async Task<ActionResult<HandoverResponse>> HandOver(HandoverRequest request, CancellationToken ct)
+    {
+        if (await LoadAsync(ct) is not { } user) return Unauthorized();
+        if (!await editor.HandOverAsync(user, request.TaskIds, ct))
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Some of these tasks can no longer be handed over: reload the list.");
+        return Ok(await editor.HandoverAsync(user, ct));
     }
 
     private async Task<User?> LoadAsync(CancellationToken ct)
     {
         var userId = User.GetUserId();
         return await db.Users.Include(u => u.Substitute).FirstOrDefaultAsync(u => u.Id == userId, ct);
-    }
-
-    private async Task<AbsenceResponse> ToResponseAsync(User user, CancellationToken ct)
-    {
-        var today = Absences.Today();
-        var replaced = await db.Users.AsNoTracking()
-            .Where(u => u.SubstituteId == user.Id && u.LeftAt == null && u.AwayUntil >= today)
-            .OrderBy(u => u.AwayFrom).ThenBy(u => u.Email)
-            .ToListAsync(ct);
-        var replacing = replaced.Select(u => new ReplacedPerson(UserSummary.From(u), u.AwayFrom!.Value, u.AwayUntil!.Value)).ToList();
-        // One that is over is as good as none.
-        if (user is not { AwayFrom: { } from, AwayUntil: { } until } || until < today)
-            return new AbsenceResponse(null, null, false, null, null, replacing);
-
-        var substitute = user.Substitute;
-        var both = substitute is { AwayFrom: { } theirFrom, AwayUntil: { } theirUntil }
-                   && theirFrom <= until && theirUntil >= from && theirUntil >= today
-            ? new AbsencePeriod(theirFrom, theirUntil)
-            : null;
-        return new AbsenceResponse(from, until, Absences.IsAway(user, today),
-            substitute is null ? null : UserSummary.From(substitute), both, replacing);
     }
 }

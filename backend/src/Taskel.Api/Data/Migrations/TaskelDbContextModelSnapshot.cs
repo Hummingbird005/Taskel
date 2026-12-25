@@ -849,6 +849,9 @@ namespace Taskel.Api.Data.Migrations
                     b.Property<DateOnly?>("AwayFrom")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("AwaySetAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly?>("AwayUntil")
                         .HasColumnType("date");
 

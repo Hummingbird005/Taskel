@@ -1,3 +1,4 @@
+import type { Absence, AbsencePeriod } from './absence'
 import { request } from './client'
 import type { TaskArchivePage, TaskItem, TaskPriority } from './tasks'
 import type { MilestoneProgress } from './projects'
@@ -93,6 +94,10 @@ export interface CalendarMember {
   tasks: CalendarTask[]
   /** Open tasks without a due date, which the calendar cannot place. */
   unscheduled: number
+  /** Their leave, when it touches the period. */
+  away: AbsencePeriod | null
+  /** Who gets their new tasks during it. */
+  substitute: UserSummary | null
 }
 
 export interface TeamCalendar {
@@ -119,6 +124,11 @@ export interface Reschedule {
 }
 
 export const teamApi = {
+  /** The leave of someone in the manager's department. */
+  memberAbsence: (userId: string) => request<Absence>(`/team/members/${userId}/absence`),
+  saveMemberAbsence: (userId: string, from: string, until: string, substituteId: string | null) =>
+    request<Absence>(`/team/members/${userId}/absence`, { method: 'PUT', body: JSON.stringify({ from, until, substituteId }) }),
+  endMemberAbsence: (userId: string) => request<Absence>(`/team/members/${userId}/absence`, { method: 'DELETE' }),
   /** The department's open, dated tasks per person, for the days from..to (YYYY-MM-DD, inclusive). */
   calendar: (from: string, to: string, department?: string | null, projectId?: string | null) => {
     const query = new URLSearchParams({ from, to })

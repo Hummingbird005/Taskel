@@ -8,13 +8,17 @@ import {
   dayOfMonth,
   daysFrom,
   formatLongDate,
+  formatPeriod,
   formatRange,
   formatWeekday,
   isWeekend,
   mondayOf,
 } from '../lib/dates'
 import { tasksLabel } from '../lib/text'
+import { AwayMark } from './Away'
 import Icon from './Icon'
+import MemberAbsenceDialog from './MemberAbsenceDialog'
+import Button from './ui/Button'
 
 const WEEKS = 4
 const DAYS = WEEKS * 7
@@ -33,6 +37,13 @@ interface Props {
 const occupies = (task: CalendarTask, day: string) => (task.startDate ?? task.dueDate) <= day && day <= task.dueDate
 
 const tasksOn = (member: CalendarMember, day: string) => member.tasks.filter((task) => occupies(task, day))
+
+const awayOn = (member: CalendarMember, day: string) =>
+  member.away !== null && member.away.from <= day && day <= member.away.until
+
+/** "de pe 3 ianuarie până pe 10 ianuarie, înlocuitor Andrei Stan". */
+const awayLabel = ({ away, substitute }: CalendarMember) =>
+  away ? `${formatPeriod(away.from, away.until)}, ${substitute ? `înlocuitor ${substitute.displayName}` : 'fără înlocuitor'}` : ''
 
 /** Shade for a day's task count. Fixed steps, so the same number looks the same for everyone. */
 function loadLevel(count: number): 0 | 1 | 2 | 3 | 4 {
@@ -61,6 +72,9 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
   const [personId, setPersonId] = useState('')
   const [selected, setSelected] = useState<{ userId: string; day: string } | null>(null)
 
+  const [editing, setEditing] = useState<CalendarMember | null>(null)
+  const [version, setVersion] = useState(0)
+
   const end = addDaysIso(start, DAYS - 1)
 
   useEffect(() => {
@@ -80,7 +94,7 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
     return () => {
       cancelled = true
     }
-  }, [start, end, department, projectId, onSessionExpired])
+  }, [start, end, department, projectId, version, onSessionExpired])
 
   function move(weeks: number) {
     setSelected(null)
@@ -146,6 +160,15 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
       </div>
 
       {calendar.members.length === 0 && <p className="muted">Nu există persoane în acest departament.</p>}
+      {person && (
+        <div className="calendar-away">
+          <Icon name="umbrella" size={16} />
+          <span>{person.away ? `Concediu ${awayLabel(person)}` : 'Fără concediu în această perioadă'}</span>
+          <Button small onClick={() => setEditing(person)}>
+            {person.away && person.away.until >= today ? 'Modifică concediul' : 'Setează concediul'}
+          </Button>
+        </div>
+      )}
       {calendar.members.length > 0 && person && (
         <PersonCalendar
           member={person}
@@ -188,24 +211,28 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
                       title={`Vezi calendarul: ${member.user.displayName}`}
                     >
                       {member.user.displayName}
-                    </button>
+                    </button>{' '}
+                    <AwayMark user={member.user} />
                     {member.unscheduled > 0 && <small className="muted">{member.unscheduled} fără termen</small>}
                   </th>
                   {days.map((day) => {
                     const count = tasksOn(member, day).length
+                    const away = awayOn(member, day)
                     const isSelected = selected?.userId === member.user.id && selected.day === day
                     return (
-                      <td key={day} className={`heat-cell${dayClass(day)}`}>
+                      <td key={day} className={`heat-cell${dayClass(day)}${away ? ' away' : ''}`}
+                        title={away ? `${member.user.displayName}: concediu ${awayLabel(member)}` : undefined}>
                         <button
                           type="button"
                           className={`heat level-${loadLevel(count)}${isSelected ? ' selected' : ''}`}
                           disabled={count === 0}
                           onClick={() => setSelected({ userId: member.user.id, day })}
-                          title={`${member.user.displayName}, ${formatLongDate(day)}: ${tasksLabel(count)}`}
+                          title={`${member.user.displayName}, ${formatLongDate(day)}: ${tasksLabel(count)}${away ? ', în concediu' : ''}`}
                         >
                           {count > 0 ? count : ''}
                           <span className="visually-hidden">
                             {count === 0 ? '0' : ''} task-uri, {formatLongDate(day)}
+                            {away && ', în concediu'}
                           </span>
                         </button>
                       </td>
@@ -229,6 +256,12 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
               </span>
             ))}
           </>
+        )}
+        {calendar.members.some((m) => m.away) && (
+          <span className="legend-item">
+            <span className="away-swatch" aria-hidden="true" />
+            în concediu
+          </span>
         )}
         <span className="muted legend-note">
           Un task ocupă zilele din intervalul lui sau, fără dată de început, doar ziua termenului. Apar doar task-urile
@@ -260,6 +293,16 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
             </ul>
           )}
         </section>
+      )}
+
+      {editing && (
+        <MemberAbsenceDialog
+          member={editing.user}
+          today={today}
+          onSessionExpired={onSessionExpired}
+          onChanged={() => setVersion((v) => v + 1)}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   )
@@ -294,9 +337,9 @@ function PersonCalendar({
             <button
               key={day}
               type="button"
-              className={classes('month-day', `level-${loadLevel(tasks.length)}`, isWeekend(day) && 'weekend', day === today && 'today', day === selectedDay && 'selected')}
+              className={classes('month-day', `level-${loadLevel(tasks.length)}`, isWeekend(day) && 'weekend', awayOn(member, day) && 'away', day === today && 'today', day === selectedDay && 'selected')}
               onClick={() => onSelect(day)}
-              title={`${formatLongDate(day)}: ${tasksLabel(tasks.length)}`}
+              title={`${formatLongDate(day)}: ${tasksLabel(tasks.length)}${awayOn(member, day) ? ', în concediu' : ''}`}
             >
               <span className="month-date">
                 {dayOfMonth(day)}

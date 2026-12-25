@@ -120,7 +120,16 @@ export function buildThread(task: TaskItem, messages: TaskMessage[], canSendBack
 
   task.forwards.forEach((step, i) => {
     const to: Party = step.toUser ? user(step.toUser) : { name: step.toGroup ? `grupul ${step.toGroup.name}` : '—' }
-    if (step.onLeave) {
+    if (step.handedOver) {
+      items.push({
+        type: 'event',
+        key: `forward-${i}`,
+        at: step.at,
+        who: user(step.from),
+        what: `a predat task-ul lui ${to.name}, pe durata concediului`,
+        icon: 'umbrella',
+      })
+    } else if (step.onLeave) {
       items.push({
         type: 'event',
         key: `forward-${i}`,

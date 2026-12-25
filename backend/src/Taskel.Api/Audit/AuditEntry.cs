@@ -26,6 +26,9 @@ public static class AuditActions
     public const string SignIn = "sign-in";
     public const string SignOut = "sign-out";
     public const string AccountCreated = "account.created";
+    /// <summary>A manager or an administrator set or changed someone's leave. One's own is not recorded.</summary>
+    public const string AbsenceSet = "absence.set";
+    public const string AbsenceEnded = "absence.ended";
     public const string AccountUpdated = "account.updated";
     public const string AccountLeft = "account.left";
     public const string AccountReactivated = "account.reactivated";
