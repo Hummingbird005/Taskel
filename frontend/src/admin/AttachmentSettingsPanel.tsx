@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { adminApi, type AttachmentSettings } from '../api/admin'
 import { ApiError } from '../api/client'
-import Button from './ui/Button'
-import Panel from './ui/Panel'
+import Button from '../components/ui/Button'
+import Panel from '../components/ui/Panel'
 
 /** The administrator's setting for how large an attached file may be. */
-export default function AttachmentSettingsPanel({ onSessionExpired, onChanged }: { onSessionExpired: () => void; onChanged: () => void }) {
+export default function AttachmentSettingsPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [settings, setSettings] = useState<AttachmentSettings | null>(null)
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -46,7 +46,6 @@ export default function AttachmentSettingsPanel({ onSessionExpired, onChanged }:
       setValue(String(updated.maxFileSizeMb))
       setError(null)
       setSaved(true)
-      onChanged()
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onSessionExpired()
       else setError('Nu am putut salva limita.')

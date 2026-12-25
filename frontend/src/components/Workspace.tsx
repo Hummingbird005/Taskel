@@ -31,8 +31,6 @@ import {
 } from '../lib/taskViews'
 import Dashboard from './Dashboard'
 import InboxView from './InboxView'
-import EmailWarning from './EmailWarning'
-import BackupWarning from './BackupWarning'
 import AbsenceNotice from './AbsenceNotice'
 import TokenWarning from './TokenWarning'
 import NewTaskDialog from './NewTaskDialog'
@@ -52,8 +50,6 @@ import { forgetProject, useProject } from '../lib/projectPeople'
 
 interface Props {
   user: User
-  /** Called when the signed-in account itself was changed (its role or department). */
-  onUserChanged: () => void
   onLogout: () => void
   onSessionExpired: () => void
 }
@@ -77,10 +73,10 @@ function taskFromLink(): string | null {
  * move gives it, Integrări (`?view=integrations`), as the one about a token that expires, or
  * Concediu (`?view=absence`), as the one to a substitute. Read once, like `?task=`.
  */
-function pageFromLink(): 'reassign' | 'integrations' | 'settings' | 'absence' | null {
+function pageFromLink(): 'reassign' | 'integrations' | 'absence' | null {
   const params = new URLSearchParams(window.location.search)
   const page = params.get('view')
-  if (page !== 'reassign' && page !== 'integrations' && page !== 'settings' && page !== 'absence') return null
+  if (page !== 'reassign' && page !== 'integrations' && page !== 'absence') return null
   params.delete('view')
   const rest = params.toString()
   window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
@@ -129,7 +125,7 @@ function usePaneFits(): boolean {
 }
 
 /** The signed-in app: sidebar with views, the dashboard or task list for the selected view, and the composer. */
-export default function Workspace({ user, onUserChanged, onLogout, onSessionExpired }: Props) {
+export default function Workspace({ user, onLogout, onSessionExpired }: Props) {
   const [tasks, setTasks] = useState<TaskItem[]>([])
   const [archive, setArchive] = useState<Archive>(EMPTY_ARCHIVE)
   const [error, setError] = useState<string | null>(null)
@@ -141,7 +137,6 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [view, setView] = useState<View>(() => {
     if (reassignLinked && user.role !== 'user') return { kind: 'team' }
     if (pageLinked === 'integrations' || pageLinked === 'absence') return { kind: pageLinked }
-    if (pageLinked === 'settings' && user.role === 'admin') return { kind: 'settings' }
     const project = projectFromLink()
     // Named once the project is read, below.
     return project ? { kind: 'project', id: project, name: '' } : { kind: 'dashboard' }
@@ -827,12 +822,6 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               {notice}
             </Banner>
           )}
-          {user.role === 'admin' && view.kind !== 'settings' && (
-            <>
-              <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
-              <BackupWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
-            </>
-          )}
           {view.kind !== 'absence' && (
             <AbsenceNotice closed={closedAbsence} onClose={setClosedAbsence} onOpen={() => selectView({ kind: 'absence' })} />
           )}
@@ -864,15 +853,11 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               user={user}
               today={today}
               onSessionExpired={onSessionExpired}
-              onUserChanged={onUserChanged}
               onGroupsChanged={() => {
                 refresh()
               }}
               onProjectsChanged={loadProjects}
               onOpenProject={(project) => selectView({ kind: 'project', id: project.id, name: project.name })}
-              onAttachmentLimitChanged={() => {
-                attachmentsApi.limits().then(setAttachmentLimits).catch(() => {})
-              }}
               onOpenTask={openFromServer}
               onTasksChanged={() => void refresh()}
               teamTab={reassignLinked ? 'reassign' : undefined}

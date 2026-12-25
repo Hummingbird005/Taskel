@@ -4,9 +4,9 @@ import { ApiError } from '../api/client'
 import { formatDateTime } from '../lib/dates'
 import { DISK_NAMES } from '../lib/disks'
 import { countLabel, formatBytes } from '../lib/text'
-import Button from './ui/Button'
-import DataTable from './ui/DataTable'
-import Panel from './ui/Panel'
+import Button from '../components/ui/Button'
+import DataTable from '../components/ui/DataTable'
+import Panel from '../components/ui/Panel'
 
 const RUNNING_REFRESH_MS = 2_000
 

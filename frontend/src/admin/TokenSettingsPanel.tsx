@@ -3,7 +3,7 @@ import { adminApi, type TokenSettings } from '../api/admin'
 import { ApiError } from '../api/client'
 import { periodInWords } from '../lib/text'
 import PeriodForm from './settings/PeriodForm'
-import Panel from './ui/Panel'
+import Panel from '../components/ui/Panel'
 
 /** The administrator's setting for how long API tokens work. */
 export default function TokenSettingsPanel({ onSessionExpired }: { onSessionExpired: () => void }) {

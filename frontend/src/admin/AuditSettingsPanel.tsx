@@ -3,7 +3,7 @@ import { adminApi, type AuditSettings } from '../api/admin'
 import { ApiError } from '../api/client'
 import { LOCALE, periodInWords } from '../lib/text'
 import PeriodForm from './settings/PeriodForm'
-import Panel from './ui/Panel'
+import Panel from '../components/ui/Panel'
 
 /** The day before which entries are deleted, with its year; a shorter month gives its last day, as on the server. */
 function cutoff(months: number): string {

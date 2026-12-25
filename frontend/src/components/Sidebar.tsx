@@ -11,8 +11,9 @@ import {
   type SectionKey,
 } from '../lib/sidebarLists'
 import type { ProjectCount, TagCount, View } from '../lib/taskViews'
+import AdminLink from './AdminLink'
 import Icon, { type IconName } from './Icon'
-import ThemePicker from './ThemePicker'
+import SidebarFooter from './SidebarFooter'
 
 export interface ViewCounts {
   all: number
@@ -119,9 +120,6 @@ export default function Sidebar({ user, view, counts, tags, projects = [], onSel
               {item({ kind: 'team' }, 'users', 'Echipă')}
               {item({ kind: 'teamTasks' }, 'calendar', 'Task-urile echipei')}
               {item({ kind: 'groups' }, 'hand', 'Grupuri')}
-              {user.role === 'admin' && item({ kind: 'admin' }, 'shield', 'Utilizatori')}
-              {user.role === 'admin' && item({ kind: 'settings' }, 'settings', 'Setări sistem')}
-              {user.role === 'admin' && item({ kind: 'audit' }, 'clock', 'Jurnal')}
             </ul>
           </>
         )}
@@ -130,22 +128,11 @@ export default function Sidebar({ user, view, counts, tags, projects = [], onSel
         <ul className="nav-list">
           {item({ kind: 'absence' }, 'umbrella', 'Concediu')}
           {item({ kind: 'integrations' }, 'plug', 'Integrări')}
+          {user.role === 'admin' && <AdminLink />}
         </ul>
       </div>
 
-      <ThemePicker />
-      <div className="sidebar-user">
-        <span className="avatar" aria-hidden="true">
-          {user.displayName.charAt(0).toUpperCase()}
-        </span>
-        <span className="sidebar-email" title={user.email}>
-          {user.displayName}
-          {user.department && <small>{user.department}</small>}
-        </span>
-        <button type="button" className="sidebar-icon-button" onClick={onLogout} aria-label="Deconectare" title="Deconectare">
-          <Icon name="logout" />
-        </button>
-      </div>
+      <SidebarFooter user={user} onLogout={onLogout} />
     </nav>
   )
 }

@@ -81,18 +81,18 @@ public class BackupNotifier(TaskelDbContext db, NotificationQueue queue, Integra
     public static EmailMessage Compose(User recipient, string label, string title, IReadOnlyList<string> paragraphs, string? publicUrl)
     {
         var url = publicUrl?.Trim().TrimEnd('/');
-        var link = string.IsNullOrEmpty(url) ? null : $"{url}/?view=settings";
+        var link = string.IsNullOrEmpty(url) ? null : $"{url}/admin.html#setari";
         var name = ProjectNotifier.NameOf(recipient);
 
         var text = new StringBuilder();
         text.Append("Bună, ").Append(name).Append(",\n\n").Append(title).Append(".\n\n").AppendJoin("\n\n", paragraphs).Append('\n');
-        text.Append("\nDetaliile sunt în Setări sistem → Copii de siguranță.\n");
+        text.Append("\nDetaliile sunt în Administrare → Setări sistem → Copii de siguranță.\n");
         if (link is not null) text.Append("Deschide în Taskel: ").Append(link).Append('\n');
         text.Append("\n--\n").Append(ProjectNotifier.Footer).Append('\n');
 
         var body = $"<p style=\"margin:0 0 6px;font-size:13.5px;line-height:1.5;color:{SoftMail.Muted}\">Bună, {SoftMail.E(name)}.</p>"
                    + ProjectNotifier.Title(title) + string.Concat(paragraphs.Select(ProjectNotifier.Paragraph))
-                   + ProjectNotifier.Paragraph("Detaliile sunt în Setări sistem → Copii de siguranță.");
+                   + ProjectNotifier.Paragraph("Detaliile sunt în Administrare → Setări sistem → Copii de siguranță.");
         return new EmailMessage(recipient.Email, title, text.ToString(), ProjectNotifier.Frame(label, body, link, "Deschide Setări sistem"));
     }
 
