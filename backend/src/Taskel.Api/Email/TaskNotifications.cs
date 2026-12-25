@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Integrations;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Email;
 
@@ -197,7 +198,7 @@ public class TaskNotifier(
         string noteLabel, string? note, string? link)
     {
         static string E(string text) => SoftMail.E(text);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = Absences.Today();
 
         var pills = new List<string>();
         if (task.DueDate is { } due)

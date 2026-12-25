@@ -307,6 +307,32 @@ public class DistributionTests(TaskelApiFactory factory)
     }
 
     [Fact]
+    public async Task The_Reason_Names_Whoever_Has_The_Copies_Now()
+    {
+        var (_, _, maria, _, task, _) = await EmailTaskForMariaAsync();
+        var (andrei, andreiUser) = await factory.CreateUserAsync();
+        var (elena, elenaUser) = await factory.CreateUserAsync();
+        var (dan, danUser) = await factory.CreateUserAsync();
+        var group = await CreateGroupAsync(danUser.Id);
+        var parent = await OkAsync(DistributeAsync(maria, task.Id, [andreiUser.Id.ToString(), elenaUser.Id.ToString()]));
+        var copyOf = parent.Distributions!.ToDictionary(d => d.Assignee!.Id, d => d.TaskId);
+        async Task WaitsForAsync(string? first, string? second) =>
+            Assert.Equal($"Distribuit către {first}, {second}: aștept răspunsurile.", (await GetAsync(maria, task.Id)).WaitingReason);
+        await WaitsForAsync(andreiUser.DisplayName, elenaUser.DisplayName);
+
+        // Passed on to a group, then taken by one of its members.
+        await OkAsync(andrei.PostApiAsync($"/api/tasks/{copyOf[andreiUser.Id]}/forward", new { groupId = group.Id }));
+        await WaitsForAsync(group.Name, elenaUser.DisplayName);
+        await OkAsync(dan.PostAsync($"/api/tasks/{copyOf[andreiUser.Id]}/claim", null));
+        await WaitsForAsync(danUser.DisplayName, elenaUser.DisplayName);
+
+        // A reason Maria wrote herself stays as she wrote it.
+        await OkAsync(maria.PostApiAsync($"/api/tasks/{task.Id}/wait", new { reason = "Aștept contractul." }));
+        await OkAsync(elena.PostApiAsync($"/api/tasks/{copyOf[elenaUser.Id]}/forward", new { assigneeId = danUser.Id }));
+        Assert.Equal("Aștept contractul.", (await GetAsync(maria, task.Id)).WaitingReason);
+    }
+
+    [Fact]
     public async Task A_Reason_Written_By_Hand_Is_Never_Replaced()
     {
         var (_, _, maria, _, task, _) = await EmailTaskForMariaAsync();

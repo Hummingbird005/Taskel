@@ -92,7 +92,7 @@ public class TasksController(
         if (scope is null) return NotFound();
         var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
         var tasks = await repository.GetProjectTasksAsync(projectId, scope.Department, DateTime.MinValue, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = Absences.Today();
         db.Audit.Add(AuditActions.ProjectExported, targetType: AuditTargets.Project, targetId: project.Id, targetName: project.Name,
             changes: new[]
             {

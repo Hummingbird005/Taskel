@@ -1,6 +1,7 @@
 using System.Net;
 using Taskel.Api.Controllers;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Tests;
 
@@ -12,7 +13,7 @@ namespace Taskel.Api.Tests;
 public class DepartmentArchiveTests(TaskelApiFactory factory)
 {
     private static string NewDepartment() => $"Dept {Guid.NewGuid():N}"[..20];
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = Absences.Today();
 
     private async Task<(HttpClient Client, UserResponse User)> CreateAsync(UserRole role, string? department)
     {

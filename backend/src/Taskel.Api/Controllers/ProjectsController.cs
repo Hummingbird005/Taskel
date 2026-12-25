@@ -419,7 +419,7 @@ public class ProjectsController(
         var tasks = db.Tasks.Where(t => t.ProjectId == project.Id && t.MilestoneId != null);
         if (scope is null) tasks = tasks.Where(t => false);
         else if (department is not null) tasks = tasks.Where(t => Like.Lower(t.Department) == Like.Lower(department));
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = Absences.Today();
         var counts = await tasks
             .GroupBy(t => t.MilestoneId!.Value)
             .Select(g => new

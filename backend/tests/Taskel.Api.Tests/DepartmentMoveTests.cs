@@ -1,6 +1,7 @@
 using System.Net;
 using Taskel.Api.Email;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Tests;
 
@@ -12,7 +13,7 @@ namespace Taskel.Api.Tests;
 public class DepartmentMoveTests(TaskelApiFactory factory)
 {
     private static string NewDepartment() => $"Dept {Guid.NewGuid():N}"[..20];
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = Absences.Today();
 
     private async Task<(HttpClient Client, UserResponse User)> CreateAsync(UserRole role, string? department)
     {
@@ -94,6 +95,25 @@ public class DepartmentMoveTests(TaskelApiFactory factory)
         var workload = (await manager.GetApiAsync<UserWorkloadResponse>(
             $"/api/users/{anaUser.Id}/workload?from={Today:yyyy-MM-dd}&to={Today.AddDays(30):yyyy-MM-dd}"))!;
         Assert.Equal(0, workload.Count);
+    }
+
+    [Fact]
+    public async Task A_Task_Given_Back_To_Whoever_Created_It_Is_Simply_Theirs()
+    {
+        var sales = NewDepartment();
+        var (manager, managerUser) = await CreateAsync(UserRole.Manager, sales);
+        var (_, anaUser) = await CreateAsync(UserRole.User, sales);
+        var task = await CreateTaskAsync(manager, "Ofertă client", anaUser.Id);
+        await factory.SetRoleAsync(anaUser.Id, UserRole.User, NewDepartment());
+
+        (await ReassignAsync(manager, managerUser.Id, null, task.Id)).EnsureSuccessStatusCode();
+
+        // With nobody else on it, it is in their own list, not among those they gave to others.
+        var now = (await manager.GetApiAsync<TaskResponse>($"/api/tasks/{task.Id}"))!;
+        Assert.Equal(TaskAccess.Creator, now.Access);
+        Assert.Null(now.Assignee);
+        Assert.Null(now.Group);
+        Assert.Empty(await WaitingAsync(manager));
     }
 
     [Fact]
