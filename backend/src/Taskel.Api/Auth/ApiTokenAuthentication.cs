@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Taskel.Api.Data;
@@ -14,6 +15,13 @@ public static class ApiTokens
 {
     public const string Scheme = "ApiToken";
     public const string Prefix = "tsk_";
+    /// <summary>The token a request came with.</summary>
+    public const string IdClaim = "taskel:token";
+    /// <summary>
+    /// The <c>code</c> in the answer to an expired token: unlike one that was revoked, it works again once extended.
+    /// The Outlook pane and macro look for it.
+    /// </summary>
+    public const string ExpiredCode = "token_expired";
 
     /// <summary>A new random token: the prefix plus 256 bits of randomness.</summary>
     public static string Generate() =>
@@ -34,6 +42,7 @@ public class ApiTokenAuthenticationHandler(
     AccountStatus accounts) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private static readonly TimeSpan LastUsedPrecision = TimeSpan.FromMinutes(1);
+    private bool _expired;
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -51,7 +60,10 @@ public class ApiTokenAuthenticationHandler(
             return AuthenticateResult.Fail("Unknown or revoked API token.");
         var now = DateTime.UtcNow;
         if (token.ExpiresAt <= now)
+        {
+            _expired = true;
             return AuthenticateResult.Fail("This API token has expired.");
+        }
         if (!await accounts.IsActiveAsync(db, token.UserId, Context.RequestAborted))
             return AuthenticateResult.Fail("The account of this API token has been deactivated.");
 
@@ -63,7 +75,20 @@ public class ApiTokenAuthenticationHandler(
         }
 
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, token.UserId.ToString())], Scheme.Name);
+            [new Claim(ClaimTypes.NameIdentifier, token.UserId.ToString()), new Claim(ApiTokens.IdClaim, token.Id.ToString())], Scheme.Name);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+
+    /// <summary>Only whoever holds the token learns that it expired; for anything else the answer gives no reason.</summary>
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        await base.HandleChallengeAsync(properties);
+        if (!_expired) return;
+        await Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status401Unauthorized,
+            Title = "This API token has expired. Extend it in Taskel.",
+            Extensions = { ["code"] = ApiTokens.ExpiredCode }
+        }, options: null, contentType: "application/problem+json", Context.RequestAborted);
     }
 }

@@ -14,7 +14,7 @@ namespace Taskel.Api.Email;
 /// </summary>
 public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, IntegrationSettings settings, ILogger<ProjectNotifier> logger)
 {
-    private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
+    internal static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
     /// <summary>Romania's time: the week starts on Monday morning there.</summary>
     public static readonly TimeZoneInfo Zone = FindZone();
     /// <summary>The local hour on Monday from which the week's summaries go out.</summary>
@@ -22,7 +22,7 @@ public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, Integr
     /// <summary>How many tasks each part of a summary lists; the rest are counted.</summary>
     public const int ListedPerPart = 8;
 
-    private const string Footer =
+    internal const string Footer =
         "Primești acest email pentru că ai un cont în Taskel. Poți opri notificările din Taskel, la Integrări → Notificări pe email.";
     private const string WeeklyFooter =
         "Primești acest rezumat în fiecare luni pentru că ești responsabilul proiectului. Poți opri notificările din Taskel, la Integrări → Notificări pe email.";
@@ -314,24 +314,24 @@ public class ProjectNotifier(TaskelDbContext db, NotificationQueue queue, Integr
 
     private static string Date(DateOnly date) => date.ToString("d MMM yyyy", Romanian);
 
-    private static string NameOf(User user) => string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName;
+    internal static string NameOf(User user) => string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName;
 
     private static string Hello(User recipient, string? actorName, string what) =>
         $"<p style=\"margin:0 0 6px;font-size:13.5px;line-height:1.5;color:{SoftMail.Muted}\">Bună, {SoftMail.E(NameOf(recipient))}. "
         + (actorName is null ? "" : $"<b style=\"color:{SoftMail.Ink};font-weight:600\">{SoftMail.E(actorName)}</b> ")
         + $"{SoftMail.E(what)}</p>";
 
-    private static string Title(string text) =>
+    internal static string Title(string text) =>
         $"<h1 style=\"margin:0 0 14px;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.01em\">{SoftMail.E(text)}</h1>";
 
     private static string Heading(string text) =>
         $"<h2 style=\"margin:6px 0 4px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:{SoftMail.Muted}\">{SoftMail.E(text)}</h2>";
 
-    private static string Paragraph(string text) =>
+    internal static string Paragraph(string text) =>
         $"<p style=\"margin:0 0 18px;font-size:14px;line-height:1.55\">{SoftMail.E(text)}</p>";
 
     /// <summary>The Soft card around an email's body: logo and a pill on top, a coral button, the footer.</summary>
-    private static string Frame(string label, string body, string? link, string button, string footer = Footer)
+    internal static string Frame(string label, string body, string? link, string button, string footer = Footer)
     {
         var html = new StringBuilder();
         html.Append("<!DOCTYPE html><html><body style=\"margin:0;padding:32px 14px;background:").Append(SoftMail.Cream).Append(';')

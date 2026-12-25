@@ -46,7 +46,7 @@ export default function EmailNotifications({ onSessionExpired }: { onSessionExpi
     <Panel title="Notificări pe email">
       <p className="muted">
         Primești un email când cineva îți alocă sau îți direcționează un task, ori când un task este dat unui grup din
-        care faci parte.
+        care faci parte. Tot pe email afli și că un token API al tău este pe cale să expire.
       </p>
       {error && (
         <p className="error" role="alert">

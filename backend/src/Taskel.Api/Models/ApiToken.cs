@@ -17,11 +17,20 @@ public class ApiToken
     public DateTime? LastUsedAt { get; set; }
     /// <summary>From then on it is refused, until its owner extends it (<see cref="Auth.TokenLifetime"/>); null: never.</summary>
     public DateTime? ExpiresAt { get; set; }
+    /// <summary>
+    /// How many days before <see cref="ExpiresAt"/> the last email about it was (<see cref="Email.TokenNotifier"/>);
+    /// null: none since the token was created or extended.
+    /// </summary>
+    public int? WarnedDays { get; set; }
 }
 
 public record CreateApiTokenRequest([Required, StringLength(50, MinimumLength = 1), SafeText] string Name);
 
 public record ApiTokenResponse(Guid Id, string Name, DateTime CreatedAt, DateTime? LastUsedAt, DateTime? ExpiresAt, bool Expired);
+
+/// <summary>What a program may know of the token it uses.</summary>
+/// <param name="ExpiresAt">Null when it never expires.</param>
+public record CurrentTokenResponse(DateTime? ExpiresAt);
 
 /// <param name="ValidMonths">For how many months a token works; null when tokens never expire.</param>
 public record TokenSettingsResponse(int? ValidMonths, int DefaultValidMonths, int MaxValidMonths);

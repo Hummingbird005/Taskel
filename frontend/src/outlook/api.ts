@@ -24,9 +24,12 @@ export function saveToken(token: string | null) {
 
 export class PaneError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** The token expired: it works again once extended in Taskel, so it is worth keeping. */
+  readonly expired: boolean
+  constructor(status: number, message: string, expired = false) {
     super(message)
     this.status = status
+    this.expired = expired
   }
 }
 
@@ -41,12 +44,19 @@ async function call<T>(token: string, path: string, init: RequestInit = {}): Pro
   } catch {
     throw new PaneError(0, 'Taskel nu răspunde. Verifică legătura la rețea.')
   }
+  if (res.status === 401) throw await tokenError(res)
   if (!res.ok) throw new PaneError(res.status, await problemText(res))
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
+async function tokenError(res: Response): Promise<PaneError> {
+  const problem = (await res.json().catch(() => null)) as { code?: string } | null
+  return problem?.code === 'token_expired'
+    ? new PaneError(401, 'Token-ul a expirat. Prelungește-l în Taskel, la Integrări, apoi încearcă din nou.', true)
+    : new PaneError(401, 'Token-ul nu este valabil sau a fost revocat. Creează altul în Taskel, la Integrări.')
+}
+
 async function problemText(res: Response): Promise<string> {
-  if (res.status === 401) return 'Token-ul nu este valabil sau a fost revocat. Creează altul în Taskel, la Integrări.'
   try {
     const problem = await res.json()
     const messages = Object.values((problem.errors ?? {}) as Record<string, string[]>).flat()
@@ -92,6 +102,9 @@ export interface PaneProjectPeople {
 
 export const paneApi = {
   me: (token: string) => call<Me>(token, '/auth/me'),
+  /** When the token expires; null when it never does. */
+  tokenExpiry: (token: string) =>
+    call<{ expiresAt: string | null }>(token, '/auth/token').then((t) => t.expiresAt),
   /** Up to 20 people whose name or email contains the text. */
   searchPeople: (token: string, text: string) => call<Person[]>(token, `/users?search=${encodeURIComponent(text)}`),
   groups: (token: string) => call<Group[]>(token, '/groups'),

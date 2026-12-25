@@ -76,6 +76,8 @@ Pin the pane (the pin at its top) to keep it open while moving between emails; i
   testing). Office.js comes from `appsforoffice.microsoft.com`, so Outlook needs internet access to that address.
 - The API is called with the token, not the browser session: in Outlook on the web the pane is a frame of another
   site, where browsers do not send Taskel's cookie.
+- In the last 14 days before the token expires the pane says so, with a link to **Integrări**. Once expired, it asks to
+  extend it there; the token is kept, so after **Prelungește** the pane works again.
 
 ## VBA macro
 
@@ -170,6 +172,7 @@ Tasks sent by the old macro still get a reply, but it may not be threaded with t
 |---------------------------------------|----------------------------------------------------------------------------|
 | Could not reach Taskel                | Check that the Taskel API is running and the address is right; run **ConfigureTaskel** again. |
 | Taskel rejected the API token         | The token was revoked or mistyped. Create a new one and run **ConfigureTaskel**. |
+| Your Taskel API token has expired      | In Taskel, open **Integrări** and click **Prelungește** next to it (up to 30 days after it expired). The token stays the same. A macro imported before this message existed says that the token was rejected: import `TaskelOutlook.bas` again. |
 | Nothing happens when clicking the button | Macros are disabled. Repeat step 2 and restart Outlook.                  |
 | "The window for choosing who gets the emails (TaskelSendForm) could not be opened" | The form is missing, not named exactly `TaskelSendForm` (step 5), or failed while opening (the message gives the error). Check its **(Name)**, delete its code, paste the whole `TaskelSendForm.txt` again and run **Debug → Compile**. Answer **No** to send nothing, **Yes** to send the emails as your own tasks. |
 | "This Taskel server cannot list the people…" | The server is older than the recipients window, or **ConfigureTaskel** points to an old one. Update the server or fix the address. |

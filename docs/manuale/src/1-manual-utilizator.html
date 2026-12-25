@@ -453,7 +453,12 @@
 <p><b>Folosire:</b> selectezi unul sau mai multe emailuri și apeși <b>Send to Taskel</b>. Trimiterea aceluiași email de două ori creează două task-uri.</p>
 <h3>Tokenul expiră</h3>
 <p>În <b class="ui">Integrări</b>, sub fiecare token scrie când expiră. Perioada o stabilește administratorul (de obicei 5 ani). Apasă <b class="ui">Prelungește</b> ca să primească din nou perioada întreagă: tokenul rămâne același, deci nu schimbi nimic în Outlook.</p>
-<p>După ce expiră, Outlook nu mai poate trimite în Taskel și spune că tokenul nu este acceptat. Îl poți prelungi încă 30 de zile; apoi se șterge și trebuie să creezi altul.</p>
+<p>Ești anunțat din timp: primești un email cu 14 zile înainte și încă unul în ultima zi, iar în aceste 14 zile vezi un mesaj și în Taskel, și în panoul din Outlook. Emailurile nu vin dacă ai oprit notificările.</p>
+<figure>
+  <img src="../../screenshots/token-warning.png" alt="Avertizarea că un token expiră">
+  <figcaption>Mesajul din Taskel, cu legătura către Integrări.</figcaption>
+</figure>
+<p>După ce expiră, nu mai poți trimite din Outlook în Taskel, iar add-in-ul și macro-ul îți spun că tokenul a expirat. În add-in, după ce îl prelungești, apasă <b class="ui">L-am prelungit</b>. Îl poți prelungi încă 30 de zile; apoi se șterge și trebuie să creezi altul.</p>
 <div class="warn"><strong>Securitate</strong>Tokenul dă acces la task-urile tale. Dacă pierzi calculatorul sau nu mai folosești add-in-ul sau macro-ul, apasă <b class="ui">Revocă</b> în dreptul tokenului, în Integrări. Poți avea cel mult 10 token-uri.</div>
 
 <h2>Notificări pe email</h2>
@@ -462,7 +467,8 @@
   <li>cineva îți alocă sau îți direcționează un task, sau îți trimite un email din Outlook;</li>
   <li>un task direcționat de tine cu întoarcere a fost rezolvat și revine la tine;</li>
   <li>un task este dat unui grup din care faci parte;</li>
-  <li>ești adăugat într-un proiect, pe nume, ca responsabil sau prin unul dintre grupurile tale. Butonul din email deschide lista proiectului.</li>
+  <li>ești adăugat într-un proiect, pe nume, ca responsabil sau prin unul dintre grupurile tale. Butonul din email deschide lista proiectului;</li>
+  <li>unul dintre tokenurile tale API este pe cale să expire.</li>
 </ul>
 <p>Emailul arată ca un <b>card</b> în stilul temei Soft: în colț, motivul (Task nou, Distribuit, Mesaj nou…), ce s-a întâmplat („Maria Ionescu ți-a distribuit un task”), titlul task-ului, apoi ca pastile termenul (cu roșu dacă e azi sau a trecut), prioritatea și nivelul, la cine ajunge răspunsul tău și fișierele, mesajul primit și butonul coral <b class="ui">Deschide în Taskel</b>. Butonul deschide direct task-ul în aplicație (după conectare, dacă nu ești conectat). Nu primești email pentru propriile acțiuni.</p>
 <figure>

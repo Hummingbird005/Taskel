@@ -331,7 +331,7 @@ customer of an email task stays immediate, so nobody thinks it left when it did 
 Decisions: 60 months by default, one period for everyone, set by an administrator in months or years, or never. A token
 is not extended by being used: a stolen one would then never expire.
 
-### PR 34 · They expire and can be extended
+### PR 34 · They expire and can be extended (done: #77)
 
 - **Prelungește** in **Integrări** gives the same token a whole period, also up to 30 days after it expired; then it is
   deleted. Existing tokens get the whole period from the update.
@@ -340,7 +340,8 @@ is not extended by being used: a stolen one would then never expire.
 ### PR 35 · People are told in time
 
 - An email 14 days and one day before, through the queue of notifications; a warning in Taskel and in the Outlook pane.
-- Once expired, the pane and the macro say so, and where to extend it.
+- Once expired, the pane and the macro say so, and where to extend it. The pane keeps the token, as it works again once
+  extended.
 
 ## For every PR
 

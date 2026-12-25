@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Icon from '../components/Icon'
+import { expiresIn, expiresSoon } from '../lib/tokens'
 import { paneApi, PaneError, savedToken, saveToken, type Group, type Me, type PaneProject, type PaneProjectPeople, type Person } from './api'
 import {
   attachmentFile,
@@ -28,6 +29,8 @@ type Stage =
   | { name: 'starting' }
   | { name: 'outside' }
   | { name: 'connect'; error?: string }
+  /** The saved token expired; it is kept, as it works again once extended. */
+  | { name: 'expired' }
   | { name: 'ready' }
   | { name: 'sending'; progress: string }
   | { name: 'done'; tasks: number; to: string[]; attached: number; problems: string[]; mark: Mark; due: string | null }
@@ -128,6 +131,7 @@ export default function OutlookPane() {
   const [projectId, setProjectId] = useState('')
   const [project, setProject] = useState<PaneProjectPeople | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [expiresAt, setExpiresAt] = useState<string | null>(null)
 
   const loadEmail = useCallback(async () => {
     setEmail(await readEmail())
@@ -144,12 +148,15 @@ export default function OutlookPane() {
     async (candidate: string) => {
       try {
         // People are searched as the user types (searchPeople); only the groups are loaded here.
-        const [who, groups, visible] = await Promise.all([
+        const [who, groups, visible, expiry] = await Promise.all([
           paneApi.me(candidate),
           paneApi.groups(candidate),
           // Without them the email simply goes in no project.
           paneApi.projects(candidate).catch(() => [] as PaneProject[]),
+          // Without it there is no warning, and nothing else changes.
+          paneApi.tokenExpiry(candidate).catch(() => null),
         ])
+        setExpiresAt(expiry)
         setMe(who)
         setProjects(visible.filter((p) => p.isMember).sort((a, b) => a.name.localeCompare(b.name, 'ro')))
         setGroupRecipients(
@@ -167,6 +174,12 @@ export default function OutlookPane() {
         await loadEmail()
         setStage({ name: 'ready' })
       } catch (err) {
+        if (err instanceof PaneError && err.expired) {
+          saveToken(candidate)
+          setToken(candidate)
+          setStage({ name: 'expired' })
+          return
+        }
         const message = err instanceof PaneError ? err.message : 'Nu m-am putut conecta la Taskel.'
         if (err instanceof PaneError && err.status === 401) {
           saveToken(null)
@@ -195,6 +208,14 @@ export default function OutlookPane() {
       cancelled = true
     }
   }, [connect, loadEmail])
+
+  // Back from Taskel, where the token may have been extended; a pinned pane also stays open for days.
+  useEffect(() => {
+    if (!token) return
+    const check = () => void paneApi.tokenExpiry(token).then(setExpiresAt, () => {})
+    window.addEventListener('focus', check)
+    return () => window.removeEventListener('focus', check)
+  }, [token])
 
   /** Chooses the project the tasks go in: from then on only its people and groups are offered. */
   async function chooseProject(id: string) {
@@ -247,6 +268,7 @@ export default function OutlookPane() {
     saveToken(null)
     setToken(null)
     setMe(null)
+    setExpiresAt(null)
     setStage({ name: 'connect' })
   }
 
@@ -264,7 +286,7 @@ export default function OutlookPane() {
         await paneApi.distribute(token, email, chosen.map((r) => r.value), instructions.trim(), due || null, projectId || null)
       ).taskIds
     } catch (err) {
-      if (err instanceof PaneError && err.status === 401) {
+      if (err instanceof PaneError && err.status === 401 && !err.expired) {
         signOut()
         setStage({ name: 'connect', error: err.message })
         return
@@ -342,6 +364,7 @@ export default function OutlookPane() {
   }
 
   if (stage.name === 'connect') return <Connect error={stage.error} onConnect={connect} />
+  if (stage.name === 'expired' && token) return <Expired onRetry={() => connect(token)} onOther={signOut} />
 
   return (
     <div className="ox-pane">
@@ -358,6 +381,20 @@ export default function OutlookPane() {
           </div>
         )}
       </header>
+
+      {expiresAt && expiresSoon(expiresAt) && (
+        <div className="ox-warning ox-expiring" role="status">
+          <p>
+            <Icon name="alert" size={15} /> Token-ul expiră {expiresIn(expiresAt)}.
+          </p>
+          <p className="ox-plain">
+            <button type="button" className="ox-link" onClick={openIntegrations}>
+              Prelungește-l din Integrări
+            </button>
+            ; aici nu ai nimic de schimbat.
+          </p>
+        </div>
+      )}
 
       {stage.name === 'done' ? (
         <Done stage={stage} onAgain={() => void loadEmail()} />
@@ -723,6 +760,59 @@ function RecipientPicker({
           )}
         </ul>
       )}
+    </div>
+  )
+}
+
+function openIntegrations() {
+  openInBrowser(`${location.origin}/?view=integrations`)
+}
+
+function Expired({ onRetry, onOther }: { onRetry: () => Promise<void>; onOther: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [tried, setTried] = useState(false)
+
+  return (
+    <div className="ox-pane">
+      <header className="ox-head">
+        <Brand />
+      </header>
+      <div className="ox-done">
+        <span className="ox-welcome-icon" aria-hidden="true">
+          <Icon name="alert" size={22} />
+        </span>
+        <h1>Token-ul a expirat</h1>
+        <p className="ox-muted">
+          Prelungește-l din <b>Integrări</b>, în Taskel, apoi revino aici. Token-ul rămâne același, deci nu trebuie să îl lipești din nou.
+        </p>
+        {tried && !busy && (
+          <p className="ox-error" role="alert">
+            <Icon name="alert" size={16} />
+            Token-ul este tot expirat.
+          </p>
+        )}
+        <div className="ox-done-actions">
+          <button type="button" className="ox-primary" onClick={openIntegrations}>
+            Deschide Integrări
+          </button>
+          <button
+            type="button"
+            className="ox-secondary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await onRetry()
+              setBusy(false)
+              setTried(true)
+            }}
+          >
+            L-am prelungit
+          </button>
+          <button type="button" className="ox-link" onClick={onOther}>
+            Folosește alt token
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -289,6 +289,8 @@
 </figure>
 <ul>
   <li>Fiecare utilizator își poate prelungi tokenul din <b class="ui">Integrări</b>, fără să schimbe ceva în Outlook. Tu nu poți prelungi tokenurile altora.</li>
+  <li>Proprietarul tokenului este anunțat pe email cu 14 zile înainte și în ultima zi, dacă serverul de email este configurat și nu și-a oprit notificările. În aceste 14 zile vede un mesaj și în Taskel, și în add-in-ul din Outlook.</li>
+  <li>Cine folosește macro-ul din Outlook trebuie să importe din nou fișierul <code>TaskelOutlook.bas</code> ca să vadă mesajul că tokenul a expirat; cu cel vechi vede doar că tokenul a fost respins.</li>
   <li>Un token expirat nu mai funcționează. Mai poate fi prelungit 30 de zile, apoi se șterge.</li>
   <li><b>Dacă scurtezi perioada</b>, tokenurile care au mai mult se scurtează și ele, socotind de azi. Dacă o mărești sau alegi „niciodată”, noua perioadă se aplică la următoarea prelungire.</li>
   <li>Tokenurile create înainte ca expirarea să existe au primit 5 ani de la data actualizării.</li>

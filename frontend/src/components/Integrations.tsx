@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import Button from './ui/Button'
 import Panel from './ui/Panel'
 import { tokensApi, type ApiToken, type CreatedApiToken } from '../api/tokens'
 import { formatTimestamp as formatDate } from '../lib/dates'
+import { expiresIn, expiresSoon } from '../lib/tokens'
 import { validateTokenName } from '../lib/validation'
 
 export default function Integrations({ onSessionExpired }: { onSessionExpired: () => void }) {
@@ -13,6 +14,8 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
   const [copied, setCopied] = useState(false)
   const [extending, setExtending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attention, setAttention] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
 
   function handleFailure(err: unknown, fallback: string) {
     if (err instanceof ApiError && err.status === 401) onSessionExpired()
@@ -22,12 +25,20 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
   useEffect(() => {
     tokensApi
       .list()
-      .then(setTokens)
+      .then((loaded) => {
+        setTokens(loaded)
+        setAttention(loaded.some((t) => t.expired || expiresSoon(t.expiresAt)))
+      })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) onSessionExpired()
         else setError('Nu am putut încărca token-urile API.')
       })
   }, [onSessionExpired])
+
+  // Whoever has a token to extend, as the warnings say, sees it at once: the list is below the Outlook steps.
+  useEffect(() => {
+    if (attention) list.current?.scrollIntoView({ block: 'center' })
+  }, [attention])
 
   async function create(e: FormEvent) {
     e.preventDefault()
@@ -161,7 +172,7 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
       {tokens.length === 0 ? (
         <p className="muted">Niciun token API încă.</p>
       ) : (
-        <ul className="token-list">
+        <ul className="token-list" ref={list}>
           {tokens.map((token) => (
             <li key={token.id}>
               <div>
@@ -173,6 +184,10 @@ export default function Integrations({ onSessionExpired }: { onSessionExpired: (
                 {token.expired ? (
                   <small className="token-expired">
                     Expirat pe {formatDate(token.expiresAt!)}: nu mai funcționează până nu îl prelungești
+                  </small>
+                ) : expiresSoon(token.expiresAt) ? (
+                  <small className="token-expiring">
+                    Expiră {expiresIn(token.expiresAt!)}, pe {formatDate(token.expiresAt!)}: prelungește-l ca să funcționeze și după
                   </small>
                 ) : (
                   <small className="muted">

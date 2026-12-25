@@ -23,6 +23,8 @@ public class OutgoingEmail
     public Guid? TaskId { get; init; }
     /// <summary>The project it tells about: not sent to someone who is no longer in it.</summary>
     public Guid? ProjectId { get; init; }
+    /// <summary>The API token about to expire that it tells about: not sent once the token is extended or revoked.</summary>
+    public Guid? TokenId { get; init; }
     public string Subject { get; init; } = string.Empty;
     public string Body { get; init; } = string.Empty;
     public string? HtmlBody { get; init; }
@@ -41,7 +43,7 @@ public class OutgoingEmail
 }
 
 /// <summary>An email for someone, and what it tells about.</summary>
-public record Notice(Guid RecipientId, EmailMessage Message, Guid? TaskId = null, Guid? ProjectId = null);
+public record Notice(Guid RecipientId, EmailMessage Message, Guid? TaskId = null, Guid? ProjectId = null, Guid? TokenId = null);
 
 /// <summary>
 /// Puts notifications in the database, where they wait until they are sent, also across a restart, and wakes the
@@ -58,14 +60,14 @@ public class NotificationQueue
     /// </summary>
     public async Task AddAsync(TaskelDbContext db, params IReadOnlyCollection<Notice> notices)
     {
-        foreach (var (recipientId, message, taskId, projectId) in notices)
+        foreach (var (recipientId, message, taskId, projectId, tokenId) in notices)
         {
             var now = DateTime.UtcNow;
             await db.Database.ExecuteSqlAsync(
                 $"""
                  INSERT INTO outgoing_emails
-                     ("CreatedAt", "RecipientId", "TaskId", "ProjectId", "Subject", "Body", "HtmlBody", "Attempts", "NextAttemptAt", "GiveUpAt", "BlockedByServer")
-                 VALUES ({now}, {recipientId}, {taskId}, {projectId}, {message.Subject}, {message.Body}, {message.HtmlBody}, 0, {now},
+                     ("CreatedAt", "RecipientId", "TaskId", "ProjectId", "TokenId", "Subject", "Body", "HtmlBody", "Attempts", "NextAttemptAt", "GiveUpAt", "BlockedByServer")
+                 VALUES ({now}, {recipientId}, {taskId}, {projectId}, {tokenId}, {message.Subject}, {message.Body}, {message.HtmlBody}, 0, {now},
                          {now + NotificationSender.GiveUpAfter}, false)
                  """, CancellationToken.None);
         }
@@ -183,7 +185,7 @@ public class NotificationSender(
 
     /// <summary>
     /// Gives up on those that waited too long, and deletes those given up a week ago, those about a task or project
-    /// that is gone and, when notifications were turned off, all that wait.
+    /// that is gone or a token that is not about to expire any more and, when notifications were turned off, all that wait.
     /// </summary>
     public async Task TidyAsync(DateTime utcNow, CancellationToken ct = default)
     {
@@ -197,7 +199,8 @@ public class NotificationSender(
         await db.OutgoingEmails.Where(e => e.FailedAt < utcNow - KeepFailed).ExecuteDeleteAsync(ct);
         await db.OutgoingEmails
             .Where(e => (e.TaskId != null && !db.Tasks.Any(t => t.Id == e.TaskId))
-                        || (e.ProjectId != null && !db.Projects.Any(p => p.Id == e.ProjectId)))
+                        || (e.ProjectId != null && !db.Projects.Any(p => p.Id == e.ProjectId))
+                        || (e.TokenId != null && !db.ApiTokens.Any(t => t.Id == e.TokenId && t.WarnedDays != null)))
             .ExecuteDeleteAsync(ct);
     }
 
@@ -286,6 +289,8 @@ public class NotificationSender(
         if (address is null) return null;
         if (email.TaskId is { } taskId && !await tasks.CanOpenAsync(email.RecipientId, taskId, ct)) return null;
         if (email.ProjectId is { } projectId && !(await ProjectMoves.PeopleAsync(db, projectId, ct)).Contains(email.RecipientId)) return null;
+        // Extending a token forgets that its owner was warned.
+        if (email.TokenId is { } tokenId && !await db.ApiTokens.AnyAsync(t => t.Id == tokenId && t.WarnedDays != null, ct)) return null;
         return address;
     }
 
