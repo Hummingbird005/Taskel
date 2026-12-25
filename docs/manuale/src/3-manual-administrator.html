@@ -296,6 +296,23 @@
   <li>Tokenurile create înainte ca expirarea să existe au primit 5 ani de la data actualizării.</li>
 </ul>
 
+<h2>Copiile de siguranță</h2>
+<p>Taskel copiază zilnic baza de date și fișierele atașate într-un folder de pe server sau din rețea, apoi verifică dacă noua copie poate fi citită. Le vezi în <b class="ui">Setări sistem → Copii de siguranță</b>.</p>
+<figure>
+  <img src="../../screenshots/settings-backups.png" alt="Panoul Copii de siguranță">
+  <figcaption>Panoul <b>Copii de siguranță</b>: ora, câte copii se păstrează și copiile făcute.</figcaption>
+</figure>
+<ul>
+  <li><b>Folderul</b> îl alege cine administrează serverul, în configurația acestuia (<code>Backup__Path</code>, vezi ghidul de instalare). Până atunci copiile sunt oprite, iar panoul spune asta.</li>
+  <li><b>Ora</b> este cea a României, la început 02:00. Dacă serverul era oprit, copia se face la câteva minute după pornire.</li>
+  <li><b>Câte se păstrează</b>: la început 7 zilnice, 4 săptămânale și 6 lunare. Cele în plus se șterg după următoarea copie reușită, dar niciodată în primele două zile.</li>
+  <li><b class="ui">Fă o copie acum</b> pornește o copie pe loc, de exemplu înainte de o actualizare. Poți pleca din pagină; copia continuă.</li>
+  <li>Dacă o copie nu reușește, panoul arată motivul, iar Taskel încearcă din nou după o oră. Copiile vechi rămân neatinse.</li>
+  <li>Dacă scrie că lipsesc fișiere de pe server, copia este bună, dar acele fișiere nu mai erau pe disc nici în Taskel.</li>
+</ul>
+<div class="warn"><strong>Unde stau copiile</strong>Folderul trebuie să fie pe alt disc sau pe alt calculator, altfel se pierde odată cu serverul. O copie conține toate datele din Taskel și nu este criptată: doar administratorii serverului trebuie să o poată citi.</div>
+<p>Din aplicație copiile nu se pot descărca sau restaura. Restaurarea se face pe server; pașii sunt în ghidul de instalare.</p>
+
 <h2>Jurnalul de audit</h2>
 <p>Deschide <b class="ui">Organizare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>
 <figure>

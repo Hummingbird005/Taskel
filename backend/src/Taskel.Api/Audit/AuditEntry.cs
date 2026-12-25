@@ -33,6 +33,8 @@ public static class AuditActions
     public const string SettingsReset = "settings.reset";
     public const string DirectorySynced = "directory.synced";
     public const string KeycloakImported = "keycloak.imported";
+    /// <summary>Asked for by an administrator; the daily ones are not recorded.</summary>
+    public const string BackupStarted = "backup.started";
     public const string TokenCreated = "token.created";
     public const string TokenRevoked = "token.revoked";
     public const string TokenExtended = "token.extended";

@@ -187,6 +187,7 @@ Set-WebConfigurationProperty -PSPath "IIS:\Sites\Taskel-http" `
   <tr><td><code>Auth__AllowLocalRegistration</code></td><td><code>false</code> oprește crearea de conturi locale.</td></tr>
   <tr><td><code>Attachments__Path</code></td><td>Folderul fișierelor atașate.</td></tr>
   <tr><td><code>Email__Notifications__PublicUrl</code></td><td>Adresa la care oamenii deschid aplicația.</td></tr>
+  <tr><td><code>Backup__Path</code></td><td>Folderul copiilor de siguranță zilnice. Fără el nu se fac copii.</td></tr>
   <tr><td><code>DataProtection__KeysPath</code></td><td>Opțional: cheile de criptare într-un folder (de exemplu <code>C:\TaskelData\keys</code>), în loc de baza de date.</td></tr>
 </table>
 <p>Nu setați <code>ASPNETCORE_URLS</code>: portul îl alege modulul ASP.NET Core. Nici <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED</code> nu este necesar: legătura cu IIS transmite deja adresa clientului și faptul că cererea a venit prin HTTPS.</p>
@@ -194,7 +195,7 @@ Set-WebConfigurationProperty -PSPath "IIS:\Sites\Taskel-http" `
 
 <h3>Actualizarea</h3>
 <ol class="steps">
-  <li>Faceți o copie de siguranță.</li>
+  <li>Faceți o copie de siguranță: <b class="ui">Setări sistem → Copii de siguranță → Fă o copie acum</b>, apoi așteptați să apară în listă.</li>
   <li>Aduceți codul nou (o clonă nouă, pregătită ca în capitolul 2) și compilați ca la pasul 4, într-un folder temporar:
 <pre><code>dotnet publish src\Taskel.Api -c Release --no-restore -o C:\TaskelNou\api</code></pre></li>
   <li>Opriți aplicația, înlocuiți fișierele și porniți-o din nou:
@@ -206,18 +207,27 @@ Start-WebAppPool Taskel</code></pre></li>
 <p><code>/XF web.config</code> păstrează configurația site-ului. Structura bazei de date se actualizează singură la pornire.</p>
 
 <h3>Copiile de siguranță</h3>
-<p>De salvat împreună: baza de date, folderul <code>C:\TaskelData</code> și <code>C:\Taskel\www\web.config</code>.</p>
-<pre><code>$pg  = "C:\Program Files\PostgreSQL\17\bin"
-$zi  = Get-Date -Format yyyy-MM-dd
-&amp; "$pg\pg_dump.exe" -U taskel -h localhost -Fc -f "D:\Backup\taskel-$zi.dump" taskel
-Compress-Archive C:\TaskelData\attachments "D:\Backup\taskel-fisiere-$zi.zip"</code></pre>
-<p>Ca să ruleze fără să ceară parola, puneți-o în fișierul <code>%APPDATA%\postgresql\pgpass.conf</code> al contului care rulează copia (o linie: <code>localhost:5432:taskel:taskel:parola</code>) și programați scriptul în Task Scheduler.</p>
-<p>Restaurarea:</p>
-<pre><code>Stop-WebAppPool Taskel
+<p>Taskel copiază singur, zilnic, baza de date și fișierele, după ce îi dați un folder, pe alt disc decât cel al aplicației. Doar aplicația și administratorii trebuie să aibă acces la el:</p>
+<pre><code>New-Item -ItemType Directory -Force D:\Backup\Taskel | Out-Null
+icacls D:\Backup\Taskel /inheritance:r /grant "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "IIS AppPool\Taskel:(OI)(CI)M"</code></pre>
+<p>În <code>C:\Taskel\www\web.config</code>, lângă celelalte variabile, adăugați rândul de mai jos (în modelul nou există, ca un comentariu), apoi reporniți grupul de aplicații cu <code>Restart-WebAppPool Taskel</code>:</p>
+<pre><code>&lt;environmentVariable name="Backup__Path" value="D:\Backup\Taskel" /&gt;</code></pre>
+<ul>
+  <li>Prima copie se face la câteva minute după pornire. Verificați-o în <b class="ui">Setări sistem → Copii de siguranță</b>, unde alegeți și ora și câte copii se păstrează.</li>
+  <li>Se folosesc <code>pg_dump.exe</code> și <code>pg_restore.exe</code> din <code>C:\Program Files\PostgreSQL</code>, cel puțin la versiunea serverului PostgreSQL. Dacă sunt în alt loc, setați <code>Backup__PostgresBin</code>.</li>
+  <li>Pentru un folder din rețea (<code>\\server\backup\taskel</code>), dați drepturi contului de calculator al serverului (<code>DOMENIU\SERVER$</code>): cu el se conectează grupul de aplicații în rețea.</li>
+  <li><code>web.config</code> <b>nu</b> intră în aceste copii; salvați-l separat, la fel și folderul din <code>DataProtection__KeysPath</code>, dacă îl folosiți.</li>
+</ul>
+<p>Restaurarea înlocuiește toate datele din Taskel cu cele din copie:</p>
+<pre><code>$pg    = "C:\Program Files\PostgreSQL\17\bin"
+$copie = "D:\Backup\Taskel\taskel-2026-12-25_02-00-04"
+Stop-WebAppPool Taskel
 &amp; "$pg\dropdb.exe" -U postgres -h localhost taskel
 &amp; "$pg\createdb.exe" -U postgres -h localhost -O taskel taskel
-&amp; "$pg\pg_restore.exe" -U postgres -h localhost -d taskel "D:\Backup\taskel-2026-11-17.dump"
-Expand-Archive "D:\Backup\taskel-fisiere-2026-11-17.zip" C:\TaskelData -Force
+&amp; "$pg\pg_restore.exe" -U postgres -h localhost -d taskel "$copie\database.dump"
+Get-Content "$copie\files.txt" | ForEach-Object {
+  Copy-Item "$copie\..\files\$_" C:\TaskelData\attachments
+}
 Start-WebAppPool Taskel</code></pre>
 
 <h2>Dezvoltare offline pe Windows</h2>

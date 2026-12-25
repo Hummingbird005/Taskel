@@ -92,6 +92,8 @@ Auth__AdminEmails__0=admin@firma.ro
 # Auth__AllowLocalRegistration=false
 
 Attachments__Path=/var/lib/taskel/attachments
+# Copiile de siguranță zilnice, pe alt disc (vezi „Copii de siguranță și restaurare”)
+# Backup__Path=/mnt/backup/taskel
 Email__Notifications__PublicUrl=https://taskel.firma.ro</code></pre>
 <pre><code>sudo chown root:taskel /etc/taskel/taskel.env
 sudo chmod 640 /etc/taskel/taskel.env        # conține parola bazei de date</code></pre>
@@ -265,10 +267,21 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
   <tr><td>Fișierele atașate și ale proiectelor</td><td><code>/var/lib/taskel/attachments</code></td><td>Conținutul fișierelor (în bază sunt doar numele)</td></tr>
   <tr><td>Configurația</td><td><code>/etc/taskel/taskel.env</code>, configurația nginx</td><td>Refacerea rapidă a serverului</td></tr>
 </table>
-<p>Baza de date și directorul de fișiere trebuie salvate <b>împreună</b>, la același moment.</p>
-<pre><code># exemplu de copie zilnică
-sudo -u postgres pg_dump -Fc taskel &gt; /backup/taskel-$(date +%F).dump
-sudo tar -czf /backup/taskel-fisiere-$(date +%F).tar.gz -C /var/lib/taskel attachments</code></pre>
+<h3>Copiile automate</h3>
+<p>Taskel copiază singur, zilnic, baza de date și fișierele, după ce îi dai un folder. Alege unul de pe alt disc sau de pe alt server (un director de rețea montat), de exemplu <code>/mnt/backup/taskel</code>:</p>
+<pre><code>sudo mkdir -p /mnt/backup/taskel
+sudo chown taskel:taskel /mnt/backup/taskel
+sudo chmod 700 /mnt/backup/taskel
+
+# în /etc/taskel/taskel.env
+Backup__Path=/mnt/backup/taskel
+
+sudo systemctl restart taskel</code></pre>
+<ul>
+  <li>Prima copie se face la câteva minute după pornire. Verific-o în <b class="ui">Setări sistem → Copii de siguranță</b>, unde alegi și ora și câte copii se păstrează.</li>
+  <li>Pe serverul Taskel trebuie să existe <code>pg_dump</code> și <code>pg_restore</code>, cel puțin la versiunea serverului PostgreSQL. Dacă PostgreSQL este pe alt server, instalează pachetul <code>postgresql-client</code> al aceleiași versiuni. Dacă sunt într-un loc neobișnuit, setează <code>Backup__PostgresBin</code>.</li>
+  <li>Configurația serverului <b>nu</b> intră în aceste copii. Salvează separat <code>/etc/taskel/taskel.env</code>, configurația nginx și, dacă folosești <code>DataProtection__KeysPath</code>, directorul cheilor.</li>
+</ul>
 <h3>Cheile de criptare</h3>
 <p>Sesiunile utilizatorilor și secretele salvate din interfață (parola SMTP, secretul Keycloak) sunt criptate cu chei pe care aplicația le ține, implicit, în baza de date. Consecințe:</p>
 <ul>
@@ -277,17 +290,19 @@ sudo tar -czf /backup/taskel-fisiere-$(date +%F).tar.gz -C /var/lib/taskel attac
   <li>dacă se pierd cheile, toți utilizatorii trebuie să se reconecteze, iar secretele salvate în interfață trebuie reintroduse.</li>
 </ul>
 <h3>Restaurarea</h3>
-<pre><code>sudo systemctl stop taskel
+<p>Înlocuiește toate datele din Taskel cu cele din copie. Fiecare copie este un folder cu data și ora în nume.</p>
+<pre><code>COPIE=/mnt/backup/taskel/taskel-2026-12-25_02-00-04
+sudo systemctl stop taskel
 sudo -u postgres dropdb taskel
 sudo -u postgres createdb -O taskel taskel
-sudo -u postgres pg_restore -d taskel /backup/taskel-2026-11-16.dump
-sudo tar -xzf /backup/taskel-fisiere-2026-11-16.tar.gz -C /var/lib/taskel
+sudo cat $COPIE/database.dump | sudo -u postgres pg_restore -d taskel
+sudo sh -c "cd $COPIE/../files &amp;&amp; xargs -r cp -t /var/lib/taskel/attachments &lt; $COPIE/files.txt"
 sudo chown -R taskel:taskel /var/lib/taskel
 sudo systemctl start taskel</code></pre>
 
 <h2>Actualizarea</h2>
 <ol class="steps">
-  <li>Fă o copie de siguranță (capitolul anterior).</li>
+  <li>Fă o copie de siguranță: <b class="ui">Setări sistem → Copii de siguranță → Fă o copie acum</b>, apoi așteaptă să apară în listă.</li>
   <li>Adu codul nou și compilează-l:
 <pre><code>cd Taskel &amp;&amp; git pull
 cd backend &amp;&amp; dotnet publish src/Taskel.Api -c Release -o /tmp/taskel-api

@@ -246,6 +246,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/admin/audit/options` | admin | The actions and people to filter by |
 | GET    | `/api/admin/audit/export?format=xlsx\|csv` | admin | The entries that match the same filters, as a file |
 | GET, PUT | `/api/admin/settings/tokens` | admin | How long API tokens work: `validMonths`, or null for never expiring |
+| GET, POST | `/api/admin/backups` | admin | The backups: folder, plan, copies, last failure; POST starts one in the background (`202`) |
+| PUT    | `/api/admin/backups/plan` | admin | The daily time and how many daily, weekly and monthly copies are kept |
 | GET, PUT | `/api/admin/settings/audit` | admin | How long the audit log is kept: `keepMonths`, or null for never deleting |
 | GET    | `/api/admin/settings/attachments` | admin | The attachment size limit              |
 | PUT    | `/api/admin/settings/attachments` | admin | Change the attachment size limit       |
@@ -898,7 +900,7 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 |---|---|
 | Sign-in, sign-out | Local, Active Directory and Keycloak: successful, failed (wrong password, unknown account, directory not answering) and refused (deactivated account, missing Keycloak role) |
 | Accounts | Creation; changes of name, email, role, department, the **Proiecte** role and the way of signing in, with both values; left and reactivated |
-| Settings | Email, Active Directory, Keycloak, attachment limit: which fields changed, with both values; directory syncs and Keycloak imports, with their counts |
+| Settings | Email, Active Directory, Keycloak, attachment limit, backups: which fields changed, with both values; directory syncs and Keycloak imports, with their counts; a backup started by hand |
 | API tokens | Created, extended, revoked, and deleted after expiring, with the token's name, owner and expiry date. Tokens shortened by a new period are counted in the entry of the setting |
 | Files | Added, downloaded, opened in Taskel and deleted, on tasks and projects, with the file's name |
 | Projects | Created, changed (name, lead, dates, members, groups; of the description, only that it changed), a member replaced, closed, reopened, deleted, exported. Not their milestones |
@@ -1321,7 +1323,46 @@ dotnet ef migrations add <Name> -p src/Taskel.Api -o Data/Migrations   # after c
 dotnet ef database update -p src/Taskel.Api                             # apply to the database
 ```
 
+## Backups
+
+Taskel copies its database and uploaded files every day, checks the copy and deletes the old ones. It starts once the
+server's configuration names a folder:
+
+| Variable | What it is |
+|---|---|
+| `Backup__Path` | The folder for the copies, as a full path that Taskel's account can write to. Empty (the default): no copies |
+| `Backup__PostgresBin` | Optional: the folder with `pg_dump` and `pg_restore`. By default the newest version installed in the usual place (`/usr/lib/postgresql/*/bin`, `C:\Program Files\PostgreSQL\*\bin`), else those on the `PATH`. They must be at least as new as the database server |
+
+- **Put the folder on another disk or machine** (a mounted share): a copy on the same disk is lost with it.
+- It can be set only on the server, not in the interface: a copy holds everything in Taskel, and a stolen
+  administrator account must not be able to send it elsewhere. Copies are **not encrypted**, so restrict who can read
+  the folder; on Linux Taskel creates it open only to its own account.
+- Administrators choose the time (02:00 in Romania by default) and how many copies are kept (7 daily, 4 weekly, 6
+  monthly) under **Setări sistem → Copii de siguranță**, see the copies there, and can start one with **Fă o copie
+  acum**. No copy is deleted in its first two days.
+- If the server was off at that time, the copy is made a few minutes after it starts. A failed one is tried again after an hour.
+
+Each copy is a folder, `taskel-2026-12-25_02-00-04`, which gets its name only when it is whole (until then it ends in
+`.partial`):
+
+- `database.dump`: the database, in `pg_dump`'s custom format, read back whole with `pg_restore` as a check;
+- `files.txt`: the names of the files that belong to it, read as of the same moment as the database;
+- `backup.json`: when it was made, the database's last migration, the sizes.
+
+The files themselves are in the folder `files`, once each however many copies need them: Taskel never changes a file
+after it was uploaded.
+
+To restore: stop Taskel, recreate the database, `pg_restore -d taskel database.dump`, copy the files named in
+`files.txt` from `files` to the attachments folder, and start Taskel. The installation guides have the commands.
+
+Not included: the server's configuration (`taskel.env` or `web.config`) and the encryption keys when
+`DataProtection__KeysPath` keeps them in a folder. Copy those separately.
+
+![Setări sistem: the daily time, how many copies are kept, and the copies made](docs/screenshots/settings-backups.png)
+
 ## Tests
+
+The backup tests need `pg_dump`, at least as new as the database server.
 
 Backend tests run against a real PostgreSQL database `taskel_test` (recreated on each run).
 Override with the `TASKEL_TEST_CONNECTION` environment variable.

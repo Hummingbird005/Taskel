@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Attachments;
 using Taskel.Api.Audit;
 using Taskel.Api.Auth;
+using Taskel.Api.Backups;
 using System.Threading.RateLimiting;
 using Taskel.Api.Controllers;
 using Taskel.Api.Data;
@@ -101,6 +102,10 @@ builder.Services.AddScoped<TokenLifetime>();
 builder.Services.AddHostedService<ExpiredTokenCleaner>();
 builder.Services.AddScoped<TokenNotifier>();
 builder.Services.AddHostedService<TokenWarningScheduler>();
+builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection(BackupOptions.Section));
+builder.Services.AddScoped<BackupService>();
+builder.Services.AddSingleton<BackupWorker>();
+builder.Services.AddHostedService(services => services.GetRequiredService<BackupWorker>());
 
 // Sign-in attempts are limited per client address, to slow password guessing and to keep
 // repeated failures from locking accounts in Active Directory.

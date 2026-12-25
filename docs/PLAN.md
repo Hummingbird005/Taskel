@@ -337,11 +337,29 @@ is not extended by being used: a stolen one would then never expire.
   deleted. Existing tokens get the whole period from the update.
 - A shorter period shortens the existing tokens. All of it is in the audit log.
 
-### PR 35 · People are told in time
+### PR 35 · People are told in time (done: #78)
 
 - An email 14 days and one day before, through the queue of notifications; a warning in Taskel and in the Outlook pane.
 - Once expired, the pane and the macro say so, and where to extend it. The pane keeps the token, as it works again once
   extended.
+
+## Automatic backups
+
+Decisions: every day at 02:00, with 7 daily, 4 weekly and 6 monthly copies kept, all changeable by an administrator. The
+folder is chosen only in the server's configuration. Not included: restoring or downloading from the interface, the
+server's configuration, encryption.
+
+### PR 36 · The copies
+
+- The database with `pg_dump` and the files, each once; checked by reading them back. Made after the start if the
+  server was off.
+- **Setări sistem → Copii de siguranță**: time, how many are kept, the list, the last failure, **Fă o copie acum**.
+
+### PR 37 · Warnings and restoring
+
+- An email to administrators when a copy fails, a message in the application when the last good one is older than two
+  days, a warning when the disk is almost full.
+- Restore scripts for Linux and Windows.
 
 ## For every PR
 
