@@ -84,6 +84,12 @@ public record ReassignRequest(
     }
 }
 
+/// <summary>Takes open tasks from whoever holds them and gives them to someone else in the department, with a message, optional.</summary>
+public record ReassignHeldRequest(
+    [Required, MinLength(1), MaxLength(TeamLimits.MaxReassignAtOnce)] IReadOnlyList<Guid> TaskIds,
+    [Required] Guid? AssigneeId,
+    [StringLength(2000), SafeText] string? Note);
+
 /// <summary>An open task whose creator moved or left while someone else held it: it waits for a new creator.</summary>
 /// <param name="From">Who created it.</param>
 /// <param name="NowIn">The department they are in now (null: none, or they left).</param>

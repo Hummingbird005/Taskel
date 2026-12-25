@@ -54,7 +54,7 @@ export default function MemberAbsenceDialog({ member, today, onSessionExpired, o
       <div className="absence-dialog-body">
         <p className="muted">
           Pentru când persoana nu își poate seta singură concediul. Primește un email și poate schimba ce ai ales.
-          Task-urile pe care le are deja rămân la ea.
+          Task-urile pe care le are deja rămân la ea; le poți da altcuiva cu „Realocă task-uri”.
         </p>
         {failed && (
           <p className="error" role="alert">

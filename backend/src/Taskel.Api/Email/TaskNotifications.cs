@@ -43,6 +43,8 @@ public enum TaskNotificationReason
     Rescheduled,
     /// <summary>A manager gave the person (or their group) a task left by someone who moved or left.</summary>
     Reassigned,
+    /// <summary>A manager took the task from a colleague and gave it to the person.</summary>
+    TakenFromColleague,
     /// <summary>A manager made the person the creator of a task whose creator moved or left.</summary>
     CreatorChanged
 }
@@ -138,6 +140,7 @@ public class TaskNotifier(
 
         // Forwarded or sent back to the person who created it, or reassigned to them as theirs.
         return reason is TaskNotificationReason.Forwarded or TaskNotificationReason.Returned or TaskNotificationReason.Reassigned
+                or TaskNotificationReason.TakenFromColleague
             ? (await db.Users.AsNoTracking().Where(u => u.Id == task.UserId).ToListAsync(ct), null)
             : ([], null);
     }
@@ -264,7 +267,7 @@ public class TaskNotifier(
         TaskNotificationReason.Closed => "Închis",
         TaskNotificationReason.DueDateChanged => "Termen schimbat",
         TaskNotificationReason.Rescheduled => "Replanificat",
-        TaskNotificationReason.Reassigned => "Realocat",
+        TaskNotificationReason.Reassigned or TaskNotificationReason.TakenFromColleague => "Realocat",
         TaskNotificationReason.CreatorChanged => "Creator nou",
         _ => "Task nou"
     };
@@ -283,6 +286,7 @@ public class TaskNotifier(
             case TaskNotificationReason.Rescheduled: return $"Task replanificat: {task.Title}";
             case TaskNotificationReason.Reassigned:
                 return group is null ? $"Task realocat ție: {task.Title}" : $"Task înapoi în grupul {group.Name}: {task.Title}";
+            case TaskNotificationReason.TakenFromColleague: return $"Task realocat ție: {task.Title}";
             case TaskNotificationReason.CreatorChanged: return $"Ești creatorul task-ului: {task.Title}";
         }
         return group is not null ? $"Task pentru grupul {group.Name}: {task.Title}" : $"Task nou: {task.Title}";
@@ -312,6 +316,8 @@ public class TaskNotifier(
                 return group is null
                     ? "ți-a dat un task rămas de la un coleg care s-a mutat sau a plecat. De acum răspunzi tu de el."
                     : $"a pus înapoi în grupul {group.Name} un task rămas de la un coleg care s-a mutat sau a plecat. Îl poate prelua oricine din grup.";
+            case TaskNotificationReason.TakenFromColleague:
+                return "ți-a dat un task care era la un coleg. De acum răspunzi tu de el.";
             case TaskNotificationReason.CreatorChanged:
                 return "te-a făcut creatorul unui task al unui coleg care s-a mutat sau a plecat. Răspunsul, când task-ul e finalizat, vine la tine.";
             case TaskNotificationReason.Distributed:

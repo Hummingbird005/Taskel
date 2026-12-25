@@ -74,7 +74,7 @@ export interface TaskTarget {
 export interface Takeover {
   from: UserSummary
   at: string
-  how: 'reassigned' | 'projectReplacement'
+  how: 'reassigned' | 'projectReplacement' | 'byManager'
 }
 
 export interface TaskItem {

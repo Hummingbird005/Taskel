@@ -220,7 +220,12 @@ public class EmailDistributionTests(TaskelApiFactory factory)
         Assert.Equal("text/plain", response.Content.Headers.ContentType!.MediaType);
         Assert.Equal("utf-8", response.Content.Headers.ContentType.CharSet);
         var lines = (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.All(lines, line => Assert.Equal(4, line.Split('\t').Length));
+        // Four columns, and a fifth only for whoever is on leave (other tests leave people away).
+        Assert.All(lines, line =>
+        {
+            var columns = line.Split('\t');
+            if (columns.Length != 4) Assert.StartsWith("în concediu până pe ", Assert.Single(columns.Skip(4)));
+        });
         Assert.Contains($"person\t{me.Id}\t{me.DisplayName}\t{me.Email} (eu)", lines);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/outlook/recipients")).StatusCode);
     }

@@ -76,16 +76,14 @@ public class AbsenceNotifier(TaskelDbContext db, NotificationQueue queue, Integr
     public static EmailMessage ComposeHandover(User away, User substitute, IReadOnlyList<string> titles, string? publicUrl)
     {
         var who = ProjectNotifier.NameOf(away);
-        var count = titles.Count == 1 ? "un task" : titles.Count % 100 is >= 1 and <= 19 ? $"{titles.Count} task-uri" : $"{titles.Count} de task-uri";
-        var lines = titles.Take(ProjectNotifier.ListedPerPart).Select(t => $"• {t}").ToList();
-        if (titles.Count > lines.Count) lines.Add($"… și încă {titles.Count - lines.Count}");
+        var count = ReassignNotifier.Count(titles.Count);
         return Build(substitute, ProjectNotifier.NameOf(substitute), $"{who} ți-a predat {count}, pentru perioada concediului.",
-            $"{who} ți-a predat {count}", [.. lines, "Le găsești în Taskel, printre task-urile tale."],
+            $"{who} ți-a predat {count}", [.. ReassignNotifier.Listed(titles), "Le găsești în Taskel, printre task-urile tale."],
             $"{who} ți-a predat {count}", publicUrl, null, "Deschide Taskel");
     }
 
-    private static EmailMessage Build(User to, string name, string what, string title, IReadOnlyList<string> paragraphs, string subject,
-        string? publicUrl, string? view, string button)
+    internal static EmailMessage Build(User to, string name, string what, string title, IReadOnlyList<string> paragraphs, string subject,
+        string? publicUrl, string? view, string button, string label = "Concediu")
     {
         var url = publicUrl?.Trim().TrimEnd('/');
         var link = string.IsNullOrEmpty(url) ? null : view is null ? url : $"{url}/?view={view}";
@@ -97,7 +95,7 @@ public class AbsenceNotifier(TaskelDbContext db, NotificationQueue queue, Integr
 
         var body = $"<p style=\"margin:0 0 6px;font-size:13.5px;line-height:1.5;color:{SoftMail.Muted}\">Bună, {SoftMail.E(name)}. {SoftMail.E(what)}</p>"
                    + ProjectNotifier.Title(title) + string.Concat(paragraphs.Select(ProjectNotifier.Paragraph));
-        return new EmailMessage(to.Email, subject, text.ToString(), ProjectNotifier.Frame("Concediu", body, link, button));
+        return new EmailMessage(to.Email, subject, text.ToString(), ProjectNotifier.Frame(label, body, link, button));
     }
 
     /// <summary>"12 ianuarie 2027", or "de pe 12 ianuarie 2027 până pe 20 ianuarie 2027".</summary>

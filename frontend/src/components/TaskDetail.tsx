@@ -15,8 +15,11 @@ import DistributeTask from './DistributeTask'
 import { AwayMark } from './Away'
 import ForwardTask from './ForwardTask'
 import { takeoverMark } from '../lib/takeover'
+import { waitsForAnswers } from '../lib/reassign'
+import type { UserSummary } from '../api/users'
 import Icon from './Icon'
 import ReplyBox from './ReplyBox'
+import ReassignHeldForm, { type ReassignHeld } from './ReassignHeldForm'
 import RescheduleForm from './RescheduleForm'
 import TaskAttachments from './TaskAttachments'
 import TaskForm from './TaskForm'
@@ -57,6 +60,8 @@ interface Props {
   onTagClick?: (tag: string) => void
   /** For a manager reading a team member's task: moves it to another day or level. Resolves to an error message, or null. */
   onReschedule?: (change: Reschedule) => Promise<string | null>
+  /** For the same manager: the people the task can be given to, and giving it. */
+  reassign?: { people: UserSummary[]; onSubmit: ReassignHeld }
   onSessionExpired?: () => void
   onClose: () => void
   /** Shown in the reading pane of the inbox instead of as a dialog over the page. */
@@ -136,6 +141,7 @@ export default function TaskDetail({
   attachmentUrl,
   onTagClick,
   onReschedule,
+  reassign,
   onSessionExpired,
   onClose,
   inline = false,
@@ -384,6 +390,19 @@ export default function TaskDetail({
                   Termen și nivel, ca manager
                 </h3>
                 <RescheduleForm task={task} onSubmit={onReschedule} />
+              </section>
+            )}
+            {reassign && task.state !== 'completed' && (task.assignee || !task.group) && (
+              <section className="detail-callout due-editor" aria-label="Realocă task-ul">
+                <h3>
+                  <Icon name="forward" size={15} />
+                  Realocă, ca manager
+                </h3>
+                {waitsForAnswers(task) ? (
+                  <p className="muted">Task-ul așteaptă răspunsurile colegilor cărora le-a fost distribuit. Îl poți realoca după ce răspund.</p>
+                ) : (
+                  <ReassignHeldForm key={(task.assignee ?? task.createdBy).id} tasks={[task]} people={reassign.people} onSubmit={reassign.onSubmit} />
+                )}
               </section>
             )}
             {waitOpen && actions && (

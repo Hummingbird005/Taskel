@@ -4,12 +4,16 @@ import { attachmentsApi } from '../api/attachments'
 import { ApiError } from '../api/client'
 import type { TaskItem } from '../api/tasks'
 import { teamApi, type Reschedule, type Team as TeamData } from '../api/team'
+import type { UserSummary } from '../api/users'
 import { addDaysIso, formatLongDate } from '../lib/dates'
 import { compareWithinDay, isOverdue } from '../lib/taskViews'
 import { rescheduleError } from '../lib/reschedule'
+import { reassignError } from '../lib/reassign'
+import Button from './ui/Button'
 import EmptyState from './ui/EmptyState'
 import { TaskListSkeleton } from './ui/Skeleton'
 import Icon from './Icon'
+import MemberReassignDialog from './MemberReassignDialog'
 import TaskDetail from './TaskDetail'
 import TeamBoard from './TeamBoard'
 import TaskRow from './TaskRow'
@@ -57,7 +61,7 @@ function groupByDay(tasks: TaskItem[], today: string): DayGroup[] {
 
 /**
  * For managers: every task the people of their department answer for, by day, with a filter by person. A task
- * opens for reading, and its due date can be moved.
+ * opens for reading; it can be moved to another day or given to someone else.
  */
 export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   const [department, setDepartment] = useState<string | null>(null)
@@ -67,6 +71,8 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   const [person, setPerson] = useState('')
   const [project, setProject] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+  const [reassigning, setReassigning] = useState(false)
   const [mode, setMode] = useState<'list' | 'board'>('list')
 
   useEffect(() => {
@@ -86,7 +92,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
     return () => {
       cancelled = true
     }
-  }, [today, department, onSessionExpired])
+  }, [today, department, version, onSessionExpired])
 
   const shown = useMemo(
     () => (tasks ?? []).filter((t) => (!person || responsibleOf(t).id === person) && (!project || t.project?.id === project)),
@@ -117,6 +123,23 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
     }
   }
 
+  async function giveTo(given: TaskItem[], to: UserSummary, note: string): Promise<string | null> {
+    try {
+      const moved = await teamApi.reassignHeld(given.map((t) => t.id), to.id, note)
+      // Also the levels of the new holder's other tasks, and tasks that left the department with a substitute.
+      const byId = new Map(moved.map((t) => [t.id, t]))
+      setTasks((prev) => prev?.map((t) => byId.get(t.id) ?? t) ?? null)
+      setVersion((v) => v + 1)
+      return null
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onSessionExpired()
+        return null
+      }
+      return reassignError(err, given, to.displayName)
+    }
+  }
+
   if (error) {
     return (
       <p className="error" role="alert">
@@ -126,6 +149,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   }
   if (!team || !tasks) return <TaskListSkeleton rows={6} />
 
+  const personShown = team.members.find((m) => m.user.id === person)?.user ?? null
   const canChooseDepartment = user.role === 'admin' && team.departments.length > 0
   return (
     <div className="team-tasks">
@@ -177,10 +201,16 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
             </select>
           </label>
         )}
+        {personShown && (
+          <Button small onClick={() => setReassigning(true)}>
+            <Icon name="forward" />
+            Realocă task-uri
+          </Button>
+        )}
         <p className="muted team-tasks-hint">
           {mode === 'board'
             ? 'Trage cardurile: în sus sau în jos schimbi nivelul, pe altă zi schimbi termenul. Fiecare mutare cere un motiv, trimis persoanei pe email.'
-            : 'Deschide un task ca să-l citești sau să-l muți. Fiecare mutare cere un motiv, pe care persoana responsabilă îl primește pe email.'}
+            : 'Deschide un task ca să-l citești, să-l muți sau să-l dai altcuiva. Fiecare mutare cere un motiv, pe care persoana responsabilă îl primește pe email.'}
         </p>
       </div>
 
@@ -233,12 +263,24 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
         ))
       )}
 
+      {reassigning && personShown && (
+        <MemberReassignDialog
+          member={personShown}
+          department={team.department}
+          people={team.members.map((m) => m.user)}
+          onSessionExpired={onSessionExpired}
+          onChanged={() => setVersion((v) => v + 1)}
+          onClose={() => setReassigning(false)}
+        />
+      )}
+
       {openTask && (
         <TaskDetail
           task={openTask}
           today={today}
           attachmentUrl={(file) => attachmentsApi.memberDownloadUrl(responsibleOf(openTask).id, openTask.id, file.id)}
           onReschedule={(change) => reschedule(openTask, change)}
+          reassign={{ people: team.members.map((m) => m.user), onSubmit: giveTo }}
           onClose={() => setOpenId(null)}
         />
       )}

@@ -18,6 +18,7 @@ import { tasksLabel } from '../lib/text'
 import { AwayMark } from './Away'
 import Icon from './Icon'
 import MemberAbsenceDialog from './MemberAbsenceDialog'
+import MemberReassignDialog from './MemberReassignDialog'
 import Button from './ui/Button'
 
 const WEEKS = 4
@@ -73,6 +74,7 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
   const [selected, setSelected] = useState<{ userId: string; day: string } | null>(null)
 
   const [editing, setEditing] = useState<CalendarMember | null>(null)
+  const [reassigning, setReassigning] = useState<CalendarMember | null>(null)
   const [version, setVersion] = useState(0)
 
   const end = addDaysIso(start, DAYS - 1)
@@ -166,6 +168,9 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
           <span>{person.away ? `Concediu ${awayLabel(person)}` : 'Fără concediu în această perioadă'}</span>
           <Button small onClick={() => setEditing(person)}>
             {person.away && person.away.until >= today ? 'Modifică concediul' : 'Setează concediul'}
+          </Button>
+          <Button small onClick={() => setReassigning(person)}>
+            Realocă task-uri
           </Button>
         </div>
       )}
@@ -293,6 +298,17 @@ export default function TeamCalendar({ department, projectId = null, today, onSe
             </ul>
           )}
         </section>
+      )}
+
+      {reassigning && (
+        <MemberReassignDialog
+          member={reassigning.user}
+          department={department}
+          people={calendar.members.map((m) => m.user)}
+          onSessionExpired={onSessionExpired}
+          onChanged={() => setVersion((v) => v + 1)}
+          onClose={() => setReassigning(null)}
+        />
       )}
 
       {editing && (

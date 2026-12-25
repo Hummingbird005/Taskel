@@ -242,6 +242,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/team/reassign/creators` | manager | Open tasks whose creator moved or left while others held them: they wait for a new creator |
 | POST   | `/api/team/reassign/creator` | manager | Makes one person of the department (`creatorId`) the creator of such tasks (`taskIds`), with an optional `note` |
 | GET    | `/api/team/tasks`    | manager | Every task of the department's people: open, and completed in the last 14 days |
+| POST   | `/api/team/tasks/reassign` | manager | Take open tasks (`taskIds`) from whoever in the department holds them and give them to a colleague (`assigneeId`), with an optional `note` |
 | PUT    | `/api/team/tasks/{taskId}/schedule` | manager | Move a team member's task to another day or level, with a reason |
 | GET    | `/api/admin/users`   | admin | Accounts with their role and department      |
 | PUT    | `/api/admin/users/{id}` | admin | Set an account's role and department      |
@@ -588,8 +589,8 @@ are in the project as long as they are in the group). It is **Activ** or **Înch
   name) and gives them everything still open that the other held, created or left waiting in **De realocat** in the
   project. Each task gets a step in its history (`Reassigned` or `CreatorChanged`), and the new person an email.
 - **Marked as taken over.** A task taken from its holder, by replacing them in the project or from **De realocat**,
-  keeps who had it, when and how (`takenOver: {from, at, how}` on the task, `how` being `projectReplacement` or
-  `reassigned`). Lists, the inbox, the project board and the task's header show **Preluat de la …**, also once it is
+  keeps who had it, when and how (`takenOver: {from, at, how}` on the task, `how` being `projectReplacement`,
+  `reassigned` or, when a manager gave it to a colleague directly, `byManager`). Lists, the inbox, the project board and the task's header show **Preluat de la …**, also once it is
   done; the project report has *Preluat de la* and *Preluat pe* columns. A task only its creator changed for is not
   marked, since who works on it stays the same; the latest takeover wins.
 
@@ -738,8 +739,8 @@ which completed, handed over or received meanwhile. It stays until the person pr
 
 **Managers** see leave in the team calendar, as hatched days, with the period and the substitute on a person's own
 calendar. There they can also set, change or end the leave of someone in their department (administrators: anyone's), as
-when they are ill. The person and the substitute are told by email, and the audit log records it. A manager cannot hand
-over the person's open tasks.
+when they are ill. The person and the substitute are told by email, and the audit log records it. The person's open
+tasks stay with them until the manager reassigns them (**Realocă task-uri**, next to the leave; see *Task-urile echipei*).
 
 ![The team calendar with one person's days on leave hatched and the în concediu mark next to their name](docs/screenshots/team-calendar-away.png)
 
@@ -884,6 +885,18 @@ before the task's start date (`400`) and on a completed task (`409`), and is all
 department (administrators: any). The person responsible is emailed ("Task replanificat") with what changed and
 the reason, and the same is kept in the task's history.
 
+A manager can also **reassign** open tasks people hold to a colleague of the department, whether or not anyone is on
+leave (`POST /api/team/tasks/reassign`): one from the opened task, or several of one person's with **Realocă task-uri**,
+here or on their calendar. Administrators can give any task to anyone. The creator stays the same, so a task the person
+created is under their **Delegate**; tasks others gave them they no longer see. The step, with the message if any, is in
+the task's history, the task is marked **Preluat de la …** (`takenOver.how` is `byManager`), each of the two people gets
+one email, and the audit log records it. A colleague on leave is replaced by their substitute, as everywhere. All or
+nothing; refused for completed tasks, those waiting in a group or in **De realocat** (`409`), those distributed and still
+waiting for answers, and those of a project the colleague is not in (`400`, with the ids under `WaitingForAnswers` and
+`OutsideProject`).
+
+![Reassigning one person's tasks: the list with two chosen, the colleague who takes them over and a message](docs/screenshots/team-reassign-person.png)
+
 The view has two modes:
 - **Listă**: the list described above.
 - **Kanban**: one person's open tasks as cards, in a column per day (overdue, a week at a time, no due date). Within
@@ -962,7 +975,7 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 | Files | Added, downloaded, opened in Taskel and deleted, on tasks and projects, with the file's name |
 | Projects | Created, changed (name, lead, dates, members, groups; of the description, only that it changed), a member replaced, closed, reopened, deleted, exported. Not their milestones |
 | Groups | Created, renamed, deleted, members added and removed, also when that follows Active Directory or Keycloak |
-| Tasks | Reassigned from **De realocat** (how many, from whom, to whom), given a new creator, deleted. Not opened, edited, forwarded or completed: the task's own history has those |
+| Tasks | Reassigned by a manager, from **De realocat** or directly (how many, from whom, to whom), given a new creator, deleted. Not opened, edited, forwarded or completed: the task's own history has those |
 | The log | Exported; old entries deleted; its retention period changed |
 
 - An entry is saved together with the change: if one cannot be written, neither is.

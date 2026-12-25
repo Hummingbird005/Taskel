@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { teamApi, type ReassignEntry, type TeamMember } from '../api/team'
 import type { TaskItem } from '../api/tasks'
 import { formatTimestamp } from '../lib/dates'
+import { outsideProjectMessage } from '../lib/reassign'
 import { tasksLabel } from '../lib/text'
 import { AwayNotice } from './Away'
 import Icon from './Icon'
@@ -53,23 +54,6 @@ function byPerson(entries: ReassignEntry[]): Left[] {
     else groups.set(entry.from.id, { from: entry.from, nowIn: entry.nowIn, since: entry.since, entries: [entry] })
   }
   return [...groups.values()]
-}
-
-/** How many of the tasks that hold back a reassignment are named; the rest are counted. */
-const NAMED_TASKS = 3
-
-/** Why nothing was given: the tasks in projects the chosen person is not in, and what to do about them. */
-function outsideProjectMessage(tasks: TaskItem[], chosen: number, person: string): string {
-  const nothing = chosen > 1 ? ' Niciun task nu a fost dat.' : ''
-  if (tasks.length === 1) {
-    const [{ title, project }] = tasks
-    const fix = chosen > 1 ? 'Adaugă persoana în proiect sau debifează task-ul.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
-    return `„${title}” e în proiectul „${project?.name}”, din care ${person} nu face parte.${nothing} ${fix}`
-  }
-  const named = tasks.slice(0, NAMED_TASKS).map((t) => `„${t.title}” (${t.project?.name})`).join(', ')
-  const more = tasks.length > NAMED_TASKS ? ` și încă ${tasks.length - NAMED_TASKS}` : ''
-  const fix = chosen > tasks.length ? 'Adaugă persoana în proiect sau debifează aceste task-uri.' : 'Adaugă persoana în proiect sau alege pe altcineva.'
-  return `${tasksLabel(tasks.length)} sunt în proiecte din care ${person} nu face parte: ${named}${more}.${nothing} ${fix}`
 }
 
 /**
