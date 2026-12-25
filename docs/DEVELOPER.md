@@ -112,8 +112,10 @@ This is the rule most features depend on, so it lives in two places only:
 | `Group` | A member of the group it waits on | Read it and take it (`claim`) |
 | `Viewer` | Someone who forwarded it earlier | Read it |
 
-Managers read their department's tasks through `TeamController`, which does its own department check and
-returns them as `Viewer`. Their own tasks follow the table above like anyone else's.
+Managers read their department's tasks through `TeamController` and move them between people through
+`ReassignmentController`. Both do their own department check (shared in `DepartmentController`; the queries they have
+in common are in `Services/TeamTasks.cs`) and return the tasks as `Viewer`. Their own tasks follow the table above
+like anyone else's.
 
 **Delegated vs forwarded**, as the interface lists them:
 
@@ -177,7 +179,7 @@ the open tasks follow the person.
 
 Open tasks the person created and someone else holds (assigned, in a group's pool, distributed copies) get
 `OrphanedSince` and `OrphanedDepartment` (the department they left; null for the administrators), with a partial
-index: the second list of **De realocat**. `TeamController.ChooseCreator` changes `UserId`, which clears both, adds a
+index: the second list of **De realocat**. `ReassignmentController.ChooseCreator` changes `UserId`, which clears both, adds a
 `CreatorChanged` message and lifts the new creator's revocation. `Reassign` with `toGroup` keeps `GroupId` and clears
 `AssigneeId`; given to a person, a task the leaver owned changes `UserId` too, and so do its distributed copies.
 `Prepare` treats a new `UserId` as a hand-over (it lifts that person's revocation and clears `OrphanedSince`).
@@ -190,7 +192,7 @@ manager's or administrator's role. `ProjectsController.Visible` is the one place
 `LeadId` where they led. These rules live in `Services/ProjectPeople`, which the tasks use too: `CannotJoinAsync` (a
 task may go into the project), `CannotReceiveAsync` (a person or group may get its task), `TaskScopeAsync` (who lists
 its tasks) and `ProjectsOf` (the projects a user is in, a union of three indexed lookups). `tasks.ProjectId` (partial
-index) is checked in `TasksController`, `DistributionsController` and `TeamController`. `EfTaskRepository.VisibleTo`
+index) is checked in `TasksController`, `DistributionsController` and `ReassignmentController`. `EfTaskRepository.VisibleTo`
 (one task) adds the tasks of the user's projects; `VisibleIds` (the lists) does not, so a project's tasks of other
 people appear only in its own list (`GET /api/projects/{id}/tasks`). In the frontend, `Workspace` merges that list
 with the user's own tasks (kept up to date) for the `{ kind: 'project' }` view; `lib/projectPeople.useProject` loads a
@@ -199,15 +201,15 @@ project's people for the pickers (`TargetPicker people`).
 **People leaving a project.** `Data/ProjectMoves`: `PeopleAsync` is the project's people now (by id), compared before
 and after `ProjectsController.Update`; whoever is no longer in it goes through `LeaveAsync`, which marks the open
 project tasks they hold `ReassignFromId` (so they appear in the department's **De realocat**, the same list as after a
-move) and adds `task_revocations`. `TeamController.WhyGone` words the history step: still in the task's department, the
+move) and adds `task_revocations`. `ReassignmentController.WhyGone` words the history step: still in the task's department, the
 person "a ieșit din proiectul …". `ProjectsController.Replace` moves the person's place and their open project tasks
 (held, created, or waiting with `ReassignFromId`) to the new one in a single save, then revokes them from the old one.
-It, `TeamController.Reassign` and `TeamController.ReassignHeld` call `TaskResponse.MarkTakenOver`, which sets `tasks.TakenOverFromId`,
+It, `ReassignmentController.Reassign` and `ReassignmentController.ReassignHeld` call `TaskResponse.MarkTakenOver`, which sets `tasks.TakenOverFromId`,
 `TakenOverAt` and `TakenOverHow` on the tasks whose holder changed; they are never cleared, so the mark
 (`TaskResponse.TakenOver`, drawn by `lib/takeover.ts`, hidden when the task is back with that person) stays on done
 tasks and in the report. Queries that answer with tasks include `TakenOverFrom`.
 
-**A manager's reassignment** (`TeamController.ReassignHeld`) moves tasks somebody still holds, so it changes only
+**A manager's reassignment** (`ReassignmentController.ReassignHeld`) moves tasks somebody still holds, so it changes only
 `AssigneeId`: no revocations, no new creator. The tasks are saved one by one in a transaction, because
 `PriorityLevels` reads the levels of the day from the database, and tasks of several people may share one.
 `ReassignNotifier` writes one email per person; a single received task keeps the detailed one of `TaskNotifier`.
