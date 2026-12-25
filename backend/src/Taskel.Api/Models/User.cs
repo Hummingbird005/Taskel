@@ -10,7 +10,10 @@ public enum UserRole
     User = 0,
     /// <summary>Sees the workload and tasks of the people in their own department.</summary>
     Manager = 1,
-    /// <summary>Sets roles and departments, and sees every department.</summary>
+    /// <summary>
+    /// What an administrator (<see cref="User.IsAdmin"/>) acts as: sees every department. Never an account's own
+    /// <see cref="User.Role"/>, which says only what they do in their department.
+    /// </summary>
     Admin = 2
 }
 
@@ -53,6 +56,12 @@ public class User
     /// does not.
     /// </summary>
     public bool LeftByDirectory { get; set; }
+
+    /// <summary>
+    /// Has the administration: accounts, settings, the audit log. Apart from <see cref="Role"/>, so an administrator may
+    /// also manage their department. Those named in the configuration have it without this (see <c>AuthOptions</c>).
+    /// </summary>
+    public bool IsAdmin { get; set; }
 
     /// <summary>
     /// The <b>Proiecte</b> role, given on top of the others: the person may create projects. Managers and
@@ -113,29 +122,41 @@ public record UserResponse(
     UserRole Role = UserRole.User,
     string? Department = null,
     bool IsKeycloakAccount = false,
-    bool CanCreateProjects = false)
+    bool CanCreateProjects = false,
+    bool IsAdmin = false)
 {
-    /// <param name="role">The user's effective role, which may come from configuration rather than the account.</param>
+    /// <param name="role">What the user acts as (<see cref="AuthOptions.EffectiveRole"/>): an administrator may be named in the configuration.</param>
     public static UserResponse From(User user, UserRole role) =>
-        new(user.Id, user.Email, user.DisplayName ?? user.Email, user.DirectoryId is not null, role, user.Department,
-            user.KeycloakSubject is not null, ProjectRoles.CanCreate(user, role));
+        new(user.Id, user.Email, user.DisplayName ?? user.Email, user.DirectoryId is not null, user.Role, user.Department,
+            user.KeycloakSubject is not null, ProjectRoles.CanCreate(user, role), role == UserRole.Admin);
 }
 
 /// <summary>An account as the administrator sees it.</summary>
-/// <param name="RoleIsFixed">True when the role comes from configuration and cannot be changed here.</param>
+/// <param name="IsAdmin">An administrator, whatever their role.</param>
+/// <param name="AdminIsFixed">True when they are an administrator by the server's configuration, which cannot be changed here.</param>
 /// <param name="CanManageProjects">The <b>Proiecte</b> role as given to the account (managers and administrators have it anyway).</param>
 public record AdminUserResponse(
-    Guid Id, string Email, string DisplayName, UserRole Role, string? Department, bool IsDirectoryAccount, bool RoleIsFixed,
+    Guid Id, string Email, string DisplayName, UserRole Role, bool IsAdmin, string? Department, bool IsDirectoryAccount, bool AdminIsFixed,
     bool IsKeycloakAccount = false, DateTime? LeftAt = null, bool CanManageProjects = false);
 
 /// <remarks>
 /// The role must be sent: left out, it would read as <see cref="UserRole.User"/> and demote the account.
 /// </remarks>
+/// <param name="Role">User or manager.</param>
 /// <param name="CanManageProjects">The <b>Proiecte</b> role; left out, it stays as it is.</param>
+/// <param name="IsAdmin">Whether they are an administrator; left out, it stays as it is.</param>
 public record UpdateUserRequest(
     [property: JsonRequired][EnumDataType(typeof(UserRole))] UserRole Role,
     [StringLength(User.MaxDepartmentLength), SafeText] string? Department,
-    bool? CanManageProjects = null);
+    bool? CanManageProjects = null,
+    bool? IsAdmin = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        // Also what an interface opened before the change would send.
+        if (Role == UserRole.Admin) yield return new ValidationResult("An administrator is set with isAdmin, not as a role.", [nameof(Role)]);
+    }
+}
 
 /// <summary>What the sign-in screen should offer.</summary>
 /// <param name="Keycloak">Whether the "sign in with Keycloak" button is offered.</param>

@@ -496,7 +496,7 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
         var email = $"kc-{subject[..8]}@example.com";
 
         var (first, _) = await SignInWithKeycloakAsync(Person(subject, email), Roles("taskel-admin"));
-        Assert.Equal(UserRole.Admin, (await first.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+        Assert.True((await first.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
 
         var (second, _) = await SignInWithKeycloakAsync(Person(subject, email), Roles());
         Assert.Equal(UserRole.User, (await second.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
@@ -516,7 +516,7 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
             }
         });
 
-        Assert.Equal(UserRole.Admin, (await browser.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+        Assert.True((await browser.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
     }
 
     [Fact]
@@ -564,7 +564,7 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
         Assert.Equal("https://taskel.test.invalid/?loginError=keycloak-email-unverified", unverified.Headers.Location!.AbsoluteUri);
 
         var (browser, _) = await SignInWithKeycloakAsync(Person(Guid.NewGuid().ToString(), address), server: server);
-        Assert.Equal(UserRole.Admin, (await browser.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+        Assert.True((await browser.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
     }
 
     [Fact]

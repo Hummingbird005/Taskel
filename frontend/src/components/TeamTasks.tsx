@@ -150,7 +150,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
   if (!team || !tasks) return <TaskListSkeleton rows={6} />
 
   const personShown = team.members.find((m) => m.user.id === person)?.user ?? null
-  const canChooseDepartment = user.role === 'admin' && team.departments.length > 0
+  const canChooseDepartment = user.isAdmin && team.departments.length > 0
   return (
     <div className="team-tasks">
       <div className="team-tasks-toolbar">
@@ -227,7 +227,7 @@ export default function TeamTasks({ user, today, onSessionExpired }: Props) {
 
       {!team.department ? (
         <EmptyState icon="users" title="Niciun departament">
-          {user.role === 'admin' ? 'Alege un departament.' : 'Contul tău nu are un departament setat.'}
+          {user.isAdmin ? 'Alege un departament.' : 'Contul tău nu are un departament setat.'}
         </EmptyState>
       ) : mode === 'board' ? (
         person ? (

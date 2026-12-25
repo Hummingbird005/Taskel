@@ -105,7 +105,7 @@ export default function Groups({ user, onSessionExpired, onChanged }: Props) {
       setError(null)
       await reload()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) setError(refusedGroupText(err, user.role === 'admin'))
+      if (err instanceof ApiError && err.status === 400) setError(refusedGroupText(err, user.isAdmin))
       else fail(err, 'Nu am putut salva grupul.')
     } finally {
       setSaving(false)

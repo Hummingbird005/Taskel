@@ -7,7 +7,7 @@ import { useSession } from './lib/useSession'
 export default function App() {
   const { session, signedIn, expired, logout } = useSession()
 
-  const isAdmin = session.status === 'signedIn' && session.user.role === 'admin'
+  const isAdmin = session.status === 'signedIn' && session.user.isAdmin
   const elsewhere = isAdmin ? adminPageFromLink(window.location, window.sessionStorage) : null
   useEffect(() => {
     if (elsewhere) window.location.replace(elsewhere)

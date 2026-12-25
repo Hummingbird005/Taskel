@@ -86,6 +86,7 @@ public static class AuditText
         ["email"] = "Email",
         ["name"] = "Nume",
         ["role"] = "Rol",
+        ["isAdmin"] = "Administrator",
         ["department"] = "Departament",
         ["canManageProjects"] = "Rolul Proiecte",
         ["signInWith"] = "Conectare prin",
@@ -219,13 +220,14 @@ public static class AuditText
     {
         ("role", "user") => "Utilizator",
         ("role", "manager") => "Manager",
+        // Until administrators were apart from roles.
         ("role", "admin") => "Administrator",
         ("signInWith", _) => Via(value),
         ("filter.action", not null) => Action(value),
         ("keepMonths", not null) => Period(value, "Nu se șterg niciodată"),
         ("validMonths", not null) => Period(value, "Nu expiră niciodată"),
         ("expiresOn", "never") => "niciodată",
-        ("canManageProjects" or "enabled" or "syncGroups" or "syncEnabled" or "requireHttpsMetadata" or "smtp.requireTls"
+        ("isAdmin" or "canManageProjects" or "enabled" or "syncGroups" or "syncEnabled" or "requireHttpsMetadata" or "smtp.requireTls"
             or "notifications.enabled", "true" or "false") => value == "true" ? "Da" : "Nu",
         _ => value
     };

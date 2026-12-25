@@ -9,11 +9,14 @@ import { formatTimestamp } from '../lib/dates'
 import { ApiError } from '../api/client'
 import { validateDepartment } from '../lib/validation'
 
-/** Why the role cannot be changed here, or undefined when it can. */
-function roleLockReason(account: AdminUser, isSelf: boolean): string | undefined {
-  if (account.roleIsFixed) return 'Rol stabilit în configurarea serverului'
-  return isSelf ? 'Nu îți poți schimba propriul rol' : undefined
+/** Why someone cannot be made an administrator, or stop being one, here; undefined when they can. */
+function adminLockReason(account: AdminUser, isSelf: boolean): string | undefined {
+  if (account.adminIsFixed) return 'Administrator stabilit în configurarea serverului'
+  return isSelf ? 'Nu îți poți retrage singur dreptul de administrator' : undefined
 }
+
+/** Managers and administrators create projects without the Proiecte role. */
+const impliesProjects = (account: AdminUser) => account.isAdmin || account.role === 'manager'
 
 function accountKind(account: AdminUser): string {
   if (account.isKeycloakAccount) return 'Keycloak'
@@ -51,7 +54,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
     }
   }, [onSessionExpired])
 
-  async function save(account: AdminUser, role: UserRole, department: string, canManageProjects?: boolean) {
+  async function save(account: AdminUser, role: UserRole, department: string, rights: { canManageProjects?: boolean; isAdmin?: boolean } = {}) {
     const invalid = validateDepartment(department)
     if (invalid) {
       setError(invalid)
@@ -77,7 +80,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       }
     }
     try {
-      const updated = await adminApi.updateUser(account.id, role, department.trim() || null, canManageProjects)
+      const updated = await adminApi.updateUser(account.id, { role, department: department.trim() || null, ...rights })
       setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? null)
       setDrafts((prev) => {
         const next = { ...prev }
@@ -92,6 +95,14 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
       else if (err instanceof ApiError && err.status === 403) setError('Doar administratorii pot modifica utilizatorii.')
       else setError(`Nu am putut salva modificarea pentru ${account.displayName}.`)
     }
+  }
+
+  function changeAdmin(account: AdminUser, department: string, isAdmin: boolean) {
+    const question =
+      `${account.displayName} devine administrator?\n\n` +
+      'Va putea schimba setările serverului, conturile și drepturile tuturor și va vedea jurnalul.'
+    if (isAdmin && !window.confirm(question)) return
+    void save(account, account.role, department, { isAdmin })
   }
 
   /** Marks someone as having left the organization, or brings them back, after asking. */
@@ -134,7 +145,8 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
         <div>
           <h2>Roluri și departamente</h2>
           <p className="muted">
-            Managerii văd încărcarea oamenilor din departamentul lor. Modificările se salvează imediat.
+            Managerii văd încărcarea oamenilor din departamentul lor. Administratorii au în plus această pagină, oricare ar fi
+            rolul lor. Modificările se salvează imediat.
           </p>
         </div>
       </div>
@@ -171,24 +183,31 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                   <td data-label="Rol">
                     <select
                       value={account.role}
-                      disabled={isSelf || account.roleIsFixed || Boolean(account.leftAt)}
-                      title={roleLockReason(account, isSelf)}
+                      disabled={Boolean(account.leftAt)}
                       onChange={(e) => save(account, e.target.value as UserRole, department)}
                       aria-label={`Rol: ${account.displayName}`}
                     >
                       <option value="user">Utilizator</option>
                       <option value="manager">Manager</option>
-                      <option value="admin">Administrator</option>
                     </select>
+                    <label className="role-extra" title={adminLockReason(account, isSelf)}>
+                      <input
+                        type="checkbox"
+                        checked={account.isAdmin}
+                        disabled={isSelf || account.adminIsFixed || Boolean(account.leftAt)}
+                        onChange={(e) => changeAdmin(account, department, e.target.checked)}
+                      />
+                      <span>Administrator</span>
+                    </label>
                     <label
                       className="role-extra"
-                      title={account.role !== 'user' ? 'Managerii și administratorii pot crea proiecte oricum' : 'Poate crea proiecte'}
+                      title={impliesProjects(account) ? 'Managerii și administratorii pot crea proiecte oricum' : 'Poate crea proiecte'}
                     >
                       <input
                         type="checkbox"
-                        checked={account.role !== 'user' || account.canManageProjects}
-                        disabled={account.role !== 'user' || Boolean(account.leftAt)}
-                        onChange={(e) => save(account, account.role, department, e.target.checked)}
+                        checked={impliesProjects(account) || account.canManageProjects}
+                        disabled={impliesProjects(account) || Boolean(account.leftAt)}
+                        onChange={(e) => save(account, account.role, department, { canManageProjects: e.target.checked })}
                       />
                       <span>Proiecte</span>
                     </label>
@@ -232,7 +251,7 @@ export default function AdminUsers({ user, onSessionExpired, onOwnAccountChanged
                       ) : (
                         <>
                           <span className="muted">Activ</span>
-                          {!isSelf && !account.roleIsFixed && (
+                          {!isSelf && !account.adminIsFixed && (
                             <Button small onClick={() => changeState(account, 'leave')}>
                               Marchează plecat
                             </Button>

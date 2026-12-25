@@ -38,11 +38,11 @@ public static class DemoData
     }
 
     /// <summary>An account as it is seeded. Listed here so the documentation and the tests read from one place.</summary>
-    public record Account(string Email, string DisplayName, UserRole Role, string Department, string Password);
+    public record Account(string Email, string DisplayName, UserRole Role, string Department, string Password, bool IsAdmin = false);
 
     public static readonly IReadOnlyList<Account> Accounts =
     [
-        new("admin@taskel.example", "Cristina Vasile", UserRole.Admin, "IT", AdminPassword),
+        new("admin@taskel.example", "Cristina Vasile", UserRole.User, "IT", AdminPassword, IsAdmin: true),
         new("manager.vanzari@taskel.example", "Ion Popescu", UserRole.Manager, Sales, ManagerPassword),
         new("manager.suport@taskel.example", "Radu Marin", UserRole.Manager, "Suport", ManagerPassword),
         new("maria.ionescu@taskel.example", "Maria Ionescu", UserRole.User, Sales, UserPassword),
@@ -64,7 +64,7 @@ public static class DemoData
             // The inbox starts before the sample tasks, so what others did on them shows as unread.
             var user = new User
             {
-                Email = a.Email, DisplayName = a.DisplayName, Role = a.Role, Department = a.Department,
+                Email = a.Email, DisplayName = a.DisplayName, Role = a.Role, IsAdmin = a.IsAdmin, Department = a.Department,
                 InboxSince = DateTime.UtcNow.AddDays(-11)
             };
             user.PasswordHash = hasher.HashPassword(user, a.Password);

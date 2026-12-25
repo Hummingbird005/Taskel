@@ -106,8 +106,8 @@ public class AuthOptions
     /// </summary>
     public string[] AdminEmails { get; set; } = [];
 
-    /// <summary>The role a user acts with: the configured administrators, otherwise the account's own role.</summary>
-    public UserRole EffectiveRole(User user) => IsConfiguredAdmin(user) ? UserRole.Admin : user.Role;
+    /// <summary>What a user acts as: an administrator, configured or made one in the interface; otherwise the account's own role.</summary>
+    public UserRole EffectiveRole(User user) => user.IsAdmin || IsConfiguredAdmin(user) ? UserRole.Admin : user.Role;
 
     public bool IsConfiguredAdmin(User user) => IsAdminEmail(user.Email);
 

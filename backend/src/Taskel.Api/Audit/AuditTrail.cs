@@ -129,6 +129,7 @@ public sealed class AuditTrail(TaskelDbContext db, IServiceProvider? services)
         Compare("role", Text(Old(u => u.Role)), Text(user.Role));
         Compare("department", Old(u => u.Department), user.Department);
         // A new account without the right has nothing to say about it.
+        Compare("isAdmin", Text(Old(u => u.IsAdmin)), isNew && !user.IsAdmin ? null : Text(user.IsAdmin));
         Compare("canManageProjects", Text(Old(u => u.CanManageProjects)),
             isNew && !user.CanManageProjects ? null : Text(user.CanManageProjects));
         Compare("signInWith", Provider(Old(u => u.DirectoryId), Old(u => u.KeycloakSubject)), Provider(user.DirectoryId, user.KeycloakSubject));

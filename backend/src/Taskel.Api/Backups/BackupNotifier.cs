@@ -73,7 +73,7 @@ public class BackupNotifier(TaskelDbContext db, NotificationQueue queue, Integra
         var auth = authOptions.Value;
         var emails = auth.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim().ToLowerInvariant()).ToList();
         var people = await db.Users.AsNoTracking()
-            .Where(u => u.LeftAt == null && u.EmailNotifications && (u.Role == UserRole.Admin || emails.Contains(u.Email.ToLower())))
+            .Where(u => u.LeftAt == null && u.EmailNotifications && (u.IsAdmin || emails.Contains(u.Email.ToLower())))
             .ToListAsync(ct);
         return [.. people.Where(u => auth.EffectiveRole(u) == UserRole.Admin)];
     }

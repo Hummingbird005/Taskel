@@ -41,7 +41,7 @@ What each role can do:
   only; creates groups with people from their department; has the **Proiecte** role, so creates and leads projects.
 - **User**: works on their own tasks and on the tasks given to them, and on those of the projects they are in.
 
-The administrator above is an ordinary account with the Admin role. On a real server the first administrator
+The administrator above is an ordinary account marked **Administrator**. On a real server the first administrator
 is named with `Auth:AdminEmails` instead (see the README).
 
 ## What the sample tasks show

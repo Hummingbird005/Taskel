@@ -68,6 +68,7 @@ function payload(form: DirectorySettingsForm): DirectorySettingsForm {
 
 /** The Taskel role the directory groups give, if any. */
 function roleName(result: DirectoryTestResult): string | null {
+  if (result.isAdmin && result.isManager) return 'administrator și manager'
   if (result.isAdmin) return 'administrator'
   return result.isManager ? 'manager' : null
 }

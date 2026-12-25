@@ -34,7 +34,7 @@ interface Props {
 
 type MemberTasks = { status: 'loading' } | { status: 'error' } | { status: 'ready'; tasks: TaskItem[] }
 
-const ROLE_LABEL = { user: '', manager: 'Manager', admin: 'Administrator' } as const
+const ROLE_LABEL = { user: '', manager: 'Manager' } as const
 
 /** The manager's screen: how loaded each person in the department is, and what they are working on. */
 /** Why there is no team to show yet, and what to do about it. */
@@ -121,7 +121,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   }
   if (!team) return <TableSkeleton />
 
-  const canChooseDepartment = user.role === 'admin' && team.departments.length > 0
+  const canChooseDepartment = user.isAdmin && team.departments.length > 0
   const departmentPicker = canChooseDepartment && (
     <label className="team-department">
       <span>Departament</span>
@@ -176,7 +176,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
         {departmentPicker}
         {unplaced}
         <EmptyState icon="users" title="Nicio echipă de afișat">
-          {noTeamText(user.role === 'admin', team.departments.length > 0)}
+          {noTeamText(user.isAdmin, team.departments.length > 0)}
         </EmptyState>
       </div>
     )
@@ -291,7 +291,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
           key={team.department}
           department={team.department}
           members={members}
-          anyone={user.role === 'admin'}
+          anyone={user.isAdmin}
           today={today}
           onSessionExpired={onSessionExpired}
           onCountChanged={(count) => setTeam((prev) => (prev ? { ...prev, toReassign: count } : prev))}

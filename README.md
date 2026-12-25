@@ -941,15 +941,17 @@ signing in again.
 
 Where roles and departments come from:
 
-- **Administrators** set them in the interface (`PUT /api/admin/users/{id}`). An administrator cannot change
-  their own role.
+- **Administrators** set them in the interface (`PUT /api/admin/users/{id}`). Being an administrator is apart from
+  the role (`isAdmin`, the **Administrator** box): someone can be a manager and an administrator, or an ordinary user
+  and an administrator. Administrators cannot take the right away from themselves.
 - **The first administrator** is named in configuration: `Auth__AdminEmails__0=you@example.com` (more with
   `__1`, `__2`, …). Those accounts are always administrators, so their local account can be created only with the
   code in `Auth__SetupCode` (12 to 256 characters), also while registration is off: the sign-in screen offers
   **Creează contul de administrator** until they all exist. Remove the code afterwards.
 - **Active Directory**, for domain accounts, at every sign-in: the department is read from the `department`
   attribute (when the user has one), and members of `ManagerGroupDn` / `AdminGroupDn` become managers /
-  administrators. A configured group also takes the role away from people who are not in it. What the directory
+  administrators, or both. Each configured group also takes away what it gives from people who are not in it, and
+  leaves the other alone. What the directory
   does not speak for is left as set in Taskel.
 
 ## System settings (administrators)
