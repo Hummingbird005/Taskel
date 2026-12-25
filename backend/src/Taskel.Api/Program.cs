@@ -104,6 +104,8 @@ builder.Services.AddScoped<TokenNotifier>();
 builder.Services.AddHostedService<TokenWarningScheduler>();
 builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection(BackupOptions.Section));
 builder.Services.AddScoped<BackupService>();
+builder.Services.AddScoped<BackupNotifier>();
+builder.Services.AddSingleton<DiskReader>();
 builder.Services.AddSingleton<BackupWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<BackupWorker>());
 

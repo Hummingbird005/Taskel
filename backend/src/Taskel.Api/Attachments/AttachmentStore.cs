@@ -22,7 +22,7 @@ public class AttachmentStore(TaskelDbContext db, IOptions<AttachmentOptions> opt
 
     public int MaxFilesPerTask => Math.Max(1, options.Value.MaxFilesPerTask);
 
-    private string Root
+    public string Root
     {
         get
         {

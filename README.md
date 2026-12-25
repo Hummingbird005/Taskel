@@ -247,6 +247,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | GET    | `/api/admin/audit/export?format=xlsx\|csv` | admin | The entries that match the same filters, as a file |
 | GET, PUT | `/api/admin/settings/tokens` | admin | How long API tokens work: `validMonths`, or null for never expiring |
 | GET, POST | `/api/admin/backups` | admin | The backups: folder, plan, copies, last failure; POST starts one in the background (`202`) |
+| GET    | `/api/admin/backups/warnings` | admin | Whether the last good backup is more than two days old, and which disks are almost full |
 | PUT    | `/api/admin/backups/plan` | admin | The daily time and how many daily, weekly and monthly copies are kept |
 | GET, PUT | `/api/admin/settings/audit` | admin | How long the audit log is kept: `keepMonths`, or null for never deleting |
 | GET    | `/api/admin/settings/attachments` | admin | The attachment size limit              |
@@ -1250,7 +1251,8 @@ An email goes out when:
 - a forwarded task comes back: to the forwarder, with the resolution;
 - an email is given to people from Outlook: to each of them, with the instructions;
 - a task is given or forwarded to a group: to every member of the group;
-- an [API token](#api-tokens) is about to expire: to its owner, 14 days before and on the last day.
+- an [API token](#api-tokens) is about to expire: to its owner, 14 days before and on the last day;
+- a [backup](#backups) failed, or a disk is almost full: to the administrators.
 
 The person who did it is never emailed, and neither is anyone for a task they keep for themselves. Taking a
 group task, handing it back, editing and completing are not announced.
@@ -1341,6 +1343,12 @@ server's configuration names a folder:
   monthly) under **Setări sistem → Copii de siguranță**, see the copies there, and can start one with **Fă o copie
   acum**. No copy is deleted in its first two days.
 - If the server was off at that time, the copy is made a few minutes after it starts. A failed one is tried again after an hour.
+- **Administrators are warned**, by email when a copy fails (one email a day while they keep failing), and with a
+  message on every page when the last good copy is more than two days old. The emails follow the
+  [notification settings](#email-notifications-for-received-tasks); when the database itself is down none can be sent,
+  so watch `/api/health` too.
+- **Disk space** is checked every hour, where the copies are and where the uploaded files are. With less than a tenth
+  left and less than 20 GB, administrators see it on every page and get an email, once a week.
 
 Each copy is a folder, `taskel-2026-12-25_02-00-04`, which gets its name only when it is whole (until then it ends in
 `.partial`):
@@ -1352,13 +1360,28 @@ Each copy is a folder, `taskel-2026-12-25_02-00-04`, which gets its name only wh
 The files themselves are in the folder `files`, once each however many copies need them: Taskel never changes a file
 after it was uploaded.
 
-To restore: stop Taskel, recreate the database, `pg_restore -d taskel database.dump`, copy the files named in
-`files.txt` from `files` to the attachments folder, and start Taskel. The installation guides have the commands.
+To restore, run on the server the script for its system, with the copy's folder:
+
+```bash
+sudo bash scripts/restore/taskel-restore.sh /mnt/backup/taskel/taskel-2026-12-25_02-00-04
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\restore\taskel-restore.ps1 D:\Backup\Taskel\taskel-2026-12-25_02-00-04
+```
+
+It checks the whole copy, asks for confirmation, and restores into a new database before it stops Taskel. Then the new
+one takes the place of the current one, which is **kept** as `taskel_inainte_<date>`: if anything fails before that,
+Taskel goes on with the data it had. Files that are missing from the attachments folder are copied, none is deleted.
+Other names and paths are options (`--help`; `Get-Help` on Windows). Use the same version of Taskel as the copy's, or a
+newer one.
 
 Not included: the server's configuration (`taskel.env` or `web.config`) and the encryption keys when
 `DataProtection__KeysPath` keeps them in a folder. Copy those separately.
 
-![Setări sistem: the daily time, how many copies are kept, and the copies made](docs/screenshots/settings-backups.png)
+![Setări sistem: the daily time, how many copies are kept, the free disk space, and the copies made](docs/screenshots/settings-backups.png)
+
+![The messages administrators see: the last good copy is old, and a disk is almost full](docs/screenshots/backup-warnings.png)
 
 ## Tests
 

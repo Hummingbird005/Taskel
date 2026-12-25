@@ -63,6 +63,24 @@ export interface BackupCopy {
 
 export type BackupProblem = 'relative-folder' | 'folder' | 'tools' | 'dump' | 'verify' | 'other'
 
+/** Which disk: with the attached files, with the copies, or one with both. */
+export type DiskKind = 'files' | 'backups' | 'both'
+
+export interface DiskState {
+  kind: DiskKind
+  freeBytes: number
+  totalBytes: number
+  isLow: boolean
+}
+
+export interface BackupWarnings {
+  /** No good copy in the last two days, though copies are to be made. */
+  stale: boolean
+  /** Null when no copy was ever made. */
+  lastGoodAt: string | null
+  lowDisks: DiskState[]
+}
+
 export interface Backups {
   /** From the server's configuration; null when no copies are made. */
   folder: string | null
@@ -73,6 +91,8 @@ export interface Backups {
   nextAt: string | null
   /** The last failure, if no copy was made since. `detail` is in the server's words. */
   lastFailure: { at: string; problem: BackupProblem; detail: string } | null
+  /** Empty right after the server started. */
+  disks: DiskState[]
   /** Newest first. */
   copies: BackupCopy[]
 }
@@ -106,6 +126,7 @@ export interface OutgoingEmails {
 
 export const adminApi = {
   backups: () => request<Backups>('/admin/backups'),
+  backupWarnings: () => request<BackupWarnings>('/admin/backups/warnings'),
   /** Starts a copy, which is made in the background. */
   startBackup: () => request<Backups>('/admin/backups', { method: 'POST' }),
   saveBackupPlan: (plan: BackupPlan) => request<Backups>('/admin/backups/plan', { method: 'PUT', body: JSON.stringify(plan) }),

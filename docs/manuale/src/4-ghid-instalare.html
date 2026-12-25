@@ -290,15 +290,20 @@ sudo systemctl restart taskel</code></pre>
   <li>dacă se pierd cheile, toți utilizatorii trebuie să se reconecteze, iar secretele salvate în interfață trebuie reintroduse.</li>
 </ul>
 <h3>Restaurarea</h3>
-<p>Înlocuiește toate datele din Taskel cu cele din copie. Fiecare copie este un folder cu data și ora în nume.</p>
-<pre><code>COPIE=/mnt/backup/taskel/taskel-2026-12-25_02-00-04
-sudo systemctl stop taskel
-sudo -u postgres dropdb taskel
-sudo -u postgres createdb -O taskel taskel
-sudo cat $COPIE/database.dump | sudo -u postgres pg_restore -d taskel
-sudo sh -c "cd $COPIE/../files &amp;&amp; xargs -r cp -t /var/lib/taskel/attachments &lt; $COPIE/files.txt"
-sudo chown -R taskel:taskel /var/lib/taskel
-sudo systemctl start taskel</code></pre>
+<p>Restaurarea înlocuiește datele din Taskel cu cele dintr-o copie. Fiecare copie este un folder cu data și ora în nume. Din folderul cu codul Taskel, rulează:</p>
+<pre><code>sudo ls /mnt/backup/taskel
+sudo bash scripts/restore/taskel-restore.sh /mnt/backup/taskel/taskel-2026-12-25_02-00-04</code></pre>
+<ol class="steps">
+  <li>Scriptul verifică dacă toată copia este bună, apoi îți cere să scrii <code>DA</code>.</li>
+  <li>Restaurează datele într-o bază nouă, oprește Taskel, copiază fișierele care lipsesc, schimbă bazele între ele și pornește Taskel.</li>
+  <li>Conectează-te și verifică datele. Baza de dinainte rămâne pe server, cu numele <code>taskel_inainte_…</code>; la sfârșit, scriptul îți arată comanda cu care o poți șterge.</li>
+</ol>
+<ul>
+  <li>Dacă ceva nu merge, datele rămân cum erau, iar Taskel pornește din nou.</li>
+  <li>Dacă ai folosit alte nume sau foldere decât cele din ghid, vezi opțiunile cu <code>bash scripts/restore/taskel-restore.sh --help</code>.</li>
+  <li>Pe un server nou, instalează întâi Taskel (aceeași versiune sau una mai nouă), apoi restaurează copia.</li>
+  <li>Încearcă restaurarea pe un server de probă înainte să ai nevoie de ea.</li>
+</ul>
 
 <h2>Actualizarea</h2>
 <ol class="steps">
