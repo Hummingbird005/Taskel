@@ -60,6 +60,8 @@ builder.Services.AddSingleton<DepartmentMoveNotifier>();
 builder.Services.AddSingleton<AccountStatus>();
 builder.Services.AddScoped<Distributions>();
 builder.Services.AddScoped<ProjectPeople>();
+builder.Services.AddScoped<Absences>();
+builder.Services.AddScoped<AbsenceNotifier>();
 builder.Services.AddScoped<PriorityLevels>();
 builder.Services.AddScoped<TaskInbox>();
 builder.Services.Configure<DirectoryOptions>(builder.Configuration.GetSection(DirectoryOptions.Section));

@@ -127,6 +127,12 @@ public class TaskelApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
+    public async Task<T> InDbAsync<T>(Func<TaskelDbContext, Task<T>> action)
+    {
+        using var scope = Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<TaskelDbContext>());
+    }
+
     /// <summary>Sets a user's display name directly, to arrange a test.</summary>
     public async Task SetDisplayNameAsync(Guid userId, string displayName)
     {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
+using Taskel.Api.Services;
 
 namespace Taskel.Api.Controllers;
 
@@ -11,7 +12,7 @@ namespace Taskel.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
-public class UsersController(TaskelDbContext db) : ControllerBase
+public class UsersController(TaskelDbContext db, Absences absences) : ControllerBase
 {
     /// <summary>
     /// With <paramref name="search"/>: up to <see cref="SearchLimit"/> people whose name or email contains the
@@ -81,4 +82,19 @@ public class UsersController(TaskelDbContext db) : ControllerBase
     }
 
     private const int MaxWorkloadDays = 366;
+
+    /// <summary>
+    /// Whether someone is on leave, and what then happens to a task the caller gives them today: it goes to their
+    /// substitute, or stays with them and why.
+    /// </summary>
+    /// <param name="projectId">The project the task is in, if any: a substitute outside it does not get it.</param>
+    [HttpGet("{id:guid}/absence")]
+    public async Task<ActionResult<UserAbsenceResponse>> GetAbsence(Guid id, [FromQuery] Guid? projectId, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == id, ct)) return NotFound();
+        var outcome = await absences.OutcomeAsync(id, User.GetUserId(), projectId, ct);
+        return Ok(outcome is null
+            ? new UserAbsenceResponse(null, null, null)
+            : new UserAbsenceResponse(outcome.Away.AwayUntil, outcome.GoesTo is null ? null : UserSummary.From(outcome.GoesTo), outcome.Kept));
+    }
 }

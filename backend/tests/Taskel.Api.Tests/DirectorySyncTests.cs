@@ -14,12 +14,6 @@ namespace Taskel.Api.Tests;
 public class DirectorySyncApiFactory : TaskelApiFactory
 {
     protected override string ConnectionString => WithDatabase("taskel_test_sync");
-
-    public async Task<T> InDbAsync<T>(Func<TaskelDbContext, Task<T>> action)
-    {
-        using var scope = Services.CreateScope();
-        return await action(scope.ServiceProvider.GetRequiredService<TaskelDbContext>());
-    }
 }
 
 [CollectionDefinition(Name)]

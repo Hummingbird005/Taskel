@@ -65,6 +65,13 @@ public class User
     public bool EmailNotifications { get; set; } = true;
     /// <summary>Whether to show the overdue / due-today reminder when the user opens the app.</summary>
     public bool ShowDueAlert { get; set; } = true;
+    /// <summary>The first and the last day of the person's leave, both included, in Romania's calendar; null when none was set.</summary>
+    public DateOnly? AwayFrom { get; set; }
+    public DateOnly? AwayUntil { get; set; }
+    /// <summary>Who gets the tasks given to this person while they are on leave (see <c>Absences</c>); null when nobody does.</summary>
+    public Guid? SubstituteId { get; set; }
+    public User? Substitute { get; set; }
+
     /// <summary>
     /// Since when the inbox tracks what the user read: activity before it counts as read. Accounts that existed before
     /// the inbox start from the moment it was added, so their old tasks do not all show as unread.

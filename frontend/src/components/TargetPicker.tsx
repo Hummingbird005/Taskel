@@ -7,6 +7,7 @@ const GROUP_SUFFIX: Record<GroupKind, string> = { app: '', directory: ' AD', key
 import { fold, knownPerson, usePeopleSearch } from '../lib/people'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { countLabel } from '../lib/text'
+import { AwayMark } from './Away'
 import Icon, { type IconName } from './Icon'
 
 interface Props {
@@ -37,6 +38,8 @@ interface Option {
   value: string
   label: string
   detail: string
+  /** The last day of a person's leave, while they are on leave. */
+  awayUntil?: string | null
   kind: 'self' | 'person' | 'group'
 }
 
@@ -68,7 +71,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
       return group ? { value, label: group.name, detail: 'grup', kind: 'group' } : null
     }
     const person = knownPerson(value)
-    return { value, label: person?.displayName ?? 'Persoană', detail: person?.email ?? '', kind: 'person' }
+    return { value, label: person?.displayName ?? 'Persoană', detail: person?.email ?? '', awayUntil: person?.awayUntil, kind: 'person' }
   }, [value, groups])
 
   const needle = fold(query.trim())
@@ -86,7 +89,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
     const matches: Option[] = [
       ...found.results
         .filter((p) => !exclude?.includes(p.id))
-        .map((p): Option => ({ value: p.id, label: p.displayName, detail: p.displayName === p.email ? '' : p.email, kind: 'person' })),
+        .map((p): Option => ({ value: p.id, label: p.displayName, detail: p.displayName === p.email ? '' : p.email, awayUntil: p.awayUntil, kind: 'person' })),
       ...groups
         .filter((g) => fold(g.name).includes(needle))
         .map((g): Option => ({
@@ -168,6 +171,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
           }
         }}
       />
+      {selected && !open && <AwayMark user={selected} />}
       {selected && !open && (
         <button
           type="button"
@@ -201,6 +205,7 @@ export default function TargetPicker({ exclude, groups, people, value, onChange,
               >
                 <Icon name={option.kind === 'group' ? 'users' : 'user'} size={15} />
                 <span className="target-name">{option.label}</span>
+                <AwayMark user={option} />
                 {option.detail && <span className="target-detail">{option.detail}</span>}
               </li>
             ))}

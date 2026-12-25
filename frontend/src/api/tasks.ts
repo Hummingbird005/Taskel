@@ -27,6 +27,8 @@ export interface TaskForward {
   isReturn: boolean
   /** The sender asked for the task back and has not had it back yet. */
   returnPending: boolean
+  /** The sender was on leave when the task was given to them, so it went to their substitute. */
+  onLeave: boolean
 }
 
 /** One copy of a distributed task: who has it, where it stands, and their answer. */
@@ -146,7 +148,7 @@ export interface TaskItem {
 
 /** What last happened on a task, as the inbox shows it under the subject. */
 export interface InboxActivity {
-  kind: 'created' | 'forwarded' | 'returned' | 'completed' | 'waiting' | 'message'
+  kind: 'created' | 'forwarded' | 'returned' | 'completed' | 'waiting' | 'message' | 'onLeave'
   /** For a message: which kind. */
   messageKind: TaskMessageKind | null
   /** Who did it; null for what Taskel itself recorded. */

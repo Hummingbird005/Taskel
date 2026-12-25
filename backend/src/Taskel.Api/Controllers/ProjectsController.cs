@@ -20,7 +20,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/[controller]")]
 public class ProjectsController(
     TaskelDbContext db, CurrentUser currentUser, ProjectPeople people, TaskNotifier notifier, ProjectNotifier projectNotifier,
-    AttachmentStore store,
+    AttachmentStore store, Absences absences,
     ILogger<ProjectsController> logger) : ControllerBase
 {
     [HttpGet]
@@ -206,6 +206,12 @@ public class ProjectsController(
         ]);
         await db.SaveChangesAsync(ct);
 
+        // Once the new person is in the project: whoever replaces them during a leave may be in it only as they are.
+        var onLeave = new Dictionary<Guid, User>();
+        foreach (var task in received)
+            if (await absences.RedirectAsync(task, me.Value.User.Id, ct) is { } away) onLeave[task.Id] = away;
+        if (onLeave.Count > 0) await db.SaveChangesAsync(ct);
+
         var ids = tasks.Select(t => t.Id).ToList();
         if (ids.Count > 0)
         {
@@ -219,7 +225,7 @@ public class ProjectsController(
         foreach (var task in received)
         {
             await db.Entry(task).Reference(t => t.Assignee).LoadAsync(ct);
-            await notifier.TaskReceivedAsync(task, me.Value.User.Id, TaskNotificationReason.Reassigned, note, ct);
+            await notifier.TaskReceivedAsync(task, me.Value.User.Id, TaskNotificationReason.Reassigned, note, onLeave.GetValueOrDefault(task.Id), ct);
         }
         foreach (var task in created)
             await notifier.TellAsync(task, to.Id, me.Value.User.Id, TaskNotificationReason.CreatorChanged, note, ct);

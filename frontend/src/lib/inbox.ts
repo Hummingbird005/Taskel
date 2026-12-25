@@ -78,6 +78,8 @@ function verbOf(activity: InboxActivity): string {
       return 'a creat task-ul'
     case 'forwarded':
       return 'a redirecționat'
+    case 'onLeave':
+      return 'e în concediu, task-ul a ajuns la înlocuitor'
     case 'returned':
       return 'a trimis înapoi'
     case 'completed':
@@ -101,7 +103,7 @@ export function snippetOf(task: TaskItem, currentUserId: string): { who: string 
     const text = body(email ? email.body : task.description) || body(task.instructions)
     return { who: null, text: text || 'Fără mesaj' }
   }
-  const who = latest.author ? (latest.author.id === currentUserId ? 'Tu' : latest.author.displayName) : null
+  const who = latest.author ? (latest.author.id === currentUserId && latest.kind !== 'onLeave' ? 'Tu' : latest.author.displayName) : null
   const text = body(latest.text)
   const verb = verbOf(latest)
   if (!who) return { who: null, text: text ? `${verb}: ${text}` : verb }

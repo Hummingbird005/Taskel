@@ -6,6 +6,7 @@ const PATHS = {
   calendar: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z',
   alert: 'M12 8v5M12 16.5v.5M12 3a9 9 0 100 18 9 9 0 000-18z',
   checkCircle: 'M8 12.5l2.8 2.8L16.5 9.5M12 3a9 9 0 100 18 9 9 0 000-18z',
+  umbrella: 'M12 3a9 9 0 019 9H3a9 9 0 019-9zM12 12v6.5a2 2 0 004 0',
   hash: 'M9 3L7 21M17 3l-2 18M4 8.5h17M3 15.5h17',
   plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0V8zM12 17v4',
   logout: 'M15 4h3a1 1 0 011 1v14a1 1 0 01-1 1h-3M10 8l-4 4 4 4M6 12h10',

@@ -113,6 +113,8 @@ Public Sub Prepare(ByVal recipients As String, ByVal mailCount As Long)
             entryNames(entryCount) = Trim$(fields(2))
             entryDetails(entryCount) = fields(3)
             If fields(0) = "person" Then entryEmails(entryCount) = Trim$(Replace(fields(3), "(eu)", ""))
+            ' Someone on leave: until when, and who gets the task instead.
+            If UBound(fields) >= 4 Then entryDetails(entryCount) = fields(3) & ", " & Trim$(fields(4))
             entryCount = entryCount + 1
         End If
     Next i

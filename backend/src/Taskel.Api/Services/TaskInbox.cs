@@ -71,8 +71,10 @@ public class TaskInbox(TaskelDbContext db)
             (task.UserId, new InboxActivity(InboxActivityKind.Created, null, Summary(task.Owner), null, task.CreatedAt))
         };
         foreach (var forward in task.Forwards)
-            activities.Add((forward.FromUserId, new InboxActivity(
-                forward.IsReturn ? InboxActivityKind.Returned : InboxActivityKind.Forwarded, null, Summary(forward.From),
+            // A step made because of a leave is news to everyone but whoever gave the task.
+            activities.Add((forward.OnLeave ? forward.GivenById : forward.FromUserId, new InboxActivity(
+                forward.IsReturn ? InboxActivityKind.Returned
+                    : forward.OnLeave ? InboxActivityKind.OnLeave : InboxActivityKind.Forwarded, null, Summary(forward.From),
                 forward.Note, forward.At)));
         // Whoever had the task completed it or put it on hold: the assignee, or the creator when nobody else had it.
         var holderId = task.AssigneeId ?? task.UserId;

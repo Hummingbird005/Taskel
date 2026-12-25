@@ -108,6 +108,14 @@ returns them as `Viewer`. Their own tasks follow the table above like anyone els
   `POST /api/tasks/{id}/forward`. They are no longer the user's; each step is kept as a `TaskForward` row and
   shown as the task's path.
 
+**Leave.** `User.AwayFrom`/`AwayUntil`/`SubstituteId` hold one leave per person. `Services/Absences.cs` decides:
+`OutcomeAsync` says who gets a task or why it stays, `RedirectAsync` moves it and adds a `TaskForward` with `OnLeave`
+and `GivenById`. **Every new path that gives a task to a person must call `RedirectAsync`** after setting the assignee
+and before saving, then pass the person it returns to `TaskNotifier.TaskReceivedAsync`, so that the email says why.
+Returns (`ReturnAsync`, `SendBackAsync`) do not call it on purpose. `UserSummary.AwayUntil` carries the mark. The
+Outlook macro's list has the sentence in a fifth field, as older macros read the address from the fourth. In the
+interface, `components/Away.tsx` has the mark (`AwayMark`) and the warning (`AwayNotice`).
+
 **Distributing.** `Services/Distributions.cs` holds the rules, called from `DistributionsController` and from
 `TasksController.Complete`/`Update`/`Delete`: creating the copies, recording answers, sending back, closing open
 copies, and `SyncAsync`, which keeps the distributed task on hold (reason starting with `WaitingPrefix`) while any
@@ -394,7 +402,7 @@ Entries are saved by the same `SaveChangesAsync` as the change they record, so b
 | `components/Workspace.tsx` | The signed-in app: loads tasks, people, groups and settings, holds the current view, and owns every change to the task list |
 | `components/` | Screens and pieces: `TaskRow`, `TaskForm`, `NewTaskDialog`, `TargetPicker`, `Team`, `Groups`, `Projects` (the list, a project's page and form), `ProjectBoard`, `ProjectFiles`, … |
 | `components/ui/` | Shared building blocks: `Button`, `Banner`, `Panel`, `DataTable`, `EmptyState`, skeletons |
-| `components/PageView.tsx` | The views that are pages rather than task lists: Integrări, Echipă, Grupuri, Utilizatori, Setări sistem |
+| `components/PageView.tsx` | The views that are pages rather than task lists: Concediu, Integrări, Echipă, Grupuri, Utilizatori, Setări sistem |
 | `components/settings/` | **Setări sistem**: one panel per integration, the shared fields (`SettingsFields`) and the form hook (`useSettingsForm`) |
 | `lib/taskActions.ts` | Every change to a task from the workspace: the API call, the list update and the Romanian refusal |
 | `lib/settingsValidation.ts` | Checks for the settings forms (server names, addresses, identifiers) |

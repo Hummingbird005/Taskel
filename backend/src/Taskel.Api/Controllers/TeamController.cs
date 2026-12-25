@@ -22,7 +22,7 @@ namespace Taskel.Api.Controllers;
 [Route("api/team")]
 public class TeamController(
     TaskelDbContext db, CurrentUser currentUser, AttachmentStore attachments, TaskNotifier notifier, PriorityLevels levels,
-    ProjectPeople projects, ILogger<TeamController> logger)
+    ProjectPeople projects, Absences absences, ILogger<TeamController> logger)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the team's list.</summary>
@@ -214,6 +214,7 @@ public class TeamController(
         var creatorsGone = await CreatorsGoneAsync(tasks, ct);
         var leavers = tasks.Select(t => AuditTrail.NameOf(t.ReassignFrom!)).ToList();
         var copiesOf = new List<(Guid ParentId, Guid OldOwner, Guid NewOwner)>();
+        var onLeave = new Dictionary<Guid, User>();
         foreach (var task in tasks)
         {
             var from = task.ReassignFrom!;
@@ -261,6 +262,7 @@ public class TeamController(
                 TaskId = task.Id, AuthorId = user.Id, Kind = TaskMessageKind.Reassigned,
                 Text = note is null ? text : $"{text}\nMesaj: {note}"
             });
+            if (assignee is not null && await absences.RedirectAsync(task, user.Id, ct) is { } away) onLeave[task.Id] = away;
             await levels.FitOrDropAsync(task, ct);
         }
         RecordReassigned(AuditActions.TasksReassigned, assignee, tasks.Count, tasks[0].Department,
@@ -277,7 +279,7 @@ public class TeamController(
         foreach (var task in tasks)
         {
             await db.Entry(task).Reference(t => t.Assignee).LoadAsync(ct);
-            await notifier.TaskReceivedAsync(task, user.Id, TaskNotificationReason.Reassigned, note, ct);
+            await notifier.TaskReceivedAsync(task, user.Id, TaskNotificationReason.Reassigned, note, onLeave.GetValueOrDefault(task.Id), ct);
         }
         return Ok(tasks.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
     }

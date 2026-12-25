@@ -58,6 +58,13 @@ public class TaskForward
     public bool ReturnPending { get; set; }
     /// <summary>This step is the task coming back to someone who asked for it, not a forward.</summary>
     public bool IsReturn { get; set; }
+    /// <summary>
+    /// Taskel did this step: the task was given to <see cref="From"/> while they were on leave, so it went to their
+    /// substitute.
+    /// </summary>
+    public bool OnLeave { get; set; }
+    /// <summary>For a step made because of a leave, who gave the task. To them it is not news.</summary>
+    public Guid? GivenById { get; set; }
 }
 
 /// <summary>A group as shown in pickers and on tasks.</summary>
@@ -78,6 +85,7 @@ public record SaveGroupRequest(
 
 /// <param name="IsReturn">The task coming back to whoever forwarded it, with <paramref name="Note"/> as the resolution.</param>
 /// <param name="ReturnPending">The sender asked for the task back and is still waiting for it.</param>
+/// <param name="OnLeave">The sender was on leave when the task was given to them, so it went to their substitute.</param>
 public record ForwardResponse(
     UserSummary From, UserSummary? ToUser, GroupSummary? ToGroup, string? Note, DateTime At,
-    bool IsReturn = false, bool ReturnPending = false);
+    bool IsReturn = false, bool ReturnPending = false, bool OnLeave = false);

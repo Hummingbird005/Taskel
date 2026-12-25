@@ -23,7 +23,7 @@ namespace Taskel.Api.Controllers;
 public class TasksController(
     ITaskRepository repository, IEmailSender emailSender, TaskNotifier notifier, AttachmentStore attachments, Distributions distributions,
     PriorityLevels levels, TaskInbox inbox, IntegrationSettings settings, ProjectPeople projects, CurrentUser currentUser,
-    TaskelDbContext db)
+    Absences absences, TaskelDbContext db)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the task list; older ones are in the archive.</summary>
@@ -172,9 +172,12 @@ public class TasksController(
             PriorityLevel = request.PriorityLevel,
             Tags = TagList.Normalize(request.Tags)
         };
-        if (await levels.MakeRoomAsync(task, ct) is { } full) return LevelsFull(task, full);
+        var onLeave = await absences.RedirectAsync(task, userId, ct);
+        // The level was chosen for the person's day; on their substitute's, the task keeps it only if there is room.
+        if (onLeave is not null) await levels.FitOrDropAsync(task, ct);
+        else if (await levels.MakeRoomAsync(task, ct) is { } full) return LevelsFull(task, full);
         task = await repository.AddAsync(task, ct);
-        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Assigned, ct: ct);
+        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Assigned, onLeave: onLeave, ct: ct);
         return CreatedAtAction(nameof(Get), new { id = task.Id }, TaskResponse.From(task, TaskAccess.Creator));
     }
 
@@ -234,8 +237,9 @@ public class TasksController(
             task.AssigneeId = assigneeId;
             task.GroupId = groupId;
             task.Instructions = instructions;
+            var onLeave = await absences.RedirectAsync(task, userId, ct);
             task = await repository.AddAsync(task, ct);
-            await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Assigned, instructions, ct);
+            await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Assigned, instructions, onLeave, ct);
             ids.Add(task.Id);
         }
         return StatusCode(StatusCodes.Status201Created, new DistributedEmailResponse(ids));
@@ -323,8 +327,15 @@ public class TasksController(
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var changed = task.AssigneeId != target.AssigneeId || task.GroupId != target.GroupId;
+        // Given again to someone on leave whose substitute already has it: it stays there, with nothing new to record.
+        if (changed && target.AssigneeId is { } away
+            && await absences.OutcomeAsync(away, task.UserId, task.ProjectId, ct) is { GoesTo: { } substitute }
+            && substitute.Id == task.AssigneeId)
+            return Ok(TaskResponse.From(task, access));
         task.AssigneeId = target.AssigneeId;
         task.GroupId = target.GroupId;
+        // Saving it with the same person gives nobody anything: a task from before a leave stays with them.
+        var onLeave = changed ? await absences.RedirectAsync(task, task.UserId, ct) : null;
         // On someone else's day, the task keeps its level only if there is room for it.
         await levels.FitOrDropAsync(task, ct);
         // The creator takes the task's course into their own hands: nobody is waiting for it back any more.
@@ -334,7 +345,7 @@ public class TasksController(
         }
         await repository.SaveAsync(task, ct);
         // Saving it again with the same person is not news to them.
-        if (changed) await notifier.TaskReceivedAsync(task, task.UserId, TaskNotificationReason.Assigned, ct: ct);
+        if (changed) await notifier.TaskReceivedAsync(task, task.UserId, TaskNotificationReason.Assigned, onLeave: onLeave, ct: ct);
         return Ok(TaskResponse.From(task, access));
     }
 
@@ -408,10 +419,11 @@ public class TasksController(
         });
         task.AssigneeId = target.AssigneeId;
         task.GroupId = target.GroupId;
+        var onLeave = await absences.RedirectAsync(task, userId, ct);
         // On someone else's day, the task keeps its level only if there is room for it.
         await levels.FitOrDropAsync(task, ct);
         await repository.SaveAsync(task, ct);
-        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Forwarded, NullIfBlank(request.Note), ct);
+        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Forwarded, NullIfBlank(request.Note), onLeave, ct);
         return Ok(TaskResponse.From(task, AccessOf(task, userId, await repository.GetGroupIdsAsync(userId, ct))));
     }
 
@@ -585,7 +597,7 @@ public class TasksController(
         await levels.FitOrDropAsync(task, ct);
         ClearWaiting(task);
         await repository.SaveAsync(task, ct);
-        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Returned, response, ct);
+        await notifier.TaskReceivedAsync(task, userId, TaskNotificationReason.Returned, response, ct: ct);
         return Ok(TaskResponse.From(task, AccessOf(task, userId, await repository.GetGroupIdsAsync(userId, ct))));
     }
 

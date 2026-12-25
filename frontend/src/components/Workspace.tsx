@@ -33,6 +33,7 @@ import Dashboard from './Dashboard'
 import InboxView from './InboxView'
 import EmailWarning from './EmailWarning'
 import BackupWarning from './BackupWarning'
+import AbsenceNotice from './AbsenceNotice'
 import TokenWarning from './TokenWarning'
 import NewTaskDialog from './NewTaskDialog'
 import DueAlert from './DueAlert'
@@ -73,12 +74,13 @@ function taskFromLink(): string | null {
 
 /**
  * The page named in the address: the team's "De realocat" list (`?view=reassign`), as the email about a colleague's
- * move gives it, or Integrări (`?view=integrations`), as the one about a token that expires. Read once, like `?task=`.
+ * move gives it, Integrări (`?view=integrations`), as the one about a token that expires, or
+ * Concediu (`?view=absence`), as the one to a substitute. Read once, like `?task=`.
  */
-function pageFromLink(): 'reassign' | 'integrations' | 'settings' | null {
+function pageFromLink(): 'reassign' | 'integrations' | 'settings' | 'absence' | null {
   const params = new URLSearchParams(window.location.search)
   const page = params.get('view')
-  if (page !== 'reassign' && page !== 'integrations' && page !== 'settings') return null
+  if (page !== 'reassign' && page !== 'integrations' && page !== 'settings' && page !== 'absence') return null
   params.delete('view')
   const rest = params.toString()
   window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
@@ -134,10 +136,11 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const [loading, setLoading] = useState(true)
   const [pageLinked] = useState(pageFromLink)
   const reassignLinked = pageLinked === 'reassign'
+  const [closedAbsence, setClosedAbsence] = useState<string | null>(null)
   const [closedTokenWarning, setClosedTokenWarning] = useState<string | null>(null)
   const [view, setView] = useState<View>(() => {
     if (reassignLinked && user.role !== 'user') return { kind: 'team' }
-    if (pageLinked === 'integrations') return { kind: 'integrations' }
+    if (pageLinked === 'integrations' || pageLinked === 'absence') return { kind: pageLinked }
     if (pageLinked === 'settings' && user.role === 'admin') return { kind: 'settings' }
     const project = projectFromLink()
     // Named once the project is read, below.
@@ -685,7 +688,7 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
   const opened = openId
     ? (tasks.find((t) => t.id === openId) ?? archive.tasks.find((t) => t.id === openId) ?? ofProject.find((t) => t.id === openId))
     : undefined
-  const wide = isDashboard || (PAGE_VIEWS.has(view.kind) && view.kind !== 'integrations')
+  const wide = isDashboard || (PAGE_VIEWS.has(view.kind) && view.kind !== 'integrations' && view.kind !== 'absence')
 
   return (
     <div className={sidebarOpen ? 'workspace sidebar-open' : 'workspace'}>
@@ -816,6 +819,9 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
               <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
               <BackupWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
             </>
+          )}
+          {view.kind !== 'absence' && (
+            <AbsenceNotice closed={closedAbsence} onClose={setClosedAbsence} onOpen={() => selectView({ kind: 'absence' })} />
           )}
           {view.kind !== 'integrations' && (
             <TokenWarning

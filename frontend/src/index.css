@@ -452,6 +452,32 @@ button.chip.project-chip:hover { background: var(--hover); }
 .notify-toggle small { font-size: var(--fs-xs); font-weight: 400; }
 .notify-unavailable { font-size: var(--fs-sm); }
 
+/* ---------- Leave ---------- */
+.away-mark {
+  display: inline-block; flex-shrink: 0; padding: 0 6px; border: 1px solid currentColor; border-radius: 9999px;
+  color: var(--warn); font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; white-space: nowrap;
+}
+.member-name .away-mark { align-self: flex-start; }
+.target-menu .target-name:has(+ .away-mark) { flex-shrink: 0; max-width: 60%; }
+.absence-state {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); padding: var(--s4);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+}
+.absence-state > div { display: flex; flex: 1 1 240px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.absence-state .muted, .absence-note { font-size: var(--fs-sm); }
+.absence-warning { display: flex; gap: var(--s2); color: var(--warn); font-size: var(--fs-sm); font-weight: 500; }
+.absence-warning svg { flex-shrink: 0; margin-top: 3px; }
+.absence-form { display: flex; flex-direction: column; gap: var(--s4); }
+.absence-days { display: flex; flex-wrap: wrap; gap: var(--s4); }
+.absence-days .field { flex: 1 1 180px; }
+.absence-actions { display: flex; align-items: center; gap: var(--s3); }
+.absence-replacing { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.absence-replacing li {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+}
+.absence-replacing li > span:nth-of-type(1) { flex: 1 1 auto; font-weight: 500; }
+
 /* ---------- Welcome / sign in ---------- */
 .welcome { display: flex; min-height: 100%; }
 .welcome-brand {

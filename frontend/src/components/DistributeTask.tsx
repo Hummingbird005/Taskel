@@ -5,6 +5,7 @@ import { knownPerson } from '../lib/people'
 import { groupsOfProject, useProject } from '../lib/projectPeople'
 import { GROUP_PREFIX } from '../lib/taskViews'
 import { LIMITS, validateNotes } from '../lib/validation'
+import { AwayNotice } from './Away'
 import Icon from './Icon'
 import Button from './ui/Button'
 import TargetPicker from './TargetPicker'
@@ -89,6 +90,8 @@ export default function DistributeTask({ task, groups, currentUserId, onSubmit, 
             ))}
           </ul>
         )}
+        {/* Above the field: its list opens over what is below. */}
+        <AwayNotice userIds={chosen.filter((v) => !v.startsWith(GROUP_PREFIX))} projectId={task.project?.id} />
         <TargetPicker
           // Always empty: each choice becomes a chip, and the field is ready for the next one.
           key={chosen.length}

@@ -635,6 +635,12 @@ textarea {
   font-size: 12.5px;
   text-align: left;
 }
+.ox-away {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
 .ox-warning p {
   display: flex;
   align-items: center;
