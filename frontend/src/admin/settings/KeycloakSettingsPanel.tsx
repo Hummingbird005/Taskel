@@ -8,9 +8,9 @@ import {
   type KeycloakSettingsForm,
 } from '../../api/integrations'
 import { collect, orNull, validateIdentifier, validatePlain, validateRealmAddress } from '../../lib/settingsValidation'
-import Button from '../ui/Button'
-import Panel from '../ui/Panel'
-import { TableSkeleton } from '../ui/Skeleton'
+import Button from '../../components/ui/Button'
+import Panel from '../../components/ui/Panel'
+import { TableSkeleton } from '../../components/ui/Skeleton'
 import { OutcomeNote, SecretField, StatusLine, TextField, Toggle } from './SettingsFields'
 import { useSettingsForm, type Outcome } from './useSettingsForm'
 

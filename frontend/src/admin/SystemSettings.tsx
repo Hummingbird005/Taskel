@@ -6,17 +6,11 @@ import DirectorySettingsPanel from './settings/DirectorySettingsPanel'
 import EmailSettingsPanel from './settings/EmailSettingsPanel'
 import KeycloakSettingsPanel from './settings/KeycloakSettingsPanel'
 
-interface Props {
-  onSessionExpired: () => void
-  /** Called after the attachment size limit was changed. */
-  onAttachmentLimitChanged: () => void
-}
-
 /**
  * The administrator's server settings: the mail server, Active Directory, Keycloak, the
  * attachment limit, the backups and how long the audit log is kept. What is saved here replaces the server configuration and applies at once.
  */
-export default function SystemSettings({ onSessionExpired, onAttachmentLimitChanged }: Props) {
+export default function SystemSettings({ onSessionExpired }: { onSessionExpired: () => void }) {
   return (
     <div className="system-settings">
       <p className="muted settings-intro">
@@ -26,7 +20,7 @@ export default function SystemSettings({ onSessionExpired, onAttachmentLimitChan
       <EmailSettingsPanel onSessionExpired={onSessionExpired} />
       <DirectorySettingsPanel onSessionExpired={onSessionExpired} />
       <KeycloakSettingsPanel onSessionExpired={onSessionExpired} />
-      <AttachmentSettingsPanel onSessionExpired={onSessionExpired} onChanged={onAttachmentLimitChanged} />
+      <AttachmentSettingsPanel onSessionExpired={onSessionExpired} />
       <TokenSettingsPanel onSessionExpired={onSessionExpired} />
       <BackupPanel onSessionExpired={onSessionExpired} />
       <AuditSettingsPanel onSessionExpired={onSessionExpired} />

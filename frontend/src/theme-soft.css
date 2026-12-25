@@ -112,6 +112,8 @@
 [data-soft] input[type='checkbox'] { accent-color: var(--coral); }
 [data-soft] :focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 [data-soft] a { color: var(--accent); }
+[data-soft] a.nav-item { color: var(--muted); }
+[data-soft] a.nav-item:hover, [data-soft] a.nav-item.active { color: var(--text); }
 
 /* The sidebar is part of the material, lifted off the page by its shadow only. */
 [data-soft] .sidebar { background: var(--bg); border-right: 0; box-shadow: 10px 0 28px -18px var(--neu-shade); }

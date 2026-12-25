@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { periodInWords } from '../../lib/text'
-import Button from '../ui/Button'
+import Button from '../../components/ui/Button'
 import { Toggle } from './SettingsFields'
 
 type Unit = 'months' | 'years'

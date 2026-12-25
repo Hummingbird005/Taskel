@@ -2,6 +2,7 @@ import Button from './ui/Button'
 import { useEffect, useState, type FormEvent } from 'react'
 import { authApi, DEFAULT_AUTH_OPTIONS, KEYCLOAK_LOGIN_URL, type AuthOptions, type User } from '../api/auth'
 import { ApiError } from '../api/client'
+import { returnToAdminAfterSignIn } from '../lib/adminLinks'
 import { firstError, validateDirectoryUsername, validateEmail, validatePassword } from '../lib/validation'
 
 /** How the user is signing in: a domain account, a local account, creating one, or creating the administrator's. */
@@ -154,7 +155,10 @@ export default function AuthForm({ onAuthenticated }: { onAuthenticated: (user: 
           <a
             className={`button primary sso-button${redirecting ? ' is-loading' : ''}`}
             href={KEYCLOAK_LOGIN_URL}
-            onClick={() => setRedirecting(true)}
+            onClick={() => {
+              returnToAdminAfterSignIn(window.location, window.sessionStorage)
+              setRedirecting(true)
+            }}
             aria-busy={redirecting || undefined}
           >
             Conectează-te cu {options.keycloakName ?? 'Keycloak'}

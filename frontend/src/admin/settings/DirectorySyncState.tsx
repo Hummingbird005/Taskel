@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { integrationsApi, type DirectorySyncChange, type DirectorySyncRun, type DirectorySyncStatus } from '../../api/integrations'
 import { formatDateTime } from '../../lib/dates'
-import Button from '../ui/Button'
-import DataTable from '../ui/DataTable'
+import Button from '../../components/ui/Button'
+import DataTable from '../../components/ui/DataTable'
 
 const OUTCOME: Record<DirectorySyncRun['outcome'], string> = {
   running: 'În curs',

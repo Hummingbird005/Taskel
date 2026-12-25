@@ -3,8 +3,8 @@ import { adminApi, type FailedEmail, type OutgoingEmails } from '../../api/admin
 import { ApiError } from '../../api/client'
 import { formatDateTime } from '../../lib/dates'
 import { countLabel } from '../../lib/text'
-import Button from '../ui/Button'
-import DataTable from '../ui/DataTable'
+import Button from '../../components/ui/Button'
+import DataTable from '../../components/ui/DataTable'
 
 const REFRESH_MS = 10_000
 

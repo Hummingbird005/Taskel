@@ -434,8 +434,9 @@ Entries are saved by the same `SaveChangesAsync` as the change they record, so b
 | `components/Workspace.tsx` | The signed-in app: loads tasks, people, groups and settings, holds the current view, and owns every change to the task list |
 | `components/` | Screens and pieces: `TaskRow`, `TaskForm`, `NewTaskDialog`, `TargetPicker`, `Team`, `Groups`, `Projects` (the list, a project's page and form), `ProjectBoard`, `ProjectFiles`, … |
 | `components/ui/` | Shared building blocks: `Button`, `Banner`, `Panel`, `DataTable`, `EmptyState`, skeletons |
-| `components/PageView.tsx` | The views that are pages rather than task lists: Concediu, Integrări, Echipă, Grupuri, Utilizatori, Setări sistem |
-| `components/settings/` | **Setări sistem**: one panel per integration, the shared fields (`SettingsFields`) and the form hook (`useSettingsForm`) |
+| `components/PageView.tsx` | The views that are pages rather than task lists: Concediu, Integrări, Echipă, Grupuri, Proiecte |
+| `admin/` | **Administrare**, for administrators: a page of its own (`admin.html`, set up in `vite.config.ts`) with its own menu, `AdminWorkspace`, and the sections Stare, Utilizatori, Setări sistem and Jurnal, named in the address after `#`. It shares the session (`lib/useSession.ts`), `components/ui` and the styles with Taskel, and nothing of the tasks. `lib/adminLinks.ts` has its address and sends older links there; `lib/serverProblems.ts` says what needs an administrator, which Taskel's menu counts next to the link |
+| `admin/settings/` | **Setări sistem**: one panel per integration, the shared fields (`SettingsFields`) and the form hook (`useSettingsForm`) |
 | `lib/taskActions.ts` | Every change to a task from the workspace: the API call, the list update and the Romanian refusal |
 | `lib/settingsValidation.ts` | Checks for the settings forms (server names, addresses, identifiers) |
 | `lib/taskViews.ts` | Which tasks each view lists, their grouping, titles and empty messages |

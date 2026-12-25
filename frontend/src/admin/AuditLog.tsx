@@ -3,11 +3,11 @@ import { auditApi, type AuditChange, type AuditEntry, type AuditFilter, type Aud
 import { ApiError } from '../api/client'
 import { formatDateTime } from '../lib/dates'
 import { countLabel } from '../lib/text'
-import Icon from './Icon'
-import Button from './ui/Button'
-import DataTable from './ui/DataTable'
-import EmptyState from './ui/EmptyState'
-import { TableSkeleton } from './ui/Skeleton'
+import Icon from '../components/Icon'
+import Button from '../components/ui/Button'
+import DataTable from '../components/ui/DataTable'
+import EmptyState from '../components/ui/EmptyState'
+import { TableSkeleton } from '../components/ui/Skeleton'
 
 interface Props {
   today: string
