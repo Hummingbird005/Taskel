@@ -31,6 +31,7 @@ import {
 } from '../lib/taskViews'
 import Dashboard from './Dashboard'
 import InboxView from './InboxView'
+import EmailWarning from './EmailWarning'
 import NewTaskDialog from './NewTaskDialog'
 import DueAlert from './DueAlert'
 import Icon from './Icon'
@@ -802,6 +803,9 @@ export default function Workspace({ user, onUserChanged, onLogout, onSessionExpi
             <Banner tone="info" onClose={() => setNotice(null)}>
               {notice}
             </Banner>
+          )}
+          {user.role === 'admin' && view.kind !== 'settings' && (
+            <EmailWarning onOpenSettings={() => selectView({ kind: 'settings' })} />
           )}
           {error && <Banner onClose={() => setError(null)}>{error}</Banner>}
           {hint && !loading && <p className="view-hint muted">{hint}</p>}

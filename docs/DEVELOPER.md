@@ -210,7 +210,9 @@ XMLHttpRequest upload with progress.
 project: `NotificationSender` drops the email if the person can no longer open it. A row is leased while it is sent, so
 several servers can share the table. `EmailFailure` tells a problem of the server from one of the message: three
 server failures in a row pause the queue (`ServerPause`) for 1, 5, then 15 minutes. Tests that need another time call
-`SendNextAsync` with it, on a factory without the worker (`EmailQueueTests`).
+`SendNextAsync` with it, on a factory without the worker (`EmailQueueTests`). `StatusAsync` is what administrators see
+(`OutgoingEmailsState`, and the banner `EmailWarning`): `BlockedByServer` separates a mail server that does not work,
+which warns them, from one bad address, which does not.
 
 **Project emails.** `Email/ProjectNotifier` composes both emails in the Soft card (`Frame`). `JoinedAsync` gets the ids
 that are new in the project (`ProjectMoves.PeopleAsync` before and after, in `ProjectsController` Create, Update and

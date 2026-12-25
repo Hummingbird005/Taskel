@@ -307,7 +307,7 @@ tasks and messages never reach it.
 Decisions: a notification is retried for 24 hours, then given up; a given-up one is kept 7 days. The reply to the
 customer of an email task stays immediate, so nobody thinks it left when it did not.
 
-### PR 31 · They wait in the database
+### PR 31 · They wait in the database (done: #74)
 
 - Survive a restart, retried after 1, 5, 15 minutes, then hourly; a refused address is given up at once.
 - Checked again before sending: the person is here, wants notifications and can open the task or project.

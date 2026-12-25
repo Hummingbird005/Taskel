@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using MailKit.Net.Smtp;
 using MimeKit;
 using Microsoft.AspNetCore.Hosting;
@@ -294,6 +296,105 @@ public class EmailQueueTests(EmailQueueApiFactory factory) : IClassFixture<Email
             await settings.ResetAsync(IntegrationKinds.Email);
         }
         Assert.Empty(factory.Emails.NotificationsTo(to.Email));
+    }
+
+    private const string Status = "/api/admin/outgoing-emails";
+
+    [Fact]
+    public async Task An_Administrator_Sees_What_Failed_But_Not_What_It_Says()
+    {
+        var (admin, _) = await factory.CreateAdminAsync();
+        var (_, _, refused, _) = await GiveAsync("Titlu-secret");
+        var (_, _, down, _) = await GiveAsync("Titlu-secret");
+        factory.Emails.FailFor(refused.Email, () => Error(EmailFailure.Refused, "No such user"));
+        factory.Emails.FailFor(down.Email, () => Error(EmailFailure.Server, "Connection refused"));
+        await SendAsync();
+        await SendAsync();
+
+        var raw = await admin.GetStringAsync(Status);
+        Assert.DoesNotContain("Titlu-secret", raw);
+        var status = (await admin.GetApiAsync<OutgoingEmailsResponse>(Status))!;
+        Assert.Equal((true, 1, false, "Connection refused", 1, 0),
+            (status.Sending, status.Waiting, status.Stuck, status.LastError, status.Failed, status.FailedByServer));
+        var failed = Assert.Single(status.FailedEmails);
+        Assert.Equal((refused.Email, "No such user"), (failed.Email, failed.Reason));
+
+        // A day later the other one is given up too, because of the server.
+        await TidyAsync(TimeSpan.FromHours(25));
+        status = (await admin.GetApiAsync<OutgoingEmailsResponse>(Status))!;
+        Assert.Equal((0, 2, 1), (status.Waiting, status.Failed, status.FailedByServer));
+    }
+
+    [Fact]
+    public async Task Only_A_Mail_Server_That_Does_Not_Work_For_An_Hour_Is_A_Warning()
+    {
+        var (_, _, to, _) = await GiveAsync();
+        Task<bool> StuckAsync(double minutes) =>
+            SenderAsync(async s => (await s.StatusAsync(DateTime.UtcNow.AddMinutes(minutes))).Stuck);
+
+        // Never tried, as when no server is set.
+        Assert.False(await StuckAsync(59));
+        Assert.True(await StuckAsync(61));
+        // One address told to wait is not the server.
+        factory.Emails.FailFor(to.Email, () => Error(EmailFailure.Temporary, "Greylisted"));
+        await SendAsync();
+        Assert.False(await StuckAsync(61));
+        factory.Emails.FailFor(to.Email, () => Error(EmailFailure.Server));
+        await SendAsync(TimeSpan.FromMinutes(2));
+        Assert.True(await StuckAsync(61));
+    }
+
+    [Fact]
+    public async Task A_Failed_Email_Can_Be_Tried_Again_Or_Discarded()
+    {
+        var (admin, _) = await factory.CreateAdminAsync();
+        var people = new List<UserResponse>();
+        for (var i = 0; i < 3; i++)
+        {
+            var to = (await GiveAsync()).To;
+            factory.Emails.FailFor(to.Email, () => Error(EmailFailure.Refused));
+            await SendAsync();
+            factory.Emails.StopFailingFor(to.Email);
+            people.Add(to);
+        }
+        var ids = (await RowsAsync()).ToDictionary(r => r.RecipientId, r => r.Id);
+
+        var retried = await admin.PostApiAsync($"{Status}/retry", new OutgoingEmailsRequest([ids[people[0].Id]]));
+        var status = (await retried.Content.ReadApiAsync<OutgoingEmailsResponse>())!;
+        Assert.Equal((1, 2), (status.Waiting, status.Failed));
+        var row = (await RowsAsync()).Single(r => r.RecipientId == people[0].Id);
+        Assert.Equal(0, row.Attempts);
+        Assert.InRange(row.GiveUpAt, DateTime.UtcNow.AddHours(23.9), DateTime.UtcNow.AddHours(24));
+        Assert.Equal(SendOutcome.Sent, await SendAsync());
+        Assert.Single(factory.Emails.NotificationsTo(people[0].Email));
+
+        // One that waits is not deleted, even when named.
+        var (_, _, waiting, _) = await GiveAsync();
+        var waitingId = (await RowsAsync()).Single(r => r.RecipientId == waiting.Id).Id;
+        var discarded = await admin.PostApiAsync($"{Status}/discard", new OutgoingEmailsRequest([ids[people[1].Id], waitingId]));
+        status = (await discarded.Content.ReadApiAsync<OutgoingEmailsResponse>())!;
+        Assert.Equal((1, 1), (status.Waiting, status.Failed));
+
+        await admin.PostApiAsync($"{Status}/retry", new OutgoingEmailsRequest(null));
+        Assert.Equal([SendOutcome.Sent, SendOutcome.Sent], [await SendAsync(), await SendAsync()]);
+        Assert.Empty(factory.Emails.NotificationsTo(people[1].Email));
+        Assert.Single(factory.Emails.NotificationsTo(people[2].Email));
+        Assert.Empty(await RowsAsync());
+    }
+
+    [Fact]
+    public async Task Only_Administrators_Reach_The_Unsent_Emails_And_All_Must_Be_Said()
+    {
+        var (person, user) = await factory.CreateUserAsync();
+        await factory.SetRoleAsync(user.Id, UserRole.Manager, "Vânzări");
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(Status)).StatusCode);
+        foreach (var action in new[] { "retry", "discard" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await person.PostApiAsync($"{Status}/{action}", new OutgoingEmailsRequest(null))).StatusCode);
+            var (admin, _) = await factory.CreateAdminAsync();
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"{Status}/{action}", new { })).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(Status)).StatusCode);
     }
 
     [Fact]

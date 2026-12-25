@@ -247,6 +247,8 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | PUT    | `/api/admin/settings/attachments` | admin | Change the attachment size limit       |
 | GET/PUT/DELETE | `/api/admin/integrations/email` | admin | Mail server and notifications: read, save, back to the server configuration |
 | POST   | `/api/admin/integrations/email/test` | admin | Send a test message, with the settings in the form, to yourself |
+| GET    | `/api/admin/outgoing-emails` | admin | Notifications that wait or were given up: counts, last error, the failed ones |
+| POST   | `/api/admin/outgoing-emails/retry`, `/discard` | admin | Try the given up ones again, or delete them: `ids`, or null for all |
 | GET/PUT/DELETE | `/api/admin/integrations/directory` | admin | Active Directory (LDAP) settings     |
 | GET    | `/api/admin/integrations/directory/sync` | admin | The sync's state: next run, limit, last 10 runs |
 | POST   | `/api/admin/integrations/directory/sync` | admin | Run the sync now (`force` applies a blocked run) |
@@ -1265,11 +1267,19 @@ Things to know:
 - Before every attempt Taskel checks that the person is still here, still wants notifications and can still open the
   task or project; otherwise the email is dropped. Turning notifications off for everyone drops all that wait.
 - The email's text is deleted as soon as the mail server takes it. One that was given up stays 7 days, or until its
-  task is deleted; why it failed is in the server's log.
+  task is deleted.
 - Rarely, the same email can arrive twice: when the server stops right between sending it and noting that it did.
   Taskel knows that the mail server took an email, not that it reached the person.
+- Administrators see them under **Setări sistem → Server de email**: how many wait, the last error, and the ones given
+  up with the recipient, the date and the mail server's reason, never the subject or the text. **Reîncearcă** gives an
+  email another 24 hours; **Renunță** deletes it.
+- A banner on every page warns administrators when notifications have not left for over an hour, or were given up
+  because the mail server did not work. An address refused by a working server is only in the list.
 - The reply to the customer of an email task does not wait: if it cannot be sent, the task is not completed and the
   person sees why.
+
+![The unsent notifications: how many wait and failed, the warning and the last error, and a table with each recipient, the reason and the buttons Reîncearcă and Renunță](docs/screenshots/settings-email-unsent.png)
+
 - Local accounts' addresses are not verified. With open registration, someone could register with another
   person's address and have tasks assigned to it, making Taskel email that person. On a server reachable from
   the internet, set `Auth__AllowLocalRegistration=false` or `Email__Notifications__Enabled=false`.

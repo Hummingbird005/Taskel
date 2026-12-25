@@ -272,11 +272,11 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--text); }
   border: 1px solid var(--danger); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm);
 }
 .banner.info { border-color: var(--border-strong); background: var(--bg); color: var(--text); }
-.banner button {
+.banner > button {
   display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border: 0; border-radius: var(--radius);
   background: transparent; color: inherit;
 }
-.banner button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.banner > button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 
 /* ---------- Task list ---------- */
 .task-group + .task-group { margin-top: var(--s6); }
@@ -2024,6 +2024,10 @@ dialog::backdrop { background: var(--dialog-backdrop); }
 .sync-state { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s6); padding-top: var(--s6); border-top: 1px solid var(--border); }
 .sync-state h3 { margin: 0; font-size: 1rem; }
 .sync-state p { margin: 0; }
+.email-reason span { overflow-wrap: anywhere; }
+.team-table td.email-reason { min-width: 140px; white-space: normal; }
+.email-actions { display: flex; gap: var(--s2); }
+.banner .link { color: inherit; font-weight: 600; }
 .sync-blocked { color: var(--warn); font-weight: 600; }
 .sync-changes { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: 0.9em; }
 
