@@ -929,6 +929,7 @@ button.composer-attach { background: transparent; cursor: pointer; }
 .limit-form { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
 .limit-form .field input { width: 160px; }
 .limit-form .saved { align-self: center; }
+.backup-form .field input { box-sizing: border-box; width: 130px; height: 42px; }
 .retention-form { display: flex; flex-direction: column; gap: var(--s4); }
 .team > .panel { max-width: none; }
 @media (max-width: 640px) {

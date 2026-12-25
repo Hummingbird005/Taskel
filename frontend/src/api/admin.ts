@@ -41,6 +41,42 @@ export interface AuditSettings {
   maxKeepMonths: number
 }
 
+export interface BackupPlan {
+  /** The daily copy's time in Romania, "02:00". */
+  time: string
+  keepDaily: number
+  keepWeekly: number
+  keepMonthly: number
+}
+
+export interface BackupCopy {
+  name: string
+  at: string
+  /** Asked for by an administrator. */
+  manual: boolean
+  databaseBytes: number
+  files: number
+  fileBytes: number
+  /** Files that were not on the server either. */
+  missingFiles: number
+}
+
+export type BackupProblem = 'relative-folder' | 'folder' | 'tools' | 'dump' | 'verify' | 'other'
+
+export interface Backups {
+  /** From the server's configuration; null when no copies are made. */
+  folder: string | null
+  problem: BackupProblem | null
+  running: boolean
+  plan: BackupPlan
+  defaultPlan: BackupPlan
+  nextAt: string | null
+  /** The last failure, if no copy was made since. `detail` is in the server's words. */
+  lastFailure: { at: string; problem: BackupProblem; detail: string } | null
+  /** Newest first. */
+  copies: BackupCopy[]
+}
+
 /** A notification that was given up: who it was for and why, never what it says. */
 export interface FailedEmail {
   id: number
@@ -69,6 +105,10 @@ export interface OutgoingEmails {
 }
 
 export const adminApi = {
+  backups: () => request<Backups>('/admin/backups'),
+  /** Starts a copy, which is made in the background. */
+  startBackup: () => request<Backups>('/admin/backups', { method: 'POST' }),
+  saveBackupPlan: (plan: BackupPlan) => request<Backups>('/admin/backups/plan', { method: 'PUT', body: JSON.stringify(plan) }),
   outgoingEmails: () => request<OutgoingEmails>('/admin/outgoing-emails'),
   /** `ids` null: all that were given up, and those that wait are tried now. */
   retryEmails: (ids: number[] | null) =>

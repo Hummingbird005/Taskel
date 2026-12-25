@@ -15,7 +15,8 @@ public static class AuditText
         ("Setări",
         [
             (AuditActions.SettingsUpdated, "Setări modificate"), (AuditActions.SettingsReset, "Revenire la configurația serverului"),
-            (AuditActions.DirectorySynced, "Sincronizare Active Directory"), (AuditActions.KeycloakImported, "Import din Keycloak")
+            (AuditActions.DirectorySynced, "Sincronizare Active Directory"), (AuditActions.KeycloakImported, "Import din Keycloak"),
+            (AuditActions.BackupStarted, "Copie de siguranță pornită manual")
         ]),
         ("Tokenuri API",
         [
@@ -74,6 +75,7 @@ public static class AuditText
         ["attachments"] = "Fișiere atașate",
         ["audit"] = "Jurnal de audit",
         ["tokens"] = "Token-uri API",
+        ["backups"] = "Copii de siguranță",
     };
 
     // As the settings panels name them; a field missing here is shown by its own name.
@@ -135,6 +137,10 @@ public static class AuditText
         ["validMonths"] = "Valabilitatea tokenurilor",
         ["tokensShortened"] = "Tokenuri scurtate",
         ["expiresOn"] = "Expiră pe",
+        ["backupTime"] = "Ora copiei zilnice",
+        ["keepDaily"] = "Copii zilnice păstrate",
+        ["keepWeekly"] = "Copii săptămânale păstrate",
+        ["keepMonthly"] = "Copii lunare păstrate",
         ["fileOfTask"] = "Task creat de",
         ["fileOfProject"] = "Proiect",
         ["project"] = "Proiect",
