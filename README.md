@@ -325,6 +325,7 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 
 | Field         | Type                          | Notes                                                              |
 |---------------|-------------------------------|--------------------------------------------------------------------|
+| `version`     | number                        | Changes with every change of the task. Send back the one you read with `PUT` |
 | `title`       | string, 1–200 chars           | Required                                                           |
 | `description` | string, up to 2000 chars      | Optional                                                           |
 | `isCompleted` | boolean                       | Set through `PUT`                                                  |
@@ -338,7 +339,13 @@ For other setups, see `frontend/.env.example` and `Cors:AllowedOrigins` in `back
 | `createdBy`   | `{ id, email, displayName }`  | Read-only. Who created the task                                    |
 | `assignee`    | same shape, or `null`         | Read-only here; set with `assigneeId` on create or through `/assignee` |
 
-`PUT` replaces the whole task: omitted optional fields are reset (no due date, medium priority, no tags).
+`PUT` replaces the whole task: omitted optional fields are reset (no due date, medium priority, no tags). With the
+`version` the task had when it was read, an edit of an old copy saves nothing and is answered `409`; without it, the
+task is replaced whatever happened to it in the meantime.
+
+**Changes at the same moment.** Actions on one task happen one after the other, so one member of a group takes it, and
+completing it twice sends one email. A change that meets another one is answered `409` with
+`"type": "changed-meanwhile"`: nothing was saved, read the task again.
 
 The OpenAPI document is available at `/openapi/v1.json` in Development.
 

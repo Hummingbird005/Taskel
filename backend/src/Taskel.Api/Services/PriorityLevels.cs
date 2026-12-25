@@ -19,7 +19,7 @@ public class PriorityLevels(TaskelDbContext db)
 
     /// <summary>
     /// Makes room for <paramref name="task"/>'s level on its day, pushing the others down. Changes the tracked tasks;
-    /// the caller saves. Returns null when it fits, or the day on which levels would go past <see cref="Max"/>, in
+    /// the caller saves, in the transaction it has begun. Returns null when it fits, or the day on which levels would go past <see cref="Max"/>, in
     /// which case nothing was changed.
     /// </summary>
     /// <param name="moved">When given, receives the tasks that were pushed down.</param>
@@ -28,6 +28,8 @@ public class PriorityLevels(TaskelDbContext db)
         if (task.PriorityLevel is not { } level || task.DueDate is not { } day || task.IsCompleted) return null;
         var person = task.AssigneeId ?? (task.GroupId is null ? task.UserId : null);
         if (person is null) return null;
+        // Two tasks given the same level at the same moment would each find it free.
+        await db.LockLevelsAsync(person.Value, ct);
 
         var others = await db.Tasks
             .Where(t => t.Id != task.Id && !t.IsCompleted && t.DueDate == day && t.PriorityLevel != null

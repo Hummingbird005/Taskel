@@ -126,6 +126,12 @@ public class TaskItem
     /// <summary>Normalized (trimmed, lower-case, distinct) tags. See <see cref="TagList"/>.</summary>
     public List<string> Tags { get; set; } = [];
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// Changes with every change of the task; given by the database. A save of a task changed since it was read fails
+    /// instead of undoing the other change.
+    /// </summary>
+    [JsonIgnore]
+    public uint Version { get; private set; }
 
     /// <summary>
     /// Address of the person who sent the email this task was created from. When set, completing
@@ -225,7 +231,12 @@ public record UpdateTaskRequest(
     [TagList] List<string>? Tags = null,
     [DueDateRange] DateOnly? StartDate = null,
     /// <summary>Order within the day, 1 to 20; left out, the task has none.</summary>
-    [Range(1, PriorityLevels.Max)] int? PriorityLevel = null) : IValidatableObject
+    [Range(1, PriorityLevels.Max)] int? PriorityLevel = null,
+    /// <summary>
+    /// The <c>version</c> of the task the changes were made on: if it changed since, nothing is saved (409). Left out,
+    /// the task is replaced whatever happened to it.
+    /// </summary>
+    uint? Version = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
         TaskInterval.Validate(StartDate, DueDate);
@@ -368,7 +379,8 @@ public record TaskResponse(
     InboxStateResponse? Inbox = null,
     ProjectSummary? Project = null,
     MilestoneSummary? Milestone = null,
-    TakeoverResponse? TakenOver = null)
+    TakeoverResponse? TakenOver = null,
+    uint Version = 0)
 {
     /// <summary>The task's people, group and forwards must be loaded.</summary>
     /// <remarks>
@@ -420,7 +432,8 @@ public record TaskResponse(
         task.PriorityLevel,
         Project: task.Project is null ? null : ProjectSummary.From(task.Project),
         Milestone: task.Milestone is null ? null : MilestoneSummary.From(task.Milestone),
-        TakenOver: TakeoverResponse.Of(task));
+        TakenOver: TakeoverResponse.Of(task),
+        Version: task.Version);
 
     /// <summary>Records that <paramref name="from"/> held the task until a manager gave it to someone else.</summary>
     public static void MarkTakenOver(TaskItem task, Guid from, DateTime at, TakeoverKind how)

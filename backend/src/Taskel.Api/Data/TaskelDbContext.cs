@@ -54,6 +54,10 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
         var given = DepartmentMoves.Prepare(this);
         var recorded = await Audit.PrepareAsync(cancellationToken);
         int saved;
+        // A move is more than this save: all of it is kept, or none.
+        await using var transaction = (given.Count > 0 || moved.Count > 0) && Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
         try
         {
             saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
@@ -64,10 +68,11 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             throw;
         }
         if (given.Count > 0) await DepartmentMoves.RestoreAsync(this, given, cancellationToken);
-        if (moved.Count > 0)
+        List<DepartmentMove> moves = moved.Count > 0 ? await DepartmentMoves.ApplyAsync(this, moved, cancellationToken) : [];
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        if (moves.Count > 0)
         {
-            var moves = await DepartmentMoves.ApplyAsync(this, moved, cancellationToken);
-            if (moves.Count > 0 && ApplicationServices?.GetService(typeof(DepartmentMoveNotifier)) is DepartmentMoveNotifier notifier)
+            if (ApplicationServices?.GetService(typeof(DepartmentMoveNotifier)) is DepartmentMoveNotifier notifier)
                 await notifier.MovedAsync(this, moves, cancellationToken);
         }
         return saved;
@@ -297,6 +302,8 @@ public class TaskelDbContext(DbContextOptions<TaskelDbContext> options) : DbCont
             task.Ignore(t => t.State);
             task.ToTable("tasks");
             task.HasKey(t => t.Id);
+            // PostgreSQL's own row version (xmin): no column is added.
+            task.Property(t => t.Version).IsRowVersion();
             task.Property(t => t.Title).HasMaxLength(200).IsRequired();
             task.Property(t => t.Department).HasMaxLength(User.MaxDepartmentLength);
             task.HasOne(t => t.ReassignFrom).WithMany().HasForeignKey(t => t.ReassignFromId).OnDelete(DeleteBehavior.SetNull);

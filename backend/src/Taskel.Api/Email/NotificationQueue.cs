@@ -56,9 +56,33 @@ public class NotificationQueue
 
     /// <summary>
     /// Writes them at once, in the transaction of <paramref name="db"/> if it has one, and leaves its unsaved changes
-    /// alone. Not cancelled with the request: closing the page must not lose an email.
+    /// alone; if that fails, the transaction can still be kept without them. Not cancelled with the request: closing the page must not lose an email.
     /// </summary>
     public async Task AddAsync(TaskelDbContext db, params IReadOnlyCollection<Notice> notices)
+    {
+        if (db.Database.CurrentTransaction is not { } transaction)
+        {
+            await InsertAsync(db, notices);
+        }
+        else
+        {
+            const string before = "before_notices";
+            await transaction.CreateSavepointAsync(before);
+            try
+            {
+                await InsertAsync(db, notices);
+            }
+            catch
+            {
+                await transaction.RollbackToSavepointAsync(before);
+                throw;
+            }
+            await transaction.ReleaseSavepointAsync(before);
+        }
+        if (notices.Count > 0) Wake();
+    }
+
+    private static async Task InsertAsync(TaskelDbContext db, IReadOnlyCollection<Notice> notices)
     {
         foreach (var (recipientId, message, taskId, projectId, tokenId) in notices)
         {
@@ -71,7 +95,6 @@ public class NotificationQueue
                          {now + NotificationSender.GiveUpAfter}, false)
                  """, CancellationToken.None);
         }
-        if (notices.Count > 0) Wake();
     }
 
     /// <summary>Something may be waiting: look now.</summary>

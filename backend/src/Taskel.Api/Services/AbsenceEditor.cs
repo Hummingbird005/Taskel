@@ -133,6 +133,7 @@ public class AbsenceEditor(TaskelDbContext db, AbsenceNotifier notifier, Priorit
     {
         if (Receiver(user) is not { } substitute) return false;
         var ids = taskIds.Distinct().ToList();
+        await db.LockTasksAsync(ids, ct);
         var tasks = await HeldBy(user.Id).Include(t => t.Forwards).Where(t => ids.Contains(t.Id))
             // By level within a day: making room for one must not push another onto a level given a moment ago.
             .OrderBy(t => t.DueDate).ThenBy(t => t.PriorityLevel).ThenBy(t => t.CreatedAt).ToListAsync(ct);

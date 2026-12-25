@@ -32,7 +32,7 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 // File uploads raise this limit for their own request, up to the attachment size limit.
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 1_000_000);
 
-builder.Services.AddControllers().AddJsonOptions(options =>
+builder.Services.AddControllers(options => options.Filters.Add<ChangedMeanwhileFilter>()).AddJsonOptions(options =>
 {
     // Enums travel as camelCase strings ("low", "medium", "high"); numbers are rejected.
     options.JsonSerializerOptions.Converters.Add(

@@ -22,6 +22,7 @@ public class AbsenceController(TaskelDbContext db, AbsenceEditor editor) : Contr
     /// changes; nobody has to accept.
     /// </summary>
     [HttpPut]
+    [Atomic]
     public async Task<ActionResult<AbsenceResponse>> Save(SaveAbsenceRequest request, CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } user) return Unauthorized();
@@ -32,6 +33,7 @@ public class AbsenceController(TaskelDbContext db, AbsenceEditor editor) : Contr
 
     /// <summary>Ends the leave now, or gives up the one to come. The tasks the substitute got stay with them.</summary>
     [HttpDelete]
+    [Atomic]
     public async Task<ActionResult<AbsenceResponse>> End(CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } user) return Unauthorized();
@@ -63,6 +65,7 @@ public class AbsenceController(TaskelDbContext db, AbsenceEditor editor) : Contr
     /// Returns what is left to hand over.
     /// </summary>
     [HttpPost("handover")]
+    [Atomic]
     public async Task<ActionResult<HandoverResponse>> HandOver(HandoverRequest request, CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } user) return Unauthorized();

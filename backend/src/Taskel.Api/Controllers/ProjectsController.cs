@@ -92,6 +92,7 @@ public class ProjectsController(
     }
 
     [HttpPut("{id:guid}")]
+    [Atomic]
     public async Task<ActionResult<ProjectDetail>> Update(Guid id, SaveProjectRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -128,6 +129,7 @@ public class ProjectsController(
     /// records the step; the new person is told by email. Completed tasks stay as they were.
     /// </summary>
     [HttpPost("{id:guid}/replace")]
+    [Atomic]
     public async Task<ActionResult<ProjectDetail>> Replace(Guid id, ReplaceMemberRequest request, CancellationToken ct)
     {
         var me = await currentUser.GetAsync(User, ct);
@@ -158,9 +160,10 @@ public class ProjectsController(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         var fromName = from.DisplayName ?? from.Email;
         var toName = to.DisplayName ?? to.Email;
-        var tasks = await db.Tasks.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
-            .Where(t => t.ProjectId == id && !t.IsCompleted
-                        && (t.AssigneeId == from.Id || t.UserId == from.Id || t.ReassignFromId == from.Id))
+        var theirs = db.Tasks.Where(t => t.ProjectId == id && !t.IsCompleted
+            && (t.AssigneeId == from.Id || t.UserId == from.Id || t.ReassignFromId == from.Id));
+        await db.LockTasksAsync(await theirs.Select(t => t.Id).ToListAsync(ct), ct);
+        var tasks = await theirs.Include(t => t.Owner).Include(t => t.Assignee).Include(t => t.Group).Include(t => t.Project).Include(t => t.Milestone).Include(t => t.TakenOverFrom)
             .ToListAsync(ct);
         var received = new List<TaskItem>();
         var created = new List<TaskItem>();

@@ -48,6 +48,8 @@ interface Props {
   attachmentLimits?: AttachmentLimits
   /** Called when the user gives up: closes the dialog. */
   onCancel?: () => void
+  /** Why the last submit was refused, shown with the form's own errors. */
+  error?: string | null
   /**
    * Whether the form offers to give the task to someone else or to a group (people are searched as
    * the user types). Left out to hide the field, e.g. when the person editing is not the task's creator.
@@ -93,6 +95,7 @@ export default function TaskForm({
   submitLabel,
   onSubmit,
   onCancel,
+  error = null,
   canAssign = false,
   groups = [],
   currentUser,
@@ -381,9 +384,9 @@ export default function TaskForm({
   )
   const messages = (
     <>
-      {formError && (
+      {(formError ?? error) && (
         <p className="composer-error" role="alert">
-          {formError}
+          {formError ?? error}
         </p>
       )}
       {awayAsked && <AwayNotice userIds={[assigneeId]} projectId={projectId || null} />}

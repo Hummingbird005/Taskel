@@ -79,6 +79,18 @@ Take `POST /api/tasks` (create a task):
    `ITaskRepository`, and queues a notification email (`TaskNotifier`) when someone else receives it.
 4. **The response** is a `TaskResponse`, which includes the caller's `access` to the task.
 
+### Changes at the same moment
+
+- `[Atomic]` on an action runs it in one transaction: all of its changes and notifications are kept, or none.
+  `[Atomic(Task = "id")]` also makes it wait for any other action on that task, or on the tasks distributed together
+  with it (`Data/TaskLocks.cs`). An action that changes several tasks calls `db.LockTasksAsync(ids)` before reading them.
+- `TaskItem.Version` is PostgreSQL's `xmin`: a save of a task that changed since it was read throws, whatever path it
+  came on, and `ChangedMeanwhileFilter` answers `409` with the type `changed-meanwhile`.
+- `PriorityLevels` waits until nobody else is giving that person's tasks their levels, so it needs a transaction.
+- Before something that cannot be undone, like the reply to a customer, `db.ReserveAsync(task)` keeps the task as it is
+  until the transaction ends, also from bulk updates.
+- `SaveChangesAsync` begins a transaction by itself when a save moves someone to another department.
+
 ### Who can do what with a task
 
 This is the rule most features depend on, so it lives in two places only:
@@ -381,7 +393,8 @@ Entries are saved by the same `SaveChangesAsync` as the change they record, so b
 1. Add the request and response records next to the entity in `Models/`, with validation attributes on the
    constructor parameters (`[property: …]` does not validate records). Use `SafeText` on free text.
 2. Add the action to the controller of that area. Load tasks through `ITaskRepository.GetAsync` so the
-   visibility rule applies, then check `AccessOf` for what the action needs.
+   visibility rule applies, then check `AccessOf` for what the action needs. When it changes a task, mark it
+   `[Atomic(Task = "id")]`.
 3. Return `Problem(statusCode: …, title: …)` for refusals; the frontend shows `title`.
 4. Add integration tests in `backend/tests/Taskel.Api.Tests`. Use `factory.CreateUserAsync()` for a signed-in
    client and the `ApiJson` helpers (`PostApiAsync`, `GetApiAsync`, …) so enums travel as strings. Join the
@@ -429,7 +442,9 @@ Entries are saved by the same `SaveChangesAsync` as the change they record, so b
 
 `Workspace` loads everything once, then keeps `tasks` in state. Every change goes through a function in
 `lib/taskActions.ts` (`addTask`, `claimTask`, and the `taskActions(context, task)` given to the dialog) that calls
-the API and replaces the changed task with the server's answer; the `context` carries the workspace's setters. Views are computed from `tasks` with `lib/taskViews.ts`; nothing else caches tasks. The list reloads
+the API and replaces the changed task with the server's answer; the `context` carries the workspace's setters. Views are computed from `tasks` with `lib/taskViews.ts`; nothing else caches tasks. An edit
+sends the `version` the task had when its form was opened; refused because someone else changed the task, the task is
+read again and what was typed stays in the form. The list reloads
 when the window regains focus, to pick up tasks added from Outlook.
 
 Which list a task appears in follows its `access`:

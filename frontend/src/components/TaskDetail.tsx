@@ -29,8 +29,14 @@ import TaskThread from './TaskThread'
  * What can be done with a task, each resolving to an error message to show, or null when it
  * worked. The caller keeps its list of tasks up to date; this dialog only shows the result.
  */
+/** The task as it was when its editing began. */
+export interface EditedCopy {
+  version: number
+}
+
 export interface TaskActions {
-  save: (draft: TaskDraft) => Promise<string | null>
+  /** Saves the form; refused when the task is no longer the one that was opened for editing. */
+  save: (draft: TaskDraft, edited: EditedCopy) => Promise<string | null>
   /** Completes the task; `attachmentIds` are files of the task sent with the answer. */
   complete: (response: string | null, attachmentIds?: string[]) => Promise<string | null>
   wait: (reason: string) => Promise<string | null>
@@ -91,6 +97,7 @@ function sendErrorText(err: unknown): string {
     case 502:
       return 'Emailul de răspuns nu a putut fi trimis. Încearcă din nou.'
     case 409:
+      if (err.changedMeanwhile) return 'Task-ul s-a schimbat între timp, așa că răspunsul nu a fost trimis. Încearcă din nou.'
       return 'Nu ai cui să trimiți: task-ul e al tău și nu a venit dintr-un email, sau e deja finalizat.'
     case 400:
       return 'Răspunsul este obligatoriu și poate avea cel mult 4000 de caractere.'
@@ -153,6 +160,8 @@ export default function TaskDetail({
   const dialog = useRef<HTMLDialogElement>(null)
   const reply = useRef<HTMLTextAreaElement>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'forward' | 'distribute'>('view')
+  // The list may be read again while the form is open, but the form still shows the task as it was.
+  const edited = useRef<EditedCopy>({ version: task.version })
   const [waitOpen, setWaitOpen] = useState(false)
   // Files uploaded to go with the answer, sent with it.
   const [answerFiles, setAnswerFiles] = useState<Attachment[]>([])
@@ -169,6 +178,12 @@ export default function TaskDetail({
   const close = () => (inline ? onClose() : dialog.current?.close())
   const canWork = Boolean(actions) && (task.access === 'creator' || task.access === 'assignee')
   const holds = canWork && task.access === 'assignee' && task.state !== 'completed'
+
+  function startEditing() {
+    edited.current = { version: task.version }
+    setError(null)
+    setMode('edit')
+  }
 
   /** Runs an action, shows its error if it had one, and returns whether it worked. */
   async function run(name: string, action: () => Promise<string | null>): Promise<boolean> {
@@ -284,7 +299,7 @@ export default function TaskDetail({
         </div>
         <div className="detail-tools">
           {mode === 'view' && canWork && (
-            <button type="button" className="icon-button" onClick={() => setMode('edit')} title="Editează" aria-label="Editează">
+            <button type="button" className="icon-button" onClick={startEditing} title="Editează" aria-label="Editează">
               <Icon name="edit" />
             </button>
           )}
@@ -340,9 +355,14 @@ export default function TaskDetail({
           taskId={task.id}
           submitLabel="Salvează"
           placeholder="Titlul task-ului"
-          onCancel={() => setMode('view')}
+          error={error}
+          onCancel={() => {
+            setError(null)
+            setMode('view')
+          }}
           onSubmit={async (draft) => {
-            const failure = await actions.save(draft)
+            setError(null)
+            const failure = await actions.save(draft, edited.current)
             if (failure) setError(failure)
             else setMode('view')
             return !failure

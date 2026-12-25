@@ -6,7 +6,7 @@
 import { attachmentsApi, uploadErrorText, type AttachmentLimits } from '../api/attachments'
 import { ApiError } from '../api/client'
 import { tasksApi, type TaskDraft, type TaskItem, type TaskTarget } from '../api/tasks'
-import type { TaskActions } from '../components/TaskDetail'
+import type { EditedCopy, TaskActions } from '../components/TaskDetail'
 import { openCopies } from './taskStates'
 
 /** The workspace state the actions read and change. */
@@ -21,6 +21,10 @@ export interface TaskActionContext {
 }
 
 type Explain = (err: ApiError) => string | null
+
+const CHANGED_MEANWHILE = 'Task-ul s-a schimbat între timp, așa că nu am făcut nimic. L-am reîncărcat: verifică-l și încearcă din nou.'
+const CHANGED_WHILE_EDITING =
+  'Altcineva a schimbat task-ul cât timp îl editai, așa că modificările tale nu s-au salvat. Copiază ce ai nevoie, renunță la editare și editează varianta nouă.'
 
 /** A level that would push a task of that day past 20. */
 const LEVELS_FULL = 'În ziua aceea nu mai e loc la acest nivel: task-urile de sub el ar trece de nivelul 20. Alege alt nivel.'
@@ -38,6 +42,16 @@ const replaceIn = (context: TaskActionContext, updated: TaskItem) =>
     }),
   )
 
+/** Reads one task again, after someone else changed it. */
+async function reload(context: TaskActionContext, id: string) {
+  try {
+    replaceIn(context, await tasksApi.get(id))
+  } catch {
+    // Gone, or no longer the user's: the list shows what is left.
+    await context.refresh()
+  }
+}
+
 /** What to tell the user when completing an email task with a reply failed. */
 export function replyErrorText(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Nu am putut contacta serverul Taskel. Task-ul nu a fost finalizat.'
@@ -47,7 +61,7 @@ export function replyErrorText(err: unknown): string {
     case 502:
       return 'Emailul de răspuns nu a putut fi trimis. Task-ul nu a fost finalizat. Încearcă din nou.'
     case 409:
-      return 'Task-ul este deja finalizat.'
+      return err.changedMeanwhile ? CHANGED_MEANWHILE : 'Task-ul este deja finalizat.'
     case 400:
       return 'Răspunsul este obligatoriu și poate avea cel mult 4000 de caractere.'
     default:
@@ -57,6 +71,7 @@ export function replyErrorText(err: unknown): string {
 
 /** A refused change in words: the action's own explanation first, then the common cases. */
 function refusalText(err: ApiError, fallback: string, explain?: Explain): string {
+  if (err.changedMeanwhile) return CHANGED_MEANWHILE
   const explained = explain?.(err)
   if (explained) return explained
   if (err.status === 404) return 'Task-ul nu mai există sau nu mai ai acces la el.'
@@ -70,6 +85,7 @@ function refusalText(err: ApiError, fallback: string, explain?: Explain): string
  */
 export async function attempt(
   context: TaskActionContext,
+  id: string,
   change: () => Promise<TaskItem | void>,
   fallback: string,
   explain?: Explain,
@@ -81,7 +97,10 @@ export async function attempt(
     return null
   } catch (err) {
     if (!(err instanceof ApiError)) return 'Nu am putut contacta serverul Taskel. Încearcă din nou.'
-    if (err.status !== 401) return refusalText(err, fallback, explain)
+    if (err.status !== 401) {
+      if (err.changedMeanwhile) await reload(context, id)
+      return refusalText(err, fallback, explain)
+    }
     context.onSessionExpired()
     return null
   }
@@ -98,22 +117,29 @@ function currentTarget(task: TaskItem): TaskTarget {
  * which only the creator may make. A task leaves its old project before it goes to someone else and joins the new
  * one after, so the person is checked against the project they end up in.
  */
-async function saveTask(task: TaskItem, draft: TaskDraft): Promise<TaskItem> {
-  let updated = await tasksApi.update({ ...task, ...draft })
+async function saveTask(context: TaskActionContext, task: TaskItem, draft: TaskDraft, edited: EditedCopy): Promise<TaskItem> {
+  // Each step is saved even if a later one is refused: trying again continues from there.
+  const step = async (request: Promise<TaskItem>) => {
+    const saved = await request
+    edited.version = saved.version
+    replaceIn(context, saved)
+    return saved
+  }
+  let updated = await step(tasksApi.update({ ...task, ...draft, version: edited.version }))
   const currentProject = task.project?.id ?? null
   const nextProject = draft.projectId === undefined ? currentProject : draft.projectId
   const projectChanged = nextProject !== currentProject
   const currentMilestone = task.milestone?.id ?? null
   const nextMilestone = nextProject ? (draft.milestoneId === undefined ? currentMilestone : draft.milestoneId) : null
-  if (projectChanged && currentProject) updated = await tasksApi.setProject(task.id, null)
+  if (projectChanged && currentProject) updated = await step(tasksApi.setProject(task.id, null))
   if (draft.assigneeId !== undefined) {
     const next: TaskTarget = { assigneeId: draft.assigneeId, groupId: draft.groupId ?? null }
     const current = currentTarget(task)
-    if (next.assigneeId !== current.assigneeId || next.groupId !== current.groupId) updated = await tasksApi.assign(task.id, next)
+    if (next.assigneeId !== current.assigneeId || next.groupId !== current.groupId) updated = await step(tasksApi.assign(task.id, next))
   }
-  if (projectChanged && nextProject) updated = await tasksApi.setProject(task.id, nextProject, nextMilestone)
+  if (projectChanged && nextProject) updated = await step(tasksApi.setProject(task.id, nextProject, nextMilestone))
   else if (!projectChanged && nextProject && nextMilestone !== currentMilestone)
-    updated = await tasksApi.setProject(task.id, nextProject, nextMilestone)
+    updated = await step(tasksApi.setProject(task.id, nextProject, nextMilestone))
   return updated
 }
 
@@ -150,7 +176,10 @@ async function completeTask(
     }
     return null
   } catch (err) {
-    if (!(err instanceof ApiError && err.status === 401)) return replyErrorText(err)
+    if (!(err instanceof ApiError && err.status === 401)) {
+      if (err instanceof ApiError && err.status === 409) await reload(context, task.id)
+      return replyErrorText(err)
+    }
     context.onSessionExpired()
     return null
   }
@@ -173,6 +202,7 @@ async function distributeTask(
 ) {
   const failure = await attempt(
     context,
+    task.id,
     () => tasksApi.distribute(task.id, recipients, message, dueDate),
     'Nu am putut distribui task-ul. Încearcă din nou.',
     distributeRefusal,
@@ -207,6 +237,7 @@ async function forwardTask(
 ) {
   const failure = await attempt(
     context,
+    task.id,
     () => tasksApi.forward(task.id, target, note, returnToMe),
     'Nu am putut direcționa task-ul. Încearcă din nou.',
     forwardRefusal,
@@ -216,7 +247,7 @@ async function forwardTask(
 }
 
 async function releaseTask(context: TaskActionContext, task: TaskItem) {
-  const failure = await attempt(context, () => tasksApi.release(task.id), 'Nu am putut da task-ul înapoi grupului.')
+  const failure = await attempt(context, task.id, () => tasksApi.release(task.id), 'Nu am putut da task-ul înapoi grupului.')
   if (failure) return failure
   context.closeTask()
   context.setNotice(task.group ? `„${task.title}” s-a întors la grupul ${task.group.name}.` : `„${task.title}” s-a întors la grup.`)
@@ -228,6 +259,7 @@ async function releaseTask(context: TaskActionContext, task: TaskItem) {
 async function removeTask(context: TaskActionContext, task: TaskItem) {
   const failure = await attempt(
     context,
+    task.id,
     async () => {
       await tasksApi.remove(task.id)
       context.setTasks((prev) => prev.filter((t) => t.id !== task.id))
@@ -241,13 +273,15 @@ async function removeTask(context: TaskActionContext, task: TaskItem) {
 
 /** Takes a task waiting on one of the user's groups, from its row or from its dialog. */
 export async function claimTask(context: TaskActionContext, task: TaskItem): Promise<string | null> {
-  const failure = await attempt(context, () => tasksApi.claim(task.id), 'Nu am putut prelua task-ul.', (err) =>
+  const failure = await attempt(context, task.id, () => tasksApi.claim(task.id), 'Nu am putut prelua task-ul.', (err) =>
     err.status === 404 || err.status === 409 ? 'Task-ul a fost preluat între timp de altcineva.' : null,
   )
   if (failure) {
     await context.refresh()
     return failure
   }
+  // Its level may have pushed the user's other tasks of that day down.
+  if (task.priorityLevel != null) await context.refresh()
   context.setNotice(`Ai preluat „${task.title}”. Îl găsești la „Toate task-urile”.`)
   return null
 }
@@ -255,22 +289,22 @@ export async function claimTask(context: TaskActionContext, task: TaskItem): Pro
 /** Everything the task's dialog can do with it. */
 export function taskActions(context: TaskActionContext, task: TaskItem): TaskActions {
   return {
-    save: async (draft) => {
-      const failure = await attempt(context, () => saveTask(task, draft), 'Nu am putut salva task-ul.', (err) =>
+    save: async (draft, edited) => {
+      const failure = await attempt(context, task.id, () => saveTask(context, task, draft, edited), 'Nu am putut salva task-ul.', (err) =>
         err.status === 409 ? LEVELS_FULL : null,
       )
       // A level may have pushed other tasks of that day down: the list is read again.
       if (!failure && draft.priorityLevel != null) await context.refresh()
-      return failure
+      return failure === CHANGED_MEANWHILE ? CHANGED_WHILE_EDITING : failure
     },
     complete: (response, attachmentIds = []) => completeTask(context, task, response, attachmentIds),
-    wait: (reason) => attempt(context, () => tasksApi.wait(task.id, reason), 'Nu am putut pune task-ul în așteptare.', waitRefusal),
-    resume: () => attempt(context, () => tasksApi.resume(task.id), 'Nu am putut relua task-ul.'),
-    reopen: () => attempt(context, () => tasksApi.update({ ...task, isCompleted: false }), 'Nu am putut redeschide task-ul.'),
+    wait: (reason) => attempt(context, task.id, () => tasksApi.wait(task.id, reason), 'Nu am putut pune task-ul în așteptare.', waitRefusal),
+    resume: () => attempt(context, task.id, () => tasksApi.resume(task.id), 'Nu am putut relua task-ul.'),
+    reopen: () => attempt(context, task.id, () => tasksApi.update({ ...task, isCompleted: false }), 'Nu am putut redeschide task-ul.'),
     forward: (target, note, returnToMe) => forwardTask(context, task, target, note, returnToMe),
     distribute: (recipients, message, dueDate) => distributeTask(context, task, recipients, message, dueDate),
     sendBack: (copyId, message) =>
-      attempt(context, () => tasksApi.sendBack(task.id, copyId, message), 'Nu am putut trimite înapoi.', (err) =>
+      attempt(context, task.id, () => tasksApi.sendBack(task.id, copyId, message), 'Nu am putut trimite înapoi.', (err) =>
         err.status === 409 ? 'Persoana nu a răspuns încă, sau task-ul tău e finalizat.' : null,
       ),
     claim: () => claimTask(context, task),

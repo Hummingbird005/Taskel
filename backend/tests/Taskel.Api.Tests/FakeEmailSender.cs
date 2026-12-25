@@ -41,10 +41,15 @@ public class FakeEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    public Task SendReplyAsync(ReplyEmail reply, CancellationToken ct = default)
+    private readonly ConcurrentDictionary<string, TimeSpan> _delays = new();
+
+    /// <summary>Makes sending a reply to an address take this long.</summary>
+    public void DelayRepliesTo(string address, TimeSpan delay) => _delays[address] = delay;
+
+    public async Task SendReplyAsync(ReplyEmail reply, CancellationToken ct = default)
     {
+        if (_delays.TryGetValue(reply.To, out var delay)) await Task.Delay(delay, ct);
         if (_failures.TryGetValue(reply.To, out var failure)) throw failure();
         _sent.Enqueue(reply);
-        return Task.CompletedTask;
     }
 }

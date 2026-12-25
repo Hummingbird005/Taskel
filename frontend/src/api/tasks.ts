@@ -97,6 +97,8 @@ export interface TaskItem {
   priorityLevel: number | null
   tags: string[]
   createdAt: string
+  /** Changes with every change of the task; sent back with an edit, so an edit of an old copy is refused. */
+  version: number
   /**
    * Sender of the email this task came from. When set, the task can only be completed with a
    * response, which Taskel emails to this address.
@@ -219,6 +221,7 @@ export const tasksApi = {
         priority: task.priority,
         priorityLevel: task.priorityLevel,
         tags: task.tags,
+        version: task.version,
       }),
     }),
   /** Puts the task in a project or takes it out (null). Only the creator may do this. */
