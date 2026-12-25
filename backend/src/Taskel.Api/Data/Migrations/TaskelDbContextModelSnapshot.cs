@@ -897,6 +897,9 @@ namespace Taskel.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("KeycloakSubject")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");

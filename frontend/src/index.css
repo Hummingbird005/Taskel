@@ -903,6 +903,10 @@ button.chip.project-chip:hover { background: var(--hover); }
   .cards .team-table .load-col { min-width: 0; }
   .cards .team-table .load { flex: 1; max-width: 60%; }
   .cards .team-table select, .cards .team-table input, .cards .department-cell, .cards .department-cell input { flex: 1; min-width: 0; width: auto; max-width: 62%; }
+  /* The role on the first line, the boxes under it. */
+  .cards .team-table td[data-label='Rol'] { flex-wrap: wrap; gap: var(--s2) var(--s4); }
+  .cards .team-table td[data-label='Rol'] select { flex: 0 0 62%; }
+  .cards .team-table td[data-label='Rol'] .role-extra { margin-top: 0; }
   .cards .team-table tbody tr.member-tasks {
     padding: 0; margin-bottom: var(--s3); border-top: 0; border-color: var(--border-strong); border-radius: 0 0 var(--radius) var(--radius);
   }

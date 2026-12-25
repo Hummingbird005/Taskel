@@ -7,11 +7,12 @@ export interface AdminUser {
   email: string
   displayName: string
   role: UserRole
+  isAdmin: boolean
   department: string | null
   isDirectoryAccount: boolean
   isKeycloakAccount: boolean
-  /** True when the role comes from the server's configuration and cannot be changed here. */
-  roleIsFixed: boolean
+  /** True when they are an administrator by the server's configuration, which cannot be changed here. */
+  adminIsFixed: boolean
   /** When the person left the organization; null while they are in it. */
   leftAt: string | null
   /** The Proiecte role as given to the account; managers and administrators have it anyway. */
@@ -147,9 +148,12 @@ export const adminApi = {
   saveAttachmentSettings: (maxFileSizeMb: number) =>
     request<AttachmentSettings>('/admin/settings/attachments', { method: 'PUT', body: JSON.stringify({ maxFileSizeMb }) }),
   users: () => request<AdminUser[]>('/admin/users'),
-  /** `canManageProjects` left out keeps the Proiecte role as it is. */
-  updateUser: (id: string, role: UserRole, department: string | null, canManageProjects?: boolean) =>
-    request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify({ role, department, canManageProjects }) }),
+  /** `canManageProjects` and `isAdmin` left out stay as they are. */
+  updateUser: (
+    id: string,
+    change: { role: UserRole; department: string | null; canManageProjects?: boolean; isAdmin?: boolean },
+  ) =>
+    request<AdminUser>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
   /** The person left the organization: no more sign-in, their open tasks go to their department's manager. */
   leave: (id: string) => request<AdminUser>(`/admin/users/${id}/leave`, { method: 'POST' }),
   /** Brings back someone who left. */

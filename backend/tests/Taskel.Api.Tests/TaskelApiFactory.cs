@@ -116,7 +116,8 @@ public class TaskelApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TaskelDbContext>();
         var user = await db.Users.SingleAsync(u => u.Id == userId);
-        user.Role = role;
+        user.Role = role == UserRole.Admin ? UserRole.User : role;
+        user.IsAdmin = role == UserRole.Admin;
         user.Department = department;
         await db.SaveChangesAsync();
     }

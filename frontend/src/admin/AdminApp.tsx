@@ -14,7 +14,7 @@ export default function AdminApp() {
   }, [reached])
 
   if (session.status !== 'signedIn') return <Welcome status={session.status} onAuthenticated={signedIn} />
-  if (session.user.role !== 'admin') {
+  if (!session.user.isAdmin) {
     return (
       <main className="main">
         <EmptyState

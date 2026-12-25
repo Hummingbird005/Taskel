@@ -47,7 +47,7 @@ public class AccountSecurityTests(TaskelApiFactory factory)
 
         var created = await RegisterAsync(client, admin, $" {Code} ");
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-        Assert.Equal(UserRole.Admin, (await created.Content.ReadApiAsync<UserResponse>())!.Role);
+        Assert.True((await created.Content.ReadApiAsync<UserResponse>())!.IsAdmin);
         Assert.False((await client.GetFromJsonAsync<AuthOptionsResponse>("/api/auth/options"))!.AdminSetup);
         // The code makes no second account at the address, and opens the door to nobody else.
         Assert.Equal(HttpStatusCode.Conflict, (await RegisterAsync(server.CreateClient(), admin, Code)).StatusCode);

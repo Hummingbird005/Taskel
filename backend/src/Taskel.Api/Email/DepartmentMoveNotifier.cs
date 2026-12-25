@@ -51,7 +51,7 @@ public class DepartmentMoveNotifier(
         {
             var emails = auth.AdminEmails.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim().ToLowerInvariant()).ToList();
             managers = await db.Users.AsNoTracking()
-                .Where(u => u.Id != move.UserId && u.LeftAt == null && (u.Role == UserRole.Admin || emails.Contains(u.Email.ToLower())))
+                .Where(u => u.Id != move.UserId && u.LeftAt == null && (u.IsAdmin || emails.Contains(u.Email.ToLower())))
                 .ToListAsync(ct);
         }
         return [.. managers.Where(u => u.EmailNotifications && (u.Role == UserRole.Manager || auth.EffectiveRole(u) == UserRole.Admin))];

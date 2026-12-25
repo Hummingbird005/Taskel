@@ -1,6 +1,6 @@
 import { API_BASE, ApiError, request } from './client'
 
-export type UserRole = 'user' | 'manager' | 'admin'
+export type UserRole = 'user' | 'manager'
 
 export interface User {
   id: string
@@ -11,12 +11,17 @@ export interface User {
   isDirectoryAccount: boolean
   /** True for accounts that sign in through Keycloak. */
   isKeycloakAccount: boolean
-  /** Managers see their department's workload; administrators also manage users. */
+  /** Managers see their department's workload. */
   role: UserRole
+  /** Has the administration, whatever their role. */
+  isAdmin: boolean
   department: string | null
   /** The Proiecte role: given on its own, or implied by being a manager or an administrator. */
   canCreateProjects: boolean
 }
+
+/** Who has the pages of a department: its managers, and administrators for every one. */
+export const seesTeams = (user: User) => user.isAdmin || user.role === 'manager'
 
 /** What the sign-in screen should offer. */
 export interface AuthOptions {

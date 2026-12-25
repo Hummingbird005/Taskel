@@ -47,7 +47,7 @@ public class KeycloakAccounts(
         if (user.LeftAt is not null) return link;
 
         Update(user, account);
-        user.Role = ExternalAccounts.Role(user.Role, HasRole(options.ManagerRole), HasRole(options.AdminRole));
+        ExternalAccounts.ApplyRoles(user, HasRole(options.ManagerRole), HasRole(options.AdminRole));
         await db.SaveChangesAsync(ct);
         if (account.Groups is not null)
         {

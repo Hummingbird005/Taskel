@@ -170,7 +170,7 @@ public class AuditTests(AuditApiFactory factory) : IClassFixture<AuditApiFactory
 
         var updated = Assert.Single(await RecordedAsync(async () =>
         {
-            var request = new UpdateUserRequest(UserRole.Manager, "Ofertare", true);
+            var request = new UpdateUserRequest(UserRole.Manager, "Ofertare", true, IsAdmin: true);
             (await admin.PutApiAsync($"/api/admin/users/{user.Id}", request)).EnsureSuccessStatusCode();
             // The same again changes nothing.
             (await admin.PutApiAsync($"/api/admin/users/{user.Id}", request)).EnsureSuccessStatusCode();
@@ -178,7 +178,8 @@ public class AuditTests(AuditApiFactory factory) : IClassFixture<AuditApiFactory
         Assert.Equal((AuditActions.AccountUpdated, (Guid?)adminUser.Id, (Guid?)user.Id), (updated.Action, updated.ActorId, updated.TargetId));
         Assert.Equal(adminUser.Email, updated.ActorName);
         Assert.Equal(
-            [new AuditChange("role", "user", "manager"), new AuditChange("department", null, "Ofertare"), new AuditChange("canManageProjects", "false", "true")],
+            [new AuditChange("role", "user", "manager"), new AuditChange("department", null, "Ofertare"),
+                new AuditChange("isAdmin", "false", "true"), new AuditChange("canManageProjects", "false", "true")],
             AuditTrail.ReadChanges(updated.Changes));
 
         var left = await RecordedAsync(async () =>

@@ -63,7 +63,7 @@ public class DemoDataTests : IAsyncLifetime
     {
         Assert.True(await SeedAsync());
 
-        Assert.Contains(DemoData.Accounts, a => a.Role == UserRole.Admin);
+        Assert.Contains(DemoData.Accounts, a => a.IsAdmin);
         Assert.Contains(DemoData.Accounts, a => a.Role == UserRole.Manager);
         Assert.Contains(DemoData.Accounts, a => a.Role == UserRole.User);
         foreach (var account in DemoData.Accounts)

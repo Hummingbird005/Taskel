@@ -51,7 +51,7 @@ public class TeamTests(TaskelApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/team/members/{user.Id}/tasks")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/admin/users")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await client.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Admin, null))).StatusCode);
+            (await client.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.User, null, IsAdmin: true))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/team")).StatusCode);
     }
 
@@ -219,12 +219,36 @@ public class TeamTests(TaskelApiFactory factory)
         await admin.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Manager, " "));
         Assert.Null((await client.GetApiAsync<UserResponse>("/api/auth/me"))!.Department);
 
-        // An administrator may change their own department, but not their own role.
+        // An administrator may change their own department and role, but not stop being one by themselves.
         Assert.Equal(HttpStatusCode.OK,
-            (await admin.PutApiAsync($"/api/admin/users/{adminUser.Id}", new UpdateUserRequest(UserRole.Admin, department))).StatusCode);
+            (await admin.PutApiAsync($"/api/admin/users/{adminUser.Id}", new UpdateUserRequest(UserRole.Manager, department))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PutApiAsync($"/api/admin/users/{adminUser.Id}", new UpdateUserRequest(UserRole.User, department))).StatusCode);
-        Assert.Equal(UserRole.Admin, (await admin.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+            (await admin.PutApiAsync($"/api/admin/users/{adminUser.Id}", new UpdateUserRequest(UserRole.User, department, IsAdmin: false))).StatusCode);
+        Assert.True((await admin.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
+    }
+
+    [Fact]
+    public async Task An_Administrator_May_Be_A_Manager_Too()
+    {
+        var department = NewDepartment();
+        var (admin, _) = await CreateAsync(UserRole.Admin, null);
+        var (client, user) = await CreateAsync(UserRole.Manager, department);
+
+        var made = await admin.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Manager, department, IsAdmin: true));
+        var saved = (await made.Content.ReadApiAsync<AdminUserResponse>())!;
+        Assert.True(saved.IsAdmin);
+        Assert.False(saved.AdminIsFixed);
+        Assert.Equal(UserRole.Manager, saved.Role);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/admin/users")).StatusCode);
+        // In the team they are what they are there: a manager.
+        Assert.Equal(UserRole.Manager, (await client.GetApiAsync<TeamResponse>("/api/team"))!.Members.Single(m => m.User.Id == user.Id).Role);
+
+        // Left out, it stays; taken back, the role stays.
+        await admin.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Manager, department));
+        Assert.True((await client.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
+        await admin.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Manager, department, IsAdmin: false));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/admin/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/team")).StatusCode);
     }
 
     public static TheoryData<string> InvalidUserUpdates => ApiJson.Bodies(
@@ -233,7 +257,9 @@ public class TeamTests(TaskelApiFactory factory)
         new { role = 2, department = "X" },
         new { role = "manager", department = new string('d', 101) },
         new { role = "manager", department = "a\u0007b" },
-        new { role = "manager", department = "X", isAdmin = true },
+        new { role = "admin", department = "X" },
+        new { role = "manager", department = "X", isAdmin = "yes" },
+        new { role = "manager", department = "X", isOwner = true },
         new { department = "X", role = (string?)null },
     ]);
 
@@ -260,21 +286,24 @@ public class TeamTests(TaskelApiFactory factory)
         var cookie = (await client.GetAsync("/api/auth/me")).RequestMessage!.Headers.GetValues("Cookie").First();
         var asAdmin = configured.CreateClient();
         asAdmin.DefaultRequestHeaders.Add("Cookie", cookie);
-        Assert.Equal(UserRole.Admin, (await asAdmin.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+        Assert.True((await asAdmin.GetApiAsync<UserResponse>("/api/auth/me"))!.IsAdmin);
         Assert.Equal(HttpStatusCode.OK, (await asAdmin.GetAsync("/api/admin/users")).StatusCode);
 
         // Another administrator cannot take the role away there; the listing says why.
         var other = configured.CreateClient();
         other.DefaultRequestHeaders.Add("Cookie",
             (await otherAdmin.GetAsync("/api/auth/me")).RequestMessage!.Headers.GetValues("Cookie").First());
-        var result = await other.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.User, "Ops"));
+        var result = await other.PutApiAsync($"/api/admin/users/{user.Id}", new UpdateUserRequest(UserRole.Manager, "Ops", IsAdmin: false));
         var saved = (await result.Content.ReadApiAsync<AdminUserResponse>())!;
-        Assert.Equal(UserRole.Admin, saved.Role);
-        Assert.True(saved.RoleIsFixed);
+        Assert.True(saved.IsAdmin);
+        Assert.True(saved.AdminIsFixed);
+        Assert.Equal(UserRole.Manager, saved.Role);
         Assert.Equal("Ops", saved.Department);
 
-        // Without the setting, the account is an ordinary user again.
-        Assert.Equal(UserRole.User, (await client.GetApiAsync<UserResponse>("/api/auth/me"))!.Role);
+        // Without the setting, only the role given in Taskel is left.
+        var without = (await client.GetApiAsync<UserResponse>("/api/auth/me"))!;
+        Assert.False(without.IsAdmin);
+        Assert.Equal(UserRole.Manager, without.Role);
     }
 
     // ---------- directory sync ----------
@@ -303,11 +332,15 @@ public class TeamTests(TaskelApiFactory factory)
         Assert.Equal("Suport", second.Department);
         Assert.Equal(UserRole.User, second.Role);
 
-        // Administrators group wins over everything.
+        // The two groups are apart: someone may be in both.
         factory.Directory.Replace(name, "Domain-Pass-1", account with { IsManager = true, IsAdmin = true });
-        Assert.Equal(UserRole.Admin, (await DirectorySignInAsync(name)).Role);
+        var both = await DirectorySignInAsync(name);
+        Assert.True(both.IsAdmin);
+        Assert.Equal(UserRole.Manager, both.Role);
         factory.Directory.Replace(name, "Domain-Pass-1", account with { IsManager = true, IsAdmin = false });
-        Assert.Equal(UserRole.Manager, (await DirectorySignInAsync(name)).Role);
+        var manager = await DirectorySignInAsync(name);
+        Assert.False(manager.IsAdmin);
+        Assert.Equal(UserRole.Manager, manager.Role);
     }
 
     [Fact]

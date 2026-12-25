@@ -203,7 +203,7 @@ public class DirectorySync(
         var moved = moving.Select(m => m.User.Id).ToHashSet();
         foreach (var (user, from) in staying)
         {
-            var before = (user.DisplayName, user.Email, user.Role, user.Department);
+            var before = (user.DisplayName, user.Email, user.Role, user.IsAdmin, user.Department);
             DirectoryAccounts.Apply(user, from);
             // The address changed in the directory and is free here: follow it.
             if (from.Email != user.Email && emails.Add(from.Email))
@@ -212,7 +212,7 @@ public class DirectorySync(
                 user.Email = from.Email;
             }
             if (moved.Contains(user.Id)) run.Moved++;
-            else if (before != (user.DisplayName, user.Email, user.Role, user.Department)) run.Updated++;
+            else if (before != (user.DisplayName, user.Email, user.Role, user.IsAdmin, user.Department)) run.Updated++;
         }
         await db.SaveChangesAsync(ct);
 

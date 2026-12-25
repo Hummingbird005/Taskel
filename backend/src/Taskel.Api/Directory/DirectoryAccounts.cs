@@ -62,6 +62,6 @@ public class DirectoryAccounts(TaskelDbContext db, ExternalAccounts external, Ac
     {
         user.DisplayName = directoryUser.DisplayName;
         if (directoryUser.Department is not null) user.Department = directoryUser.Department;
-        user.Role = ExternalAccounts.Role(user.Role, directoryUser.IsManager, directoryUser.IsAdmin);
+        ExternalAccounts.ApplyRoles(user, directoryUser.IsManager, directoryUser.IsAdmin);
     }
 }

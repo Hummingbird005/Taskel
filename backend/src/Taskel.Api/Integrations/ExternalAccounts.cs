@@ -12,17 +12,13 @@ public record ExternalGroup(string Key, string Name);
 public class ExternalAccounts(TaskelDbContext db)
 {
     /// <summary>
-    /// A configured group or role both grants and withdraws its Taskel role. A role nothing speaks
-    /// for (null) is left as it is, so one given by hand in Taskel survives.
+    /// A configured group or role both grants and withdraws its Taskel role: manager, administrator, or both. One nothing
+    /// speaks for (null) is left as it is, so one given by hand in Taskel survives.
     /// </summary>
-    public static UserRole Role(UserRole current, bool? isManager, bool? isAdmin)
+    public static void ApplyRoles(User user, bool? isManager, bool? isAdmin)
     {
-        var role = current;
-        if (isAdmin == false && role == UserRole.Admin) role = UserRole.User;
-        if (isManager == false && role == UserRole.Manager) role = UserRole.User;
-        if (isManager == true && role == UserRole.User) role = UserRole.Manager;
-        if (isAdmin == true) role = UserRole.Admin;
-        return role;
+        if (isManager is { } manager) user.Role = manager ? UserRole.Manager : UserRole.User;
+        if (isAdmin is { } admin) user.IsAdmin = admin;
     }
 
     /// <summary>

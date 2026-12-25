@@ -65,18 +65,19 @@ public class AdminController(
     [HttpPut("users/{id:guid}")]
     public async Task<ActionResult<AdminUserResponse>> UpdateUser(Guid id, UpdateUserRequest request, CancellationToken ct)
     {
-
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         // Stops the last administrator from locking everyone out by mistake.
-        if (user.Id == User.GetUserId() && request.Role != authOptions.Value.EffectiveRole(user))
+        if (user.Id == User.GetUserId() && request.IsAdmin == false)
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest,
-                title: "You cannot change your own role. Ask another administrator.");
+                title: "You cannot stop being an administrator by yourself. Ask another administrator.");
         }
 
-        if (!authOptions.Value.IsConfiguredAdmin(user)) user.Role = request.Role;
+        user.Role = request.Role;
+        // One named in the configuration is an administrator whatever is asked here.
+        if (request.IsAdmin is { } admin && !authOptions.Value.IsConfiguredAdmin(user)) user.IsAdmin = admin;
         user.Department = string.IsNullOrWhiteSpace(request.Department) ? null : request.Department.Trim();
         if (request.CanManageProjects is { } projects) user.CanManageProjects = projects;
         await db.SaveChangesAsync(ct);
@@ -84,6 +85,7 @@ public class AdminController(
     }
 
     private AdminUserResponse ToResponse(User user) => new(
-        user.Id, user.Email, user.DisplayName ?? user.Email, authOptions.Value.EffectiveRole(user), user.Department,
+        user.Id, user.Email, user.DisplayName ?? user.Email, user.Role,
+        authOptions.Value.EffectiveRole(user) == UserRole.Admin, user.Department,
         user.DirectoryId is not null, authOptions.Value.IsConfiguredAdmin(user), user.KeycloakSubject is not null, user.LeftAt, user.CanManageProjects);
 }
