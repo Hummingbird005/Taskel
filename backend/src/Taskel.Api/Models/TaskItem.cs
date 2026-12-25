@@ -312,7 +312,9 @@ public enum TakeoverKind
     /// <summary>A manager gave it to someone else from <b>De realocat</b>, after its holder moved or left.</summary>
     Reassigned = 0,
     /// <summary>Its holder was replaced in the task's project.</summary>
-    ProjectReplacement = 1
+    ProjectReplacement = 1,
+    /// <summary>A manager took it from someone in their department and gave it to a colleague.</summary>
+    ByManager = 2
 }
 
 /// <summary>Who held a task before it was taken over, when, and how.</summary>

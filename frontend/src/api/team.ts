@@ -160,6 +160,15 @@ export const teamApi = {
   reschedule: (taskId: string, change: Reschedule) =>
     request<TaskItem>(`/team/tasks/${taskId}/schedule`, { method: 'PUT', body: JSON.stringify(change) }),
   /**
+   * Takes open tasks from whoever holds them and gives them to a colleague, with a message (optional). Their creators
+   * stay the same; both people are told by email.
+   */
+  reassignHeld: (taskIds: string[], assigneeId: string, note: string) =>
+    request<TaskItem[]>('/team/tasks/reassign', {
+      method: 'POST',
+      body: JSON.stringify({ taskIds, assigneeId, note: note.trim() || null }),
+    }),
+  /**
    * The tasks a person is responsible for in the department, in full, for reading: open ones and those completed in
    * the last 30 days. Also for someone who has moved to another department, for what they did in this one.
    */

@@ -374,10 +374,15 @@ substitute to the person's other tasks.
   gives one, Outlook included; the history and the email say why.
 - A warning before giving a task, and the **în concediu** mark next to the name.
 
-### PR 39 · Handover and the team
+### PR 39 · Handover and the team (done: #82)
 
 - Choosing open tasks to hand over when setting the leave; a summary on return.
 - The manager sees who is away in the team calendar and can set the leave of someone in the department.
+
+### PR 40 · Reassigning by the manager
+
+- A manager gives open tasks of someone in the department to a colleague, whether or not anyone is on leave: from the
+  opened task, or several at once from the team's tasks or the person's calendar. Both people are told by email.
 
 ## For every PR
 

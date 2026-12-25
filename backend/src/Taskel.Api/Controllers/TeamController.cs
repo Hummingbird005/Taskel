@@ -22,7 +22,8 @@ namespace Taskel.Api.Controllers;
 [Route("api/team")]
 public class TeamController(
     TaskelDbContext db, CurrentUser currentUser, AttachmentStore attachments, TaskNotifier notifier, PriorityLevels levels,
-    ProjectPeople projects, Absences absences, AbsenceEditor absenceEditor, ILogger<TeamController> logger)
+    ProjectPeople projects, Absences absences, AbsenceEditor absenceEditor,
+    ReassignNotifier reassignNotifier, ILogger<TeamController> logger)
     : ControllerBase
 {
     /// <summary>How long a completed task stays in the team's list.</summary>
@@ -30,6 +31,9 @@ public class TeamController(
 
     /// <summary>The validation error listing the ids of the tasks whose project the chosen person is not in.</summary>
     private const string OutsideProjectField = "OutsideProject";
+
+    /// <summary>The validation error listing the ids of the tasks that must stay where they are until colleagues answer.</summary>
+    private const string WaitingForAnswersField = "WaitingForAnswers";
 
     /// <summary>
     /// Every task the people of a department are responsible for: the open ones, and those completed in the last
@@ -112,6 +116,106 @@ public class TeamController(
         await notifier.TellAsync(task, responsible.Id, user.Id, TaskNotificationReason.Rescheduled, details, ct);
         return Ok(TaskResponse.From(task, TaskAccess.Viewer));
     }
+
+    /// <summary>
+    /// Takes open tasks from the people of the manager's department who hold them (an administrator: from anyone) and
+    /// gives them to a colleague, whether or not anyone is on leave. Their creators stay the same. Each task's history
+    /// records the step; whoever had them and whoever gets them are told by email. All or nothing.
+    /// </summary>
+    [HttpPost("tasks/reassign")]
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> ReassignHeld(ReassignHeldRequest request, CancellationToken ct)
+    {
+        var me = await currentUser.GetAsync(User, ct);
+        if (me is null) return Unauthorized();
+        var (user, role) = me.Value;
+        if (role == UserRole.User) return NotAManager();
+
+        var ids = request.TaskIds.Distinct().ToList();
+        var tasks = await WithDetails(db.Tasks).Where(t => ids.Contains(t.Id))
+            .OrderBy(t => t.DueDate).ThenBy(t => t.PriorityLevel).ThenBy(t => t.CreatedAt).ToListAsync(ct);
+        if (tasks.Count != ids.Count) return NotFound();
+        if (role != UserRole.Admin && tasks.Any(t => !SameDepartment(t.Department, user.Department))) return OtherDepartment();
+        // Completed, waiting in De realocat, or waiting for someone in a group to take it: nobody holds it.
+        if (tasks.Any(t => t.IsCompleted || t.ReassignFromId is not null || (t.AssigneeId is null && t.GroupId is not null)))
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Some of these tasks are no longer with anyone: reload the list.");
+
+        var assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == request.AssigneeId && u.LeftAt == null, ct);
+        if (assignee is null)
+            ModelState.AddModelError(nameof(request.AssigneeId), "The user does not exist.");
+        else if (role != UserRole.Admin && !SameDepartment(assignee.Department, user.Department))
+            ModelState.AddModelError(nameof(request.AssigneeId), "Choose someone in the tasks' department.");
+        else if (tasks.Any(t => HolderOf(t).Id == assignee.Id))
+            ModelState.AddModelError(nameof(request.AssigneeId), "Some of these tasks are already with this person.");
+        else if (tasks.Any(t => t.ParentTaskId is not null && t.UserId == assignee.Id))
+            ModelState.AddModelError(nameof(request.AssigneeId), "This person distributed some of these tasks and waits for their answers.");
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var waiting = await db.Tasks.Where(t => !t.IsCompleted && t.ParentTaskId != null && ids.Contains(t.ParentTaskId.Value))
+            .Select(t => t.ParentTaskId!.Value).Distinct().ToListAsync(ct);
+        foreach (var id in waiting) ModelState.AddModelError(WaitingForAnswersField, id.ToString());
+        await AddOutsideProjectErrorAsync(tasks, assignee!.Id, nameof(request.AssigneeId), ct);
+        // To someone on leave whose substitute is the one who has it: it would come straight back.
+        foreach (var projectId in tasks.Select(t => t.ProjectId).Distinct())
+        {
+            if (await absences.OutcomeAsync(assignee.Id, user.Id, projectId, ct) is { GoesTo: { } substitute }
+                && tasks.Any(t => t.ProjectId == projectId && HolderOf(t).Id == substitute.Id))
+            {
+                ModelState.AddModelError(nameof(request.AssigneeId), "This person is on leave, and their substitute already has some of these tasks.");
+                break;
+            }
+        }
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        var now = DateTime.UtcNow;
+        var moved = new List<(TaskItem Task, User From, User? OnLeave)>();
+        // Saved one by one, so that each finds the levels of those before it, whoever they come from; all or nothing.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var task in tasks)
+        {
+            var from = HolderOf(task);
+            task.AssigneeId = assignee.Id == task.UserId ? null : assignee.Id;
+            task.GroupId = null;
+            // The reason was the previous holder's.
+            task.WaitingReason = null;
+            task.WaitingSince = null;
+            // Whoever asked for it back has it now.
+            foreach (var forward in task.Forwards.Where(f => f.FromUserId == assignee.Id)) forward.ReturnPending = false;
+            TaskResponse.MarkTakenOver(task, from.Id, now, TakeoverKind.ByManager);
+            var text = $"De la {ProjectNotifier.NameOf(from)} la {ProjectNotifier.NameOf(assignee)}";
+            db.TaskMessages.Add(new TaskMessage
+            {
+                TaskId = task.Id, AuthorId = user.Id, Kind = TaskMessageKind.Reassigned,
+                Text = note is null ? text : $"{text}\nMesaj: {note}"
+            });
+            moved.Add((task, from, await absences.RedirectAsync(task, user.Id, ct)));
+            await levels.FitOrDropAsync(task, ct);
+            await db.SaveChangesAsync(ct);
+        }
+        RecordReassigned(AuditActions.TasksReassigned, assignee, tasks.Count, tasks[0].Department, moved.Select(m => AuditTrail.NameOf(m.From)), []);
+        await db.SaveChangesAsync(ct);
+        // Given to someone who had lost them with a move: they see them again.
+        await db.TaskRevocations.Where(r => ids.Contains(r.TaskId) && r.UserId == assignee.Id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        logger.LogInformation("{Manager} took {Count} tasks from their holders and gave them to {Assignee}", user.Id, tasks.Count, assignee.Id);
+
+        foreach (var task in tasks) await db.Entry(task).Reference(t => t.Assignee).LoadAsync(ct);
+        foreach (var part in moved.GroupBy(m => HolderOf(m.Task)))
+        {
+            var given = part.ToList();
+            if (given.Count == 1)
+                await notifier.TaskReceivedAsync(given[0].Task, user.Id, TaskNotificationReason.TakenFromColleague, note, given[0].OnLeave, ct);
+            else await reassignNotifier.GivenAsync(part.Key, user, given.Select(m => m.Task.Title).ToList(), note, given[0].OnLeave);
+        }
+        foreach (var part in moved.GroupBy(m => m.From))
+            await reassignNotifier.TakenAsync(part.Key, user, part.Select(m => (m.Task.Title, ProjectNotifier.NameOf(HolderOf(m.Task)))).ToList(),
+                note, someTheirs: part.Any(m => m.Task.UserId == part.Key.Id));
+        return Ok(tasks.Select(t => TaskResponse.From(t, TaskAccess.Viewer)));
+    }
+
+    /// <summary>Who has a task that is with someone: its assignee, or its creator. Needs its people loaded.</summary>
+    private static User HolderOf(TaskItem task) => task.Assignee ?? task.Owner!;
 
     /// <summary>
     /// The department's <b>De realocat</b> list: the open tasks people held when they moved to another department,

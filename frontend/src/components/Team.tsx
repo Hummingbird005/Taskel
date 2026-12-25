@@ -8,7 +8,9 @@ import { ApiError } from '../api/client'
 import type { TaskItem } from '../api/tasks'
 import { teamApi, type ProjectWorkload, type Team as TeamData, type TeamMember } from '../api/team'
 import { countLabel, tasksLabel } from '../lib/text'
+import { reassignError } from '../lib/reassign'
 import { rescheduleError } from '../lib/reschedule'
+import type { UserSummary } from '../api/users'
 import { AwayMark } from './Away'
 import Icon, { type IconName } from './Icon'
 import TaskDetail from './TaskDetail'
@@ -56,6 +58,8 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
   const [projectId, setProjectId] = useState<string | null>(null)
   // An administrator's list of the tasks left by people who had no department.
   const [showUnplaced, setShowUnplaced] = useState(false)
+  // Raised when a task changed hands, to count everyone's again.
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -75,7 +79,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
     return () => {
       cancelled = true
     }
-  }, [today, department, projectId, onSessionExpired])
+  }, [today, department, projectId, version, onSessionExpired])
 
   useEffect(() => {
     let cancelled = false
@@ -399,6 +403,13 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
                         today={today}
                         name={member.user.displayName}
                         memberId={member.user.id}
+                        people={team.members.map((m) => m.user)}
+                        onTaskGiven={(id) => {
+                          setMemberTasks((prev) =>
+                            prev.status === 'ready' ? { ...prev, tasks: prev.tasks.filter((t) => t.id !== id) } : prev,
+                          )
+                          setVersion((v) => v + 1)
+                        }}
                         onTaskChanged={(updated) =>
                           setMemberTasks((prev) =>
                             prev.status === 'ready'
@@ -416,7 +427,7 @@ export default function Team({ user, today, onSessionExpired, initialTab = 'load
           </DataTable>
           <p className="muted team-note">
             Fiecărei persoane i se numără task-urile de care răspunde: cele alocate ei și cele proprii, nealocate altcuiva.
-            Poți doar să le citești. Task-urile finalizate de mai mult de 30 de zile sunt în „Arhivă”, chiar dacă cine le-a
+            Deschide unul ca să-l citești, să-l muți sau să-l dai altcuiva. Task-urile finalizate de mai mult de 30 de zile sunt în „Arhivă”, chiar dacă cine le-a
             rezolvat s-a mutat între timp în alt departament.
           </p>
         </>
@@ -430,7 +441,9 @@ function MemberTaskList({
   today,
   name,
   memberId,
+  people,
   onTaskChanged,
+  onTaskGiven,
 }: {
   state: MemberTasks
   today: string
@@ -438,6 +451,10 @@ function MemberTaskList({
   memberId: string
   /** A task whose due date the manager moved, to update the list. */
   onTaskChanged: (task: TaskItem) => void
+  /** The department's people, to give a task to. */
+  people: UserSummary[]
+  /** A task the manager gave to someone else, to leave the list. */
+  onTaskGiven: (id: string) => void
 }) {
   // The task opened from the list, read only.
   const [openTask, setOpenTask] = useState<TaskItem | null>(null)
@@ -498,6 +515,19 @@ function MemberTaskList({
             } catch (err) {
               return rescheduleError(err)
             }
+          }}
+          reassign={{
+            people,
+            onSubmit: async (given, to, note) => {
+              try {
+                await teamApi.reassignHeld(given.map((t) => t.id), to.id, note)
+                setOpenTask(null)
+                onTaskGiven(openTask.id)
+                return null
+              } catch (err) {
+                return reassignError(err, given, to.displayName)
+              }
+            },
           }}
           onClose={() => setOpenTask(null)}
         />
