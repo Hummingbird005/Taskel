@@ -170,7 +170,7 @@ Set-WebConfigurationProperty -PSPath "IIS:\Sites\Taskel-http" `
 <ol class="steps">
   <li>Deschideți <code>https://taskel.firma.ro/api/health</code> în browser. Răspunsul trebuie să fie <code>{"status":"ok"}</code>. Prima cerere poate dura câteva secunde: IIS pornește API-ul, care își creează tabelele.</li>
   <li>Deschideți <code>https://taskel.firma.ro</code>. Pe ecranul de conectare, sub „Instalezi Taskel?”, apăsați <b class="ui">Creează contul de administrator</b>. Scrieți adresa pusă la <code>Auth__AdminEmails__0</code>, o parolă puternică și codul din <code>Auth__SetupCode</code>.</li>
-  <li>În meniu apare <b class="ui">Organizare</b>, cu <b class="ui">Utilizatori</b> și <b class="ui">Setări sistem</b>. De aici configurați emailul, Active Directory sau Keycloak.</li>
+  <li>În meniu apare <b class="ui">Administrare</b>. Deschideți-o (sau <code>https://taskel.firma.ro/admin</code>): de acolo dați roluri și configurați emailul, Active Directory sau Keycloak.</li>
   <li>Ștergeți din <code>web.config</code> linia <code>Auth__SetupCode</code>. IIS repornește singur API-ul când fișierul se schimbă.</li>
 </ol>
 <figure>
@@ -198,7 +198,7 @@ Set-WebConfigurationProperty -PSPath "IIS:\Sites\Taskel-http" `
 
 <h3>Actualizarea</h3>
 <ol class="steps">
-  <li>Faceți o copie de siguranță: <b class="ui">Setări sistem → Copii de siguranță → Fă o copie acum</b>, apoi așteptați să apară în listă.</li>
+  <li>Faceți o copie de siguranță: <b class="ui">Administrare → Setări sistem → Copii de siguranță → Fă o copie acum</b>, apoi așteptați să apară în listă.</li>
   <li>Aduceți codul nou (o clonă nouă, pregătită ca în capitolul 2) și compilați ca la pasul 4, într-un folder temporar:
 <pre><code>dotnet publish src\Taskel.Api -c Release --no-restore -o C:\TaskelNou\api</code></pre></li>
   <li>Opriți aplicația, înlocuiți fișierele și porniți-o din nou:
@@ -208,6 +208,7 @@ robocopy C:\src\Taskel\frontend\dist C:\Taskel\www /MIR /XF web.config
 Start-WebAppPool Taskel</code></pre></li>
 </ol>
 <p><code>/XF web.config</code> păstrează configurația site-ului. Structura bazei de date se actualizează singură la pornire.</p>
+<div class="note"><strong>Dacă aveai Taskel înainte ca Administrarea să fie o pagină separată</strong>Administratorii văd acum în Taskel doar ce le permite rolul de Utilizator sau Manager. Cei care erau administratori devin Utilizatori cu bifa Administrator. Din <b class="ui">Administrare → Utilizatori</b>, dați rolul Manager celor care conduc și un departament și bifa Proiecte celor care creează proiecte fără să fie manageri.</div>
 <div class="note"><strong>Dacă ați instalat Taskel înainte de 25 decembrie 2026</strong>Crearea liberă de conturi locale este acum oprită dacă nu o porniți cu <code>Auth__AllowLocalRegistration</code> = <code>true</code>; conturile existente nu sunt afectate. Copiați din noul <code>offline/windows/web.config</code> cele trei secțiuni <code>httpProtocol</code> (cea generală, cea pentru <code>api</code> și cea pentru <code>outlook.html</code>).</div>
 
 <h3>Copiile de siguranță</h3>
@@ -217,7 +218,7 @@ icacls D:\Backup\Taskel /inheritance:r /grant "Administrators:(OI)(CI)F" "SYSTEM
 <p>În <code>C:\Taskel\www\web.config</code>, lângă celelalte variabile, adăugați rândul de mai jos (în modelul nou există, ca un comentariu), apoi reporniți grupul de aplicații cu <code>Restart-WebAppPool Taskel</code>:</p>
 <pre><code>&lt;environmentVariable name="Backup__Path" value="D:\Backup\Taskel" /&gt;</code></pre>
 <ul>
-  <li>Prima copie se face la câteva minute după pornire. Verificați-o în <b class="ui">Setări sistem → Copii de siguranță</b>, unde alegeți și ora și câte copii se păstrează.</li>
+  <li>Prima copie se face la câteva minute după pornire. Verificați-o în <b class="ui">Administrare → Setări sistem → Copii de siguranță</b>, unde alegeți și ora și câte copii se păstrează.</li>
   <li>Se folosesc <code>pg_dump.exe</code> și <code>pg_restore.exe</code> din <code>C:\Program Files\PostgreSQL</code>, cel puțin la versiunea serverului PostgreSQL. Dacă sunt în alt loc, setați <code>Backup__PostgresBin</code>.</li>
   <li>Pentru un folder din rețea (<code>\\server\backup\taskel</code>), dați drepturi contului de calculator al serverului (<code>DOMENIU\SERVER$</code>): cu el se conectează grupul de aplicații în rețea.</li>
   <li><code>web.config</code> <b>nu</b> intră în aceste copii; salvați-l separat, la fel și folderul din <code>DataProtection__KeysPath</code>, dacă îl folosiți.</li>
@@ -300,7 +301,7 @@ cd C:\src\Taskel\frontend; npm run lint; npm run build</code></pre>
   <tr><th style="width:6%">✓</th><th>Verificare</th></tr>
   <tr><td>☐</td><td><code>https://taskel.firma.ro/api/health</code> răspunde <code>{"status":"ok"}</code>.</td></tr>
   <tr><td>☐</td><td>Interfața se deschide prin HTTPS; adresa <code>http://</code> redirecționează (dacă ați configurat-o).</td></tr>
-  <tr><td>☐</td><td>Contul din <code>Auth__AdminEmails__0</code> vede <b class="ui">Setări sistem</b>.</td></tr>
+  <tr><td>☐</td><td>Contul din <code>Auth__AdminEmails__0</code> vede <b class="ui">Administrare</b>.</td></tr>
   <tr><td>☐</td><td>Un fișier atașat de mărime apropiată de limită se încarcă și se descarcă.</td></tr>
   <tr><td>☐</td><td><code>web.config</code> este citibil doar de administratori, SYSTEM și grupul de aplicații.</td></tr>
   <tr><td>☐</td><td>Înregistrarea liberă este oprită, iar linia <code>Auth__SetupCode</code> este ștearsă.</td></tr>

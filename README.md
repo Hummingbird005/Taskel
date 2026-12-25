@@ -15,9 +15,9 @@ The interface is in Romanian; code, API and documentation are in English.
 | **New task**, in a dialog opened from **Task nou**: title, message, dates, priority and level, tags, project and milestone, who it is for, files<br>![New task dialog with an interval, priority Ridicată and level 1, the project Lansare ofertă 2027 and its milestone Materiale, an assignee from the project with a workload warning, and an attached file](docs/screenshots/new-task.png) | **Delegated tasks**: what you assigned to others<br>![Delegate view listing tasks assigned to other people](docs/screenshots/delegated.png) |
 | **Tasks for a group**: every member sees them until one takes them<br>![De preluat view with two group tasks and a Preia button on each](docs/screenshots/claimable.png) | **Choosing who a task is for**, by searching names, emails and groups<br>![The assignee field with two people matching the letters typed](docs/screenshots/assign-search.png) |
 | **Forwarding** a received task to someone else, with a message<br>![Forward form in the task dialog: the recipient, a message, the Revine la mine checkbox and a workload warning](docs/screenshots/forward.png) | **Forwarded tasks** stay readable, with the path they took<br>![Direcționate view showing a completed task, who has it now and its path](docs/screenshots/forwarded.png) |
-| **Groups**, managed by administrators and managers<br>![Groups screen listing Active Directory groups and a form for a new group with members](docs/screenshots/groups.png) | **Sign in** with Keycloak, a domain or a local account<br>![Sign-in screen with a Keycloak button above the tabs for domain account and local account](docs/screenshots/signin.png) |
-| **System settings**, for administrators: mail server, Active Directory and Keycloak, each with a test<br>![The mail server panel with its fields, the status line and the result of a test message](docs/screenshots/settings-email.png) | **Active Directory test**: what Taskel reads for an account, before saving<br>![The Active Directory panel with a successful test sign-in showing the name, department and groups](docs/screenshots/settings-directory.png) |
-| **Roles and departments**, for administrators<br>![Users screen with a role and a department for each account](docs/screenshots/users.png) | **Reminder on opening the app**, when tasks are overdue or due today<br>![Reminder dialog listing overdue and due-today tasks](docs/screenshots/reminder.png) |
+| **Groups**, for managers<br>![Groups screen listing Active Directory groups and a form for a new group with members](docs/screenshots/groups.png) | **Sign in** with Keycloak, a domain or a local account<br>![Sign-in screen with a Keycloak button above the tabs for domain account and local account](docs/screenshots/signin.png) |
+| **System settings**, in the administration: mail server, Active Directory and Keycloak, each with a test<br>![The mail server panel with its fields, the status line and the result of a test message](docs/screenshots/settings-email.png) | **Active Directory test**: what Taskel reads for an account, before saving<br>![The Active Directory panel with a successful test sign-in showing the name, department and groups](docs/screenshots/settings-directory.png) |
+| **Administration**, a page of its own: roles, rights and departments<br>![Administrare with its own menu, open at Utilizatori: a role, the Administrator and Proiecte boxes and a department for each account](docs/screenshots/users.png) | **Reminder on opening the app**, when tasks are overdue or due today<br>![Reminder dialog listing overdue and due-today tasks](docs/screenshots/reminder.png) |
 | **Task list**: titles grouped by due date, with a state mark and the key facts; a row opens the task<br>![Task list grouped under Overdue, Today, Tomorrow, Later and No due date, one task on hold with a clock](docs/screenshots/tasks.png) | **Replying** to a task from an email, at the end of its thread: send and complete, or only send<br>![Reply box addressed to a colleague, with a file attached and the send button with its arrow](docs/screenshots/reply.png) |
 | **Customizable dashboard**: add, remove and reorder widgets<br>![Dashboard in customize mode with move and remove controls](docs/screenshots/customize.png) | **Întunecată**, the plain dark theme<br>![Dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
 | **Mobile**<br><img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on a phone" width="48%"> <img src="docs/screenshots/mobile-tasks.png" alt="Task list on a phone" width="48%"> | **Email notifications** when a task reaches you, with a switch for each user<br>![Integrări screen with the email notification checkbox](docs/screenshots/notifications.png) |
@@ -854,6 +854,19 @@ groups, projects, tasks to reassign, settings and the audit log. In Taskel they 
 one who is an ordinary user has no **Echipă**, and does not see other people's tasks or projects. The server enforces
 it: everything an administrator can do in addition is under `/api/admin`.
 
+| Page | What it is for |
+|---|---|
+| **Stare** | Whether emails leave, the last backup, the free disk space, and what needs attention |
+| **Utilizatori** | Roles, the **Administrator** and **Proiecte** boxes, departments, people who left |
+| **Grupuri** | Every application group, with people from any department |
+| **Proiecte** | Every project, without its tasks; giving it another lead |
+| **De realocat** | The waiting tasks of every department, to give to anyone |
+| **Setări sistem**, **Jurnal** | See [System settings](#system-settings-administrators) and [Audit log](#audit-log) |
+
+![Administrare, Proiecte: every project with its period, people and lead, one of them without a lead](docs/screenshots/admin-projects.png)
+
+![Administrare, De realocat: the tasks of someone who left, two of them chosen, and the bar to give them to a colleague](docs/screenshots/admin-reassign.png)
+
 **Team workload** (`GET /api/team`) lists each person in the department with their open tasks, overdue tasks,
 tasks due today and in the next 7 days, open high-priority tasks, and tasks completed in the last 7 and 30 days,
 plus department totals. A person is counted for the tasks they are responsible for: those assigned to them, and
@@ -968,7 +981,7 @@ Where roles and departments come from:
 
 ## System settings (administrators)
 
-Administrators set up the integrations in the interface, under **Organizare → Setări sistem**, without editing
+Administrators set up the integrations in the interface, under **Administrare → Setări sistem**, without editing
 configuration files or restarting the server:
 
 | Panel | What it sets | Test button |
@@ -1025,7 +1038,7 @@ Taskel records who did what, when and from which address, in the table `audit_lo
 - Behind a reverse proxy, the address is right only with forwarded headers configured (the Linux installation guide
   does it); IIS passes it by itself.
 
-Administrators read it under **Organizare → Jurnal**:
+Administrators read it under **Administrare → Jurnal**:
 
 ![Jurnal: filters by person, action, result, period and text above the list of entries, with the values before and after](docs/screenshots/audit-log.png)
 
@@ -1403,7 +1416,7 @@ Things to know:
 - Administrators see them under **Setări sistem → Server de email**: how many wait, the last error, and the ones given
   up with the recipient, the date and the mail server's reason, never the subject or the text. **Reîncearcă** gives an
   email another 24 hours; **Renunță** deletes it.
-- A banner on every page warns administrators when notifications have not left for over an hour, or were given up
+- Taskel's menu shows administrators a red number next to **Administrare**, and **Stare** says why, when notifications have not left for over an hour, or were given up
   because the mail server did not work. An address refused by a working server is only in the list.
 - The reply to the customer of an email task does not wait: if it cannot be sent, the task is not completed and the
   person sees why.
@@ -1449,11 +1462,11 @@ server's configuration names a folder:
   acum**. No copy is deleted in its first two days.
 - If the server was off at that time, the copy is made a few minutes after it starts. A failed one is tried again after an hour.
 - **Administrators are warned**, by email when a copy fails (one email a day while they keep failing), and with a
-  message on every page when the last good copy is more than two days old. The emails follow the
+  red number next to **Administrare** and a message under **Stare** when the last good copy is more than two days old. The emails follow the
   [notification settings](#email-notifications-for-received-tasks); when the database itself is down none can be sent,
   so watch `/api/health` too.
 - **Disk space** is checked every hour, where the copies are and where the uploaded files are. With less than a tenth
-  left and less than 20 GB, administrators see it on every page and get an email, once a week.
+  left and less than 20 GB, administrators see it in the same places and get an email, once a week.
 
 Each copy is a folder, `taskel-2026-12-25_02-00-04`, which gets its name only when it is whole (until then it ends in
 `.partial`):
@@ -1486,7 +1499,7 @@ Not included: the server's configuration (`taskel.env` or `web.config`) and the 
 
 ![Setări sistem: the daily time, how many copies are kept, the free disk space, and the copies made](docs/screenshots/settings-backups.png)
 
-![The messages administrators see: the last good copy is old, and a disk is almost full](docs/screenshots/backup-warnings.png)
+![Administrare, Stare: the last good copy is old, and a disk is almost full](docs/screenshots/backup-warnings.png)
 
 ## Tests
 

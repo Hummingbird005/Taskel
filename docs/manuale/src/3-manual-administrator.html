@@ -2,7 +2,7 @@
   <div class="brand"><span class="mark">✓</span>Taskel</div>
   <div class="kind">Manual · rolul Administrator</div>
   <h1>Manualul administratorului</h1>
-  <p class="lead">Conturi, roluri și departamente, grupuri, serverul de email, Active Directory, Keycloak și celelalte setări ale aplicației.</p>
+  <p class="lead">Conturi, roluri și departamente, grupuri, proiecte, task-uri de realocat, serverul de email, Active Directory, Keycloak și celelalte setări ale aplicației.</p>
   <div class="meta"><span>Taskel · documentație pentru administratori</span><span>Ediția noiembrie 2026</span></div>
 </section>
 
@@ -11,38 +11,55 @@
   <ol></ol>
 </section>
 
-<h2>Rolul de administrator</h2>
+<h2>Administrarea și Taskel</h2>
 <p class="lead-in">Administratorul stabilește cine ce rol are, din ce departament face parte fiecare și cum se leagă Taskel de serviciile firmei: email, Active Directory, Keycloak.</p>
-<p>Manualul descrie ce are în plus rolul <b>Administrator</b>. Lucrul cu task-urile este în <b>Manualul utilizatorului</b>, iar ecranele Echipă și Grupuri în <b>Manualul managerului</b>; ambele se aplică și administratorilor. Instalarea serverului este descrisă separat, în <b>Ghidul de instalare</b>.</p>
-<h3>Ce poți face ca administrator</h3>
+<p>Toate acestea se fac în <b>Administrare</b>, o pagină separată de restul aplicației. Lucrul cu task-urile este în <b>Manualul utilizatorului</b>, iar ecranele managerilor în <b>Manualul managerului</b>. Instalarea serverului este descrisă în <b>Ghidul de instalare</b>.</p>
+<h3>Cum ajungi în Administrare</h3>
+<p>În meniul din Taskel, la <b class="ui">Contul meu</b>, apasă <b class="ui">Administrare</b>, sau deschide direct adresa aplicației urmată de <code>/admin</code>, de exemplu <code>https://taskel.firma.ro/admin</code>. Te întorci cu <b class="ui">Înapoi la Taskel</b>. Folosești același cont; nu te conectezi a doua oară. Cine nu este administrator nu vede linkul și nu poate deschide pagina.</p>
+<figure>
+  <img src="../../screenshots/admin-status.png" alt="Pagina Stare din Administrare">
+  <figcaption><b>Administrare</b> are meniul ei. Se deschide cu pagina <b>Stare</b>.</figcaption>
+</figure>
 <table>
-  <tr><th style="width:30%">Unde</th><th>Ce poți face</th></tr>
-  <tr><td><b class="ui">Utilizatori</b></td><td>Setezi rolul și departamentul fiecărui cont.</td></tr>
-  <tr><td><b class="ui">Echipă</b></td><td>Vezi încărcarea și calendarul <b>oricărui</b> departament, ales dintr-o listă.</td></tr>
-  <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din orice departament și modifici orice grup de aplicație.</td></tr>
-  <tr><td><b class="ui">Proiecte</b></td><td>Vezi și modifici toate proiectele; dai rolul <b>Proiecte</b> celor care trebuie să creeze proiecte fără să fie manageri.</td></tr>
-  <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak, limita fișierelor atașate și cât se păstrează jurnalul.</td></tr>
+  <tr><th style="width:26%">Pagina</th><th>Ce poți face</th></tr>
+  <tr><td><b class="ui">Stare</b></td><td>Vezi dacă pleacă emailurile, când s-a făcut ultima copie de siguranță, cât spațiu mai este pe discuri și ce trebuie verificat.</td></tr>
+  <tr><td><b class="ui">Utilizatori</b></td><td>Setezi rolul, drepturile și departamentul fiecărui cont și îi marchezi pe cei plecați.</td></tr>
+  <tr><td><b class="ui">Grupuri</b></td><td>Creezi grupuri cu oameni din orice departament și modifici orice grup creat în Taskel.</td></tr>
+  <tr><td><b class="ui">Proiecte</b></td><td>Vezi toate proiectele și le schimbi responsabilul.</td></tr>
+  <tr><td><b class="ui">De realocat</b></td><td>Dai altcuiva task-urile rămase de la cei mutați sau plecați, din orice departament.</td></tr>
+  <tr><td><b class="ui">Setări sistem</b></td><td>Configurezi serverul de email, Active Directory, Keycloak, limita fișierelor atașate, tokenurile, copiile de siguranță și cât se păstrează jurnalul.</td></tr>
   <tr><td><b class="ui">Jurnal</b></td><td>Vezi cine s-a conectat, ce s-a schimbat și ce fișiere s-au descărcat.</td></tr>
 </table>
-<h3>Ce nu poate face nici administratorul</h3>
-<ul>
-  <li><b>Nu citește și nu modifică orice task.</b> Vede task-urile unui departament prin ecranul Echipă și pe cele ale oricărui proiect, doar pentru citire.</li>
-  <li><b>Nu își poate schimba propriul rol</b>, ca să nu rămână aplicația fără administrator din greșeală.</li>
-</ul>
-<div class="warn"><strong>Limitări actuale ale aplicației</strong>Din interfață <b>nu</b> se pot deocamdată: șterge conturi, reseta parola unui cont local, crea conturi pentru alții. Conturile apar când omul se înregistrează, se conectează prima dată cu contul de domeniu ori Keycloak, sau prin importul din Keycloak. Pentru a opri accesul cuiva, marchează-l <b>plecat</b> pe ecranul Utilizatori; la conturile de domeniu, sincronizarea periodică face asta singură când contul e dezactivat în Active Directory.</div>
-<h3>Cele trei roluri</h3>
+<h3>Ce vezi în Taskel ca administrator</h3>
+<p>Dreptul de administrator este separat de rol. În Taskel vezi și faci exact ce îți permite rolul tău, ca orice coleg:</p>
 <table>
-  <tr><th style="width:22%">Rol</th><th>Are în plus față de rolul dinainte</th></tr>
-  <tr><td>Utilizator</td><td>Lucrează cu task-urile proprii și cu cele primite.</td></tr>
-  <tr><td>Manager</td><td>Vede echipa din departamentul lui; creează grupuri cu oameni din departament.</td></tr>
-  <tr><td>Administrator</td><td>Vede orice departament; gestionează utilizatorii, toate grupurile de aplicație și setările sistemului.</td></tr>
+  <tr><th style="width:30%">Rolul tău</th><th>În Taskel</th></tr>
+  <tr><td>Utilizator</td><td>Lucrezi cu task-urile tale, cu cele primite și cu cele din proiectele tale. Nu ai Echipă, Task-urile echipei și Grupuri.</td></tr>
+  <tr><td>Manager</td><td>Ai în plus ecranele managerului, pentru departamentul <b>tău</b>.</td></tr>
+</table>
+<p>Dacă ai nevoie de Echipă, alege-ți rolul Manager și completează-ți departamentul în <b class="ui">Utilizatori</b>.</p>
+<h3>Ce nu poate face administratorul</h3>
+<ul>
+  <li><b>Nu citește task-urile altora</b>, cu excepția celor care așteaptă în <b class="ui">De realocat</b>, cât timp așteaptă.</li>
+  <li><b>Nu ia task-uri</b> de la cei care lucrează la ele și <b>nu setează concediul</b> altora. Asta face managerul departamentului.</li>
+  <li><b>Nu modifică, nu închide și nu șterge proiectele altora.</b> Le poate da un alt responsabil.</li>
+  <li><b>Nu își poate retrage singur dreptul de administrator</b>, ca să nu rămână aplicația fără administrator din greșeală.</li>
+</ul>
+<div class="warn"><strong>Limitări actuale ale aplicației</strong>Din interfață <b>nu</b> se pot deocamdată: șterge conturi, reseta parola unui cont local, crea conturi pentru alții. Conturile apar când omul se înregistrează, se conectează prima dată cu contul de domeniu ori Keycloak, sau prin importul din Keycloak. Pentru a opri accesul cuiva, marchează-l <b>plecat</b> pe pagina Utilizatori; la conturile de domeniu, sincronizarea periodică face asta singură când contul e dezactivat în Active Directory.</div>
+<h3>Rolurile și drepturile unui cont</h3>
+<table>
+  <tr><th style="width:26%">Pe rândul contului</th><th>Ce înseamnă</th></tr>
+  <tr><td>Rolul <b>Utilizator</b></td><td>Lucrează cu task-urile proprii și cu cele primite.</td></tr>
+  <tr><td>Rolul <b>Manager</b></td><td>În plus, vede echipa din departamentul lui, creează grupuri cu oameni din departament și creează proiecte.</td></tr>
+  <tr><td>Bifa <b class="ui">Administrator</b></td><td>Are pagina Administrare, oricare i-ar fi rolul.</td></tr>
+  <tr><td>Bifa <b class="ui">Proiecte</b></td><td>Poate crea proiecte fără să fie manager.</td></tr>
 </table>
 
 <h2>Utilizatori: roluri și departamente</h2>
-<p>Deschide <b class="ui">Organizare → Utilizatori</b>. Tabelul listează toate conturile.</p>
+<p>Deschide <b class="ui">Administrare → Utilizatori</b>. Tabelul listează toate conturile.</p>
 <figure>
-  <img src="../../screenshots/users.png" alt="Ecranul Utilizatori">
-  <figcaption>Ecranul <b>Utilizatori</b>: tipul contului, rolul și departamentul fiecărei persoane.</figcaption>
+  <img src="../../screenshots/users.png" alt="Pagina Utilizatori">
+  <figcaption>Pagina <b>Utilizatori</b>: tipul contului, rolul, drepturile și departamentul fiecărei persoane.</figcaption>
 </figure>
 <h3>Coloana Cont</h3>
 <table>
@@ -53,29 +70,30 @@
 </table>
 <p>Un cont are un singur tip. Un cont local devine cont de domeniu sau Keycloak atunci când persoana cu aceeași adresă de email se conectează prima dată pe acea cale: își păstrează task-urile, iar parola locală, sesiunile deschise și token-urile API de dinainte nu mai funcționează. Token-ul pentru Outlook trebuie creat din nou.</p>
 <h3>Schimbarea rolului</h3>
-<p>Alege rolul din lista din dreptul persoanei. Se salvează imediat și se aplică de la următoarea acțiune a persoanei, fără reconectare.</p>
-<p>Lista este blocată în două situații:</p>
+<p>Alege rolul, <b>Utilizator</b> sau <b>Manager</b>, din lista din dreptul persoanei. Se salvează imediat și se aplică de la următoarea acțiune a persoanei, fără reconectare. Îți poți schimba și propriul rol.</p>
+<h3>Bifa Administrator</h3>
+<p>Sub rol, bifa <b class="ui">Administrator</b> dă acces la Administrare. Rolul rămâne cel de dinainte: un manager cu bifa este și manager, și administrator. Bifa este blocată în două situații:</p>
 <ul>
-  <li>pe <b>rândul tău</b> (nu îți poți schimba propriul rol; o poate face alt administrator);</li>
+  <li>pe <b>rândul tău</b> (o poate scoate alt administrator);</li>
   <li>la conturile numite administrator <b>în configurația serverului</b> (<code>Auth:AdminEmails</code>); acestea sunt întotdeauna administratori.</li>
 </ul>
-<h3>Rolul Proiecte</h3>
-<p>Sub rol, bifa <b class="ui">Proiecte</b> dă unei persoane dreptul să creeze proiecte, fără să-i schimbe rolul: un utilizator cu bifa rămâne utilizator, dar poate crea proiecte și le conduce pe ale lui. Managerii și administratorii au dreptul oricum, de aceea la ei bifa e pusă și blocată. Ca administrator vezi și poți modifica toate proiectele.</p>
+<h3>Bifa Proiecte</h3>
+<p>Bifa <b class="ui">Proiecte</b> dă unei persoane dreptul să creeze proiecte, fără să-i schimbe rolul. Managerii au dreptul oricum, de aceea la ei bifa e pusă și blocată. Un administrator care nu e manager are nevoie de bifă ca să creeze proiecte; și-o poate pune singur.</p>
 <h3>Schimbarea departamentului</h3>
 <p>Scrie departamentul în câmpul din dreptul persoanei și ieși din câmp (sau apasă Enter). Câmpul sugerează departamentele deja folosite; alege din listă ca să nu apară variante diferite ale aceluiași nume.</p>
-<p>Schimbarea departamentului unei persoane care avea deja unul este o <b>mutare</b>, iar Taskel te întreabă înainte. La mutare, persoana nu mai vede task-urile pe care le avea (nici pe cele finalizate) și iese din grupurile făcute în Taskel. Task-urile ei deschise ajung la managerul vechiului departament, în <b class="ui">Echipă → De realocat</b>, împreună cu cele create de ea și lucrate de alții, care au nevoie de un nou creator; managerul primește un email; dacă departamentul nu are manager, emailul vine la administratori, care le pot realoca oricui. Ce a rezolvat rămâne în arhiva vechiului departament. Primul departament dat cuiva, sau același nume scris cu alte majuscule, nu este o mutare.</p>
+<p>Schimbarea departamentului unei persoane care avea deja unul este o <b>mutare</b>, iar Taskel te întreabă înainte. La mutare, persoana nu mai vede task-urile pe care le avea (nici pe cele finalizate) și iese din grupurile făcute în Taskel. Task-urile ei deschise ajung la managerul vechiului departament, în <b class="ui">Echipă → De realocat</b>, împreună cu cele create de ea și lucrate de alții, care au nevoie de un nou creator; managerul primește un email; dacă departamentul nu are manager, emailul vine la administratori. Le poți da și tu oricui, din <b class="ui">Administrare → De realocat</b>. Ce a rezolvat rămâne în arhiva vechiului departament. Primul departament dat cuiva, sau același nume scris cu alte majuscule, nu este o mutare.</p>
 <div class="warn"><strong>Scrie departamentul la fel peste tot</strong>Echipa unui manager este formată din conturile cu același departament. Majusculele nu contează, dar diacriticele și spațiile da: „Vânzări” și „Vanzari” sunt două departamente.</div>
 <h3>Când cineva pleacă din organizație</h3>
 <p>În coloana <b class="ui">Stare</b>, apasă <b class="ui">Marchează plecat</b> și confirmă. De acum:</p>
 <ul>
   <li>persoana nu se mai poate conecta în niciun fel (parolă, Active Directory, Keycloak); dacă era conectată, sesiunea se închide la următorul ei clic, iar tokenurile ei API (macro-ul Outlook) se revocă;</li>
   <li>nu mai apare când cineva alege oameni (alocare, grupuri, echipă); în task-urile vechi numele ei apare cu „(plecat)”;</li>
-  <li>nu mai vede nimic din ce avea și iese din toate grupurile și proiectele (un proiect pe care îl conducea rămâne fără responsabil până alegi altul); task-urile ei deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email;</li>
-  <li>dacă nu avea departament, task-urile vin la administratori: în <b class="ui">Echipă</b> apare o bandă „… așteaptă să le dai cuiva”, cu <b class="ui">Vezi lista</b>; le poți da oricui, căutând persoana.</li>
+  <li>nu mai vede nimic din ce avea și iese din toate grupurile și proiectele (un proiect pe care îl conducea rămâne fără responsabil până alegi altul în <b class="ui">Proiecte</b>); task-urile ei deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>, iar managerul primește un email;</li>
+  <li>dacă nu avea departament, task-urile ei le pot da mai departe doar administratorii, din <b class="ui">De realocat</b>.</li>
 </ul>
 <p>Rândul ei rămâne în tabel, estompat, cu data plecării. <b class="ui">Reactivează</b> o aduce înapoi: se poate conecta din nou, de la zero; ce avea înainte rămâne unde a ajuns. Nu poți marca drept plecat propriul cont și nici un administrator numit în configurația serverului.</p>
 <h3>Când rolul sau departamentul vin din altă parte</h3>
-<p>Pentru conturile de domeniu și Keycloak, dacă în Setări sistem ai configurat un grup sau un rol pentru manageri ori administratori, acesta se aplică <b>la fiecare conectare</b>, în ambele sensuri: dă rolul celor care îl au și îl ia celor care nu îl mai au. Tot la conectare se preia departamentul, dacă persoana are unul în director. Ce setezi manual aici poate fi deci suprascris la următoarea conectare.</p>
+<p>Pentru conturile de domeniu și Keycloak, dacă în Setări sistem ai configurat un grup sau un rol pentru manageri ori administratori, acesta se aplică <b>la fiecare conectare</b>, în ambele sensuri: dă rolul sau dreptul celor care sunt în el și îl ia celorlalți. Cele două sunt separate: cineva poate fi în ambele. Tot la conectare se preia departamentul, dacă persoana are unul în director. Ce setezi manual aici poate fi deci suprascris la următoarea conectare.</p>
 <table>
   <tr><th style="width:44%">Situație</th><th>Unde schimbi</th></tr>
   <tr><td>Cont local</td><td>În Taskel, în acest ecran.</td></tr>
@@ -84,23 +102,55 @@
   <tr><td>Cont Keycloak, cu „Rolul managerilor/administratorilor” configurat</td><td>În Keycloak (rolurile utilizatorului).</td></tr>
 </table>
 
-<h2>Echipă și grupuri, ca administrator</h2>
-<h3>Echipă</h3>
-<p>Ecranul <b class="ui">Echipă</b> are în plus lista <b class="ui">Departament</b>, din care alegi orice departament existent. Restul funcționează ca la manager: filele Încărcare, Task-urile echipei, Calendar, Arhivă, De realocat și Proiecte și task-urile fiecărei persoane, doar pentru citire. La fila Proiecte vezi fiecare proiect întreg, nu doar partea departamentului ales.</p>
+<h2>Grupurile</h2>
+<p>Deschide <b class="ui">Administrare → Grupuri</b>. Pagina arată toate grupurile cărora li se pot da task-uri. Un grup se creează și se modifică la fel ca în Taskel (vezi <b>Manualul managerului</b>), cu deosebirea că aici nu ești limitat la un departament.</p>
 <figure>
-  <img src="../../screenshots/team.png" alt="Ecranul Echipă">
-  <figcaption>Ecranul <b>Echipă</b>. Administratorul poate alege departamentul afișat.</figcaption>
+  <img src="../../screenshots/admin-groups.png" alt="Pagina Grupuri din Administrare">
+  <figcaption>Pagina <b>Grupuri</b>, cu membri din mai multe departamente.</figcaption>
 </figure>
-<h3>Grupuri</h3>
 <ul>
   <li>Poți adăuga într-un grup persoane din <b>orice</b> departament.</li>
-  <li>Poți modifica și șterge <b>orice</b> grup de aplicație, inclusiv pe cele create de manageri.</li>
+  <li>Poți modifica și șterge <b>orice</b> grup creat în Taskel, inclusiv pe cele ale managerilor.</li>
   <li>Grupurile din Active Directory și Keycloak sunt doar afișate; componența lor se schimbă la sursă.</li>
 </ul>
 <p>Dacă ai pornit aducerea grupurilor din domeniu fără un filtru, lista se poate umple cu grupuri care nu au legătură cu task-urile. Restrânge-o din <b class="ui">Setări sistem → Active Directory → Doar grupurile din</b>.</p>
 
+<h2>Proiectele</h2>
+<p><b class="ui">Administrare → Proiecte</b> arată toate proiectele: perioada, starea, câți oameni și câte grupuri au și cine răspunde de ele. Task-urile lor nu se văd aici.</p>
+<figure>
+  <img src="../../screenshots/admin-projects.png" alt="Pagina Proiecte din Administrare">
+  <figcaption>Pagina <b>Proiecte</b>. Un proiect al cărui responsabil a plecat este marcat <b>Fără responsabil</b>.</figcaption>
+</figure>
+<h3>Alt responsabil pentru un proiect</h3>
+<ol class="steps">
+  <li>În dreptul proiectului, apasă <b class="ui">Schimbă</b> (sau <b class="ui">Alege</b>, dacă nu are responsabil).</li>
+  <li>Caută persoana după nume sau email și alege-o.</li>
+  <li>Apasă <b class="ui">Salvează</b>.</li>
+</ol>
+<p>Noul responsabil poate modifica proiectul imediat și, dacă nu făcea parte din el, primește un email. Cel vechi rămâne membru, cu task-urile lui; dacă a plecat din organizație, nu mai face parte din proiect. Oamenii, etapele și perioada le schimbă responsabilul, din Taskel.</p>
+
+<h2>Task-urile de realocat</h2>
+<p>Când cineva se mută în alt departament, pleacă din organizație sau iese dintr-un proiect, task-urile lui deschise așteaptă să fie date altcuiva. Managerul departamentului le vede în Taskel, la <b class="ui">Echipă → De realocat</b>. Tu le vezi pe ale tuturor departamentelor în <b class="ui">Administrare → De realocat</b>.</p>
+<figure>
+  <img src="../../screenshots/admin-reassign.png" alt="Pagina De realocat din Administrare">
+  <figcaption>Pagina <b>De realocat</b>: departamentul se alege din dreapta sus.</figcaption>
+</figure>
+<p>Lista <b class="ui">Departament</b> cuprinde doar departamentele în care așteaptă ceva. Sub nume scrie dacă se ocupă și un manager. Sunt două cazuri în care doar tu poți da task-urile mai departe:</p>
+<ul>
+  <li>departamentul <b>nu are manager</b>;</li>
+  <li>persoana <b>nu avea departament</b>: task-urile ei sunt la <b>Fără departament</b>.</li>
+</ul>
+<p>În aceste cazuri administratorii primesc un email „De realocat”, cu un buton care deschide pagina.</p>
+<h3>Cum dai task-urile altcuiva</h3>
+<ol class="steps">
+  <li>Alege departamentul și bifează unul sau mai multe task-uri (<b class="ui">Selectează toate</b> le bifează pe toate ale unei persoane). Apasă pe un task ca să îi citești mesajul și fișierele.</li>
+  <li>La <b class="ui">Dă-le lui</b>, caută persoana. Poate fi din <b>orice</b> departament. Dacă task-ul face parte dintr-un proiect, trebuie să fie în proiect.</li>
+  <li>Scrie, dacă e cazul, un mesaj și apasă <b class="ui">Realocă</b>.</li>
+</ol>
+<p>Task-urile preluate dintr-un grup se pot pune și înapoi în grup. La <b class="ui">Au nevoie de un nou creator</b> sunt task-urile pe care persoana le dăduse altora: ei lucrează mai departe, iar cel ales primește răspunsul la finalizare. Fiecare realocare apare în istoricul task-ului și în jurnal. După ce ai dat un task, nu îl mai vezi.</p>
+
 <h2>Setări sistem: cum funcționează</h2>
-<p>Deschide <b class="ui">Organizare → Setări sistem</b>. Pagina are șase panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b>, <b>Fișiere atașate</b>, <b>Token-uri API</b> și <b>Jurnal de audit</b>.</p>
+<p>Deschide <b class="ui">Administrare → Setări sistem</b>. Pagina are șapte panouri: <b>Server de email (SMTP)</b>, <b>Active Directory (LDAP)</b>, <b>Keycloak (autentificare unică)</b>, <b>Fișiere atașate</b>, <b>Token-uri API</b>, <b>Copii de siguranță</b> și <b>Jurnal de audit</b>.</p>
 <h3>Reguli comune tuturor panourilor</h3>
 <ul>
   <li><b>Valorile de pornire</b> vin din configurația serverului (fișiere sau variabile de mediu, puse la instalare). Linia de stare de sub titlu spune de unde vin setările în vigoare: „Din configurația serverului” sau „Salvate în aplicație de …”.</li>
@@ -155,7 +205,7 @@
   <li><b class="ui">Reîncearcă</b> trimite din nou notificarea și, dacă nu reușește, o mai încearcă 24 de ore. <b class="ui">Reîncearcă toate</b> le include și pe cele care așteaptă.</li>
   <li><b class="ui">Renunță</b> șterge notificarea; destinatarul nu o mai primește. Cele eșuate se șterg oricum după 7 zile.</li>
 </ul>
-<p>Când notificările nu pleacă de peste o oră, administratorii văd un avertisment roșu pe orice pagină, cu linkul <b class="ui">Vezi detalii</b>. Corectează setările, trimite un email de test și salvează: cele în așteptare pleacă imediat, iar pentru cele eșuate apasă <b class="ui">Reîncearcă toate</b>. O adresă greșită a unei singure persoane apare doar în listă, fără avertisment.</p>
+<p>Când notificările nu pleacă de peste o oră, administratorii văd un număr roșu lângă <b class="ui">Administrare</b>, în meniul din Taskel, iar pagina <b class="ui">Stare</b> spune care este problema. Corectează setările, trimite un email de test și salvează: cele în așteptare pleacă imediat, iar pentru cele eșuate apasă <b class="ui">Reîncearcă toate</b>. O adresă greșită a unei singure persoane apare doar în listă, fără avertisment.</p>
 <p>Emailurile au aspectul temei Soft: un card crem cu pastile și un buton coral. Outlook pentru Windows nu afișează umbrele și colțurile rotunjite, așa că acolo cardul apare plat, cu o margine subțire; conținutul este același. Fiecare email are și o variantă text simplu, pentru programele care nu afișează HTML. Răspunsurile către clienți arată ca un email obișnuit, fără logo sau link Taskel.</p>
 
 <h2>Active Directory (LDAP)</h2>
@@ -314,20 +364,20 @@
 <h3>Când ești avertizat</h3>
 <figure>
   <img src="../../screenshots/backup-warnings.png" alt="Mesajele despre copii și spațiul pe disc">
-  <figcaption>Mesajele pe care le văd administratorii, pe orice pagină.</figcaption>
+  <figcaption>Problemele de pe pagina <b>Stare</b>. Numărul lor apare și în meniu.</figcaption>
 </figure>
 <table>
   <tr><th style="width:44%">Ce s-a întâmplat</th><th>Cum afli</th></tr>
   <tr><td>O copie nu a reușit</td><td>Email către administratori, cel mult unul pe zi cât timp problema continuă.</td></tr>
-  <tr><td>Ultima copie bună este mai veche de două zile</td><td>Mesaj în aplicație, pe orice pagină.</td></tr>
-  <tr><td>Pe un disc au rămas liberi sub 10% și sub 20 GB</td><td>Mesaj în aplicație și email, cel mult unul pe săptămână.</td></tr>
+  <tr><td>Ultima copie bună este mai veche de două zile</td><td>Număr roșu lângă <b class="ui">Administrare</b> și mesaj pe pagina <b class="ui">Stare</b>.</td></tr>
+  <tr><td>Pe un disc au rămas liberi sub 10% și sub 20 GB</td><td>La fel, și email, cel mult unul pe săptămână.</td></tr>
 </table>
 <p>Emailurile pleacă doar dacă serverul de email este configurat și îi ajung doar pe administratorii care nu și-au oprit notificările. Dacă baza de date nu mai pornește deloc, Taskel nu poate trimite nimic: urmărește și starea serverului.</p>
 <div class="warn"><strong>Unde stau copiile</strong>Folderul trebuie să fie pe alt disc sau pe alt calculator, altfel se pierde odată cu serverul. O copie conține toate datele din Taskel și nu este criptată: doar administratorii serverului trebuie să o poată citi.</div>
 <p>Din aplicație copiile nu se pot descărca sau restaura. Restaurarea se face pe server, cu un script; pașii sunt în ghidul de instalare.</p>
 
 <h2>Jurnalul de audit</h2>
-<p>Deschide <b class="ui">Organizare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>
+<p>Deschide <b class="ui">Administrare → Jurnal</b>. Pagina arată cine ce a făcut, când și de la ce adresă. O văd doar administratorii.</p>
 <figure>
   <img src="../../screenshots/audit-log.png" alt="Pagina Jurnal">
   <figcaption>Pagina <b>Jurnal</b>: filtrele și înregistrările, cele mai noi primele.</figcaption>
@@ -342,7 +392,7 @@
   <tr><td>Fișiere</td><td>Adăugare, descărcare, deschidere în Taskel și ștergere, la task-uri și la proiecte.</td></tr>
   <tr><td>Proiecte</td><td>Creare, modificare, membri înlocuiți, închidere, redeschidere, ștergere și export. Etapele nu se înregistrează.</td></tr>
   <tr><td>Grupuri</td><td>Creare, redenumire, ștergere și membrii adăugați sau scoși, inclusiv de Active Directory ori Keycloak.</td></tr>
-  <tr><td>Task-uri</td><td>Realocările făcute de manageri, din De realocat sau direct, alegerea unui creator nou și ștergerea. Restul se vede în istoricul fiecărui task.</td></tr>
+  <tr><td>Task-uri</td><td>Realocările făcute de manageri și administratori, din De realocat sau direct, alegerea unui creator nou și ștergerea. Restul se vede în istoricul fiecărui task.</td></tr>
   <tr><td>Jurnal</td><td>Fiecare export al jurnalului, cu filtrele folosite, și ștergerea înregistrărilor vechi.</td></tr>
 </table>
 <p>În coloana Persoană, <b>Sistem</b> înseamnă o schimbare automată, de exemplu un departament preluat din Active Directory, iar <b>Neconectat</b> o încercare de conectare nereușită.</p>
@@ -384,11 +434,11 @@
 <h3>Un angajat care pleacă</h3>
 <ol class="steps">
   <li>Dezactivează-i contul în Active Directory sau Keycloak. Pentru un cont local, vezi Ghidul de instalare.</li>
-  <li>În <b class="ui">Utilizatori</b>, marchează-l <b>plecat</b> (la conturile de domeniu, sincronizarea periodică face asta singură). Task-urile lui deschise ajung la managerul departamentului, în <b class="ui">Echipă → De realocat</b>.</li>
-  <li>Iese automat din grupurile de aplicație și din proiecte. Dacă era responsabilul unui proiect, alege alt responsabil din pagina proiectului (<b class="ui">Editează</b> sau <b class="ui">Înlocuiește un membru</b>).</li>
+  <li>În <b class="ui">Utilizatori</b>, marchează-l <b>plecat</b> (la conturile de domeniu, sincronizarea periodică face asta singură). Task-urile lui deschise ajung la managerul departamentului; dacă nu are cine să le dea mai departe, o faci tu din <b class="ui">De realocat</b>.</li>
+  <li>Iese automat din grupurile de aplicație și din proiecte. Dacă era responsabilul unui proiect, alege alt responsabil în <b class="ui">Proiecte</b>.</li>
 </ol>
 <h3>Numirea altui administrator</h3>
-<p>În <b class="ui">Utilizatori</b>, alege rolul Administrator pentru contul respectiv. Este bine să existe cel puțin doi administratori.</p>
+<p>În <b class="ui">Utilizatori</b>, pune bifa <b class="ui">Administrator</b> la contul respectiv. Este bine să existe cel puțin doi administratori.</p>
 <h3>Verificări periodice</h3>
 <ul>
   <li>După schimbarea parolei căsuței de email: actualizeaz-o în panoul de email și trimite un test.</li>
@@ -403,13 +453,15 @@
   <li><b>Lasă oprită înregistrarea liberă</b> a conturilor locale (setarea <code>Auth:AllowLocalRegistration</code>, în configurația serverului; oprită implicit). Adresele conturilor locale nu sunt verificate, iar oricine s-ar putea înregistra.</li>
   <li><b>Lasă bifate</b> „Cere conexiune criptată (TLS)”, LDAPS și „Cere HTTPS pentru Keycloak”.</li>
   <li><b>Restrânge accesul</b> cu „Grup obligatoriu” (Active Directory) sau „Rol obligatoriu” (Keycloak), dacă nu toți angajații trebuie să folosească aplicația.</li>
-  <li><b>Dă rolul de administrator</b> cât mai puținor persoane, dar nu uneia singure.</li>
+  <li><b>Dă dreptul de administrator</b> cât mai puținor persoane, dar nu uneia singure.</li>
   <li><b>Token-urile de Outlook</b> (add-in sau macro) le revocă fiecare utilizator din Integrări; amintește-le să o facă la schimbarea calculatorului.</li>
 </ul>
 
 <h2>Întrebări frecvente</h2>
 <h4>Am salvat o setare greșită și nu se mai poate conecta nimeni cu contul de domeniu.</h4>
 <p>Conectează-te cu un cont local de administrator (cel numit la instalare în <code>Auth:AdminEmails</code>) și corectează setarea sau apasă „Revino la configurația serverului”. Păstrează întotdeauna un astfel de cont local.</p>
+<h4>Sunt administrator și nu văd Echipă.</h4>
+<p>Echipă ține de rolul Manager. Alege-ți rolul Manager și completează-ți departamentul în <b class="ui">Administrare → Utilizatori</b>.</p>
 <h4>Am schimbat rolul unui om și la următoarea conectare a revenit.</h4>
 <p>Rolul lui vine din grupul sau rolul configurat în Active Directory ori Keycloak. Schimbă-l acolo.</p>
 <h4>De ce nu apare un coleg în lista de utilizatori?</h4>

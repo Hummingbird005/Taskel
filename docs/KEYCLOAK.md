@@ -15,7 +15,7 @@ docker compose --profile keycloak up -d   # Keycloak on http://localhost:8080, r
 Then, with the API and the frontend running (see *Running locally* in the README):
 
 1. Sign in to Taskel as the demo administrator (`admin@taskel.example` / `Admin-Demo-2026`).
-2. Open **Setări sistem → Keycloak** and fill in:
+2. Open **Administrare → Setări sistem → Keycloak** and fill in:
 
    | Field | Value |
    |---|---|
@@ -86,7 +86,7 @@ be given to them before they first sign in.
 
 ### 5. Taskel
 
-Fill in **Setări sistem → Keycloak** as in *Try it locally*, with **Cere HTTPS pentru Keycloak** left on, or set
+Fill in **Administrare → Setări sistem → Keycloak** as in *Try it locally*, with **Cere HTTPS pentru Keycloak** left on, or set
 the same values in the server configuration (`Keycloak__Authority`, `Keycloak__ClientId`,
 `Keycloak__ClientSecret`, …; the README lists them all). The secret can stay in an environment variable: the
 settings page uses it when none is saved there.
