@@ -371,7 +371,14 @@ The OpenAPI document is available at `/openapi/v1.json` in Development.
     of the database backups. Losing the keys signs everyone out and makes the saved secrets unreadable: the
     settings page then asks for them again.
   - Sign-in attempts, and accounts created, are limited per client address (`Auth__LoginAttemptsPerMinute`,
-    default 10).
+    default 10). Wrong passwords for one local account are limited too, from any address
+    (`Auth__FailedAttemptsPerAccount`, default 10 in 15 minutes).
+- **Signing out ends the session on the server**: a copy of its cookie stops working. The account's other sessions stay.
+- **An API token works with tasks only**, never in the administration, even when it belongs to an administrator.
+- **Changes are accepted only from Taskel's own pages** (`CrossSiteGuard`: `Sec-Fetch-Site`, or `Origin` where the browser
+  does not send it), those in `Cors:AllowedOrigins`, and programs that are not browsers.
+- **A saved password or client secret stays with the server it was entered for**: with another address, it has to be
+  typed again, also for a test.
 - **Creating local accounts is off by default**, as their addresses are not verified; `Auth__AllowLocalRegistration=true`
   opens it to anyone (it is on in Development).
 - **When Active Directory or Keycloak takes over a local account**, the password, the sessions and the API tokens from
@@ -1082,8 +1089,9 @@ All of these can also be set by an administrator in **Setări sistem → Active 
 configuration (see [System settings](#system-settings-administrators)).
 
 Related settings in the `Auth` section: `Auth__AllowLocalRegistration` (default `false`; `true` lets anyone create
-a local account), `Auth__SetupCode` (see [the first administrator](#roles-departments-and-team-workload)) and
-`Auth__LoginAttemptsPerMinute` (default 10 per client address; further attempts get `429`).
+a local account), `Auth__SetupCode` (see [the first administrator](#roles-departments-and-team-workload)),
+`Auth__LoginAttemptsPerMinute` (default 10 per client address; further attempts get `429`)
+and `Auth__FailedAttemptsPerAccount` (default 10 wrong passwords for one local account in 15 minutes).
 
 How it behaves:
 

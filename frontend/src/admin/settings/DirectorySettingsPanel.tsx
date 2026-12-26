@@ -13,7 +13,7 @@ import Panel from '../../components/ui/Panel'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import DirectorySyncState from './DirectorySyncState'
 import { OutcomeNote, SecretField, SelectField, StatusLine, TextField, Toggle } from './SettingsFields'
-import { useSettingsForm, type Outcome } from './useSettingsForm'
+import { secretNeeded, useSettingsForm, type Outcome } from './useSettingsForm'
 
 const toForm = ({ status: _status, ...rest }: DirectorySettings): DirectorySettingsForm => ({ ...rest, syncPassword: null })
 
@@ -23,7 +23,7 @@ const SECURITY: { value: DirectorySecurity; label: string; port: number }[] = [
   { value: 'none', label: 'Necriptat (doar pentru teste)', port: 389 },
 ]
 
-function validate(form: DirectorySettingsForm, forTest: boolean) {
+function validate(form: DirectorySettingsForm, saved: DirectorySettings, forTest: boolean) {
   const required = form.enabled || forTest
   return collect<DirectorySettingsForm>({
     host: validateHost(form.host, required),
@@ -39,6 +39,10 @@ function validate(form: DirectorySettingsForm, forTest: boolean) {
       Number.isInteger(form.timeoutSeconds) && form.timeoutSeconds >= 1 && form.timeoutSeconds <= 60
         ? null
         : 'Între 1 și 60 de secunde.',
+    // The test signs in with the account typed for it, not with the service account.
+    syncPassword: forTest
+      ? null
+      : secretNeeded(form.syncPassword, saved.status, `${saved.host ?? ''}:${saved.port}`, `${form.host ?? ''}:${form.port}`),
     syncUsername: form.syncEnabled && !form.syncUsername?.trim() ? 'Introdu contul de serviciu.' : validatePlain(form.syncUsername, false),
     syncIntervalHours:
       Number.isInteger(form.syncIntervalHours) && form.syncIntervalHours >= 1 && form.syncIntervalHours <= 168
@@ -112,8 +116,8 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
   const [saves, setSaves] = useState(0)
 
   function checked(forTest: boolean): DirectorySettingsForm | null {
-    if (!form) return null
-    const invalid = validate(form, forTest)
+    if (!form || !settings) return null
+    const invalid = validate(form, settings, forTest)
     setErrors(invalid)
     return Object.keys(invalid).length === 0 ? payload(form) : null
   }
@@ -316,6 +320,7 @@ export default function DirectorySettingsPanel({ onSessionExpired }: { onSession
                 status={settings.status}
                 value={form.syncPassword}
                 onChange={(v) => update('syncPassword', v)}
+                error={errors.syncPassword}
               />
               <TextField
                 label="La fiecare (ore)"

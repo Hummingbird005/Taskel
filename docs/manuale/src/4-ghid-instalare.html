@@ -205,6 +205,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
   <tr><td><code>Auth__SetupCode</code></td><td>Codul cu care un administrator de mai sus își creează contul local, de la 12 la 256 de caractere. Fără el, adresele acelea nu se pot înregistra.</td></tr>
   <tr><td><code>Auth__AllowLocalRegistration</code></td><td>Implicit <code>false</code>. <code>true</code> lasă pe oricine să își creeze un cont local.</td></tr>
   <tr><td><code>Auth__LoginAttemptsPerMinute</code></td><td>Conectări și conturi create pe minut, de la o adresă de rețea. Implicit <code>10</code>.</td></tr>
+  <tr><td><code>Auth__FailedAttemptsPerAccount</code></td><td>Parole greșite pentru un cont local în 15 minute, de la orice adresă. Implicit <code>10</code>.</td></tr>
 </table>
 <h3>Fișiere atașate</h3>
 <table>

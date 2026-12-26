@@ -23,7 +23,10 @@ public class KeycloakSettingsController(
     [HttpPut]
     public async Task<ActionResult<KeycloakSettingsResponse>> SaveKeycloak(KeycloakSettingsRequest request, CancellationToken ct)
     {
-        await Settings.SaveKeycloakAsync(request.ToOptions(), request.ClientSecret, User.GetUserId(), ct);
+        var options = request.ToOptions();
+        if (RefuseRedirectedSecret(IntegrationKinds.Keycloak, nameof(request.ClientSecret), request.ClientSecret,
+                IntegrationSettings.DestinationOf(options)) is { } refusal) return refusal;
+        await Settings.SaveKeycloakAsync(options, request.ClientSecret, User.GetUserId(), ct);
         return Ok(await KeycloakResponseAsync(ct));
     }
 
@@ -39,6 +42,8 @@ public class KeycloakSettingsController(
     public async Task<ActionResult<KeycloakCheck>> TestKeycloak(KeycloakTestRequest request, CancellationToken ct)
     {
         var options = request.Settings.ToOptions();
+        if (RefuseRedirectedSecret(IntegrationKinds.Keycloak, nameof(request.Settings.ClientSecret), request.Settings.ClientSecret,
+                IntegrationSettings.DestinationOf(options)) is { } refusal) return refusal;
         options.ClientSecret = Settings.ResolveSecret(IntegrationKinds.Keycloak, request.Settings.ClientSecret);
         if (string.IsNullOrWhiteSpace(options.Authority) || string.IsNullOrWhiteSpace(options.ClientId))
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enter the realm address and the client id.");

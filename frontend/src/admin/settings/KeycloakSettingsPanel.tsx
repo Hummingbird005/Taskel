@@ -12,7 +12,7 @@ import Button from '../../components/ui/Button'
 import Panel from '../../components/ui/Panel'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { OutcomeNote, SecretField, StatusLine, TextField, Toggle } from './SettingsFields'
-import { useSettingsForm, type Outcome } from './useSettingsForm'
+import { secretNeeded, useSettingsForm, type Outcome } from './useSettingsForm'
 
 const toForm = ({
   status: _status,
@@ -21,11 +21,14 @@ const toForm = ({
   ...rest
 }: KeycloakSettings): KeycloakSettingsForm => ({ ...rest, clientSecret: null })
 
-function validate(form: KeycloakSettingsForm, forTest: boolean) {
+const withoutSlash = (address: string | null) => (address ?? '').trim().replace(/\/$/, '')
+
+function validate(form: KeycloakSettingsForm, saved: KeycloakSettings, forTest: boolean) {
   const required = form.enabled || forTest
   return collect<KeycloakSettingsForm>({
     authority: validateRealmAddress(form.authority, required, form.requireHttpsMetadata),
     clientId: validateIdentifier(form.clientId, required),
+    clientSecret: secretNeeded(form.clientSecret, saved.status, withoutSlash(saved.authority), withoutSlash(form.authority)),
     displayName: validatePlain(form.displayName, true, 60),
     requiredRole: validatePlain(form.requiredRole, false, 255),
     adminRole: validatePlain(form.adminRole, false, 255),
@@ -112,8 +115,8 @@ export default function KeycloakSettingsPanel({ onSessionExpired }: { onSessionE
   const [confirmImport, setConfirmImport] = useState(false)
 
   function checked(forTest: boolean): KeycloakSettingsForm | null {
-    if (!form) return null
-    const invalid = validate(form, forTest)
+    if (!form || !settings) return null
+    const invalid = validate(form, settings, forTest)
     setErrors(invalid)
     return Object.keys(invalid).length === 0 ? payload(form) : null
   }
@@ -195,6 +198,7 @@ export default function KeycloakSettingsPanel({ onSessionExpired }: { onSessionE
               status={settings.status}
               value={form.clientSecret}
               onChange={(v) => update('clientSecret', v)}
+              error={errors.clientSecret}
             />
             <TextField
               label="Textul butonului"

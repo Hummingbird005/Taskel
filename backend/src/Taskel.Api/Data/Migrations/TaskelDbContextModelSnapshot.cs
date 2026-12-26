@@ -322,6 +322,19 @@ namespace Taskel.Api.Data.Migrations
                     b.ToTable("directory_sync_runs", (string)null);
                 });
 
+            modelBuilder.Entity("Taskel.Api.Models.EndedSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ForgetAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ended_sessions", (string)null);
+                });
+
             modelBuilder.Entity("Taskel.Api.Models.Group", b =>
                 {
                     b.Property<Guid>("Id")

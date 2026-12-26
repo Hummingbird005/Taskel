@@ -14,11 +14,11 @@ import Panel from '../../components/ui/Panel'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import OutgoingEmailsState from './OutgoingEmailsState'
 import { OutcomeNote, SecretField, StatusLine, TextField, Toggle } from './SettingsFields'
-import { useSettingsForm } from './useSettingsForm'
+import { secretNeeded, useSettingsForm } from './useSettingsForm'
 
 const toForm = ({ status: _status, ...rest }: EmailSettings): EmailSettingsForm => ({ ...rest, password: null })
 
-function validate(form: EmailSettingsForm) {
+function validate(form: EmailSettingsForm, saved: EmailSettings) {
   return collect<EmailSettingsForm>({
     host: validateHost(form.host, false),
     port: validatePort(form.port),
@@ -26,6 +26,7 @@ function validate(form: EmailSettingsForm) {
     fromAddress: validateOptionalEmail(form.fromAddress),
     fromName: validatePlain(form.fromName, false, 100),
     publicUrl: validateHttpUrl(form.publicUrl, false),
+    password: secretNeeded(form.password, saved.status, `${saved.host ?? ''}:${saved.port}`, `${form.host ?? ''}:${form.port}`),
   })
 }
 
@@ -51,8 +52,8 @@ export default function EmailSettingsPanel({ onSessionExpired }: { onSessionExpi
   )
 
   function checked(): EmailSettingsForm | null {
-    if (!form) return null
-    const invalid = validate(form)
+    if (!form || !settings) return null
+    const invalid = validate(form, settings)
     setErrors(invalid)
     return Object.keys(invalid).length === 0 ? payload(form) : null
   }
@@ -138,7 +139,13 @@ export default function EmailSettingsPanel({ onSessionExpired }: { onSessionExpi
               placeholder="taskel@firma.ro"
               error={errors.username}
             />
-            <SecretField label="Parolă" status={settings.status} value={form.password} onChange={(v) => update('password', v)} />
+            <SecretField
+              label="Parolă"
+              status={settings.status}
+              value={form.password}
+              onChange={(v) => update('password', v)}
+              error={errors.password}
+            />
             <TextField
               label="Adresa expeditorului"
               type="email"

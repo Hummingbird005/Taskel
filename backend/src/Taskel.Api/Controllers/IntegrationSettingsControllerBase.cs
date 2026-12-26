@@ -34,6 +34,14 @@ public abstract class IntegrationSettingsControllerBase(TaskelDbContext db, Inte
             state.SecretUnreadable, ready);
     }
 
+    /// <summary>The answer to a form that would send the secret Taskel has to another server; null when it would not.</summary>
+    protected ActionResult? RefuseRedirectedSecret(string kind, string field, string? submitted, string? destination)
+    {
+        if (!Settings.WouldRedirectSecret(kind, submitted, destination)) return null;
+        ModelState.AddModelError(field, "The server's address is not the one this secret was entered for. Enter the secret again.");
+        return ValidationProblem(ModelState);
+    }
+
     /// <summary>The innermost error message, which usually names the actual problem (refused login, certificate, timeout).</summary>
     protected static string Reason(Exception ex)
     {

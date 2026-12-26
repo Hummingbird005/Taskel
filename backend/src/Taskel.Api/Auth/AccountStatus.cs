@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
+using Taskel.Api.Models;
 
 namespace Taskel.Api.Auth;
 
@@ -13,7 +14,10 @@ namespace Taskel.Api.Auth;
 public class AccountStatus
 {
     private static readonly TimeSpan KeptFor = TimeSpan.FromSeconds(30);
+    private const int MaxKnownSessions = 10_000;
     private readonly ConcurrentDictionary<Guid, Known> _known = new();
+
+    private readonly ConcurrentDictionary<Guid, DateTime> _openSessions = new();
 
     private sealed record Known(bool Active, Guid? Stamp, DateTime CheckedAt);
 
@@ -23,7 +27,7 @@ public class AccountStatus
 
     /// <summary>
     /// The account is active and the session was opened since its sessions were last ended
-    /// (<see cref="Models.User.SessionStamp"/>).
+    /// (<see cref="User.SessionStamp"/>).
     /// </summary>
     public async Task<bool> IsSessionValidAsync(TaskelDbContext db, ClaimsPrincipal session, CancellationToken ct)
     {
@@ -36,7 +40,39 @@ public class AccountStatus
             // Either an old session, or a new one opened through another server, which this one has not heard of yet.
             known = await ReadAsync(db, userId, ct);
         }
-        return known.Active && known.Stamp == stamp;
+        return known.Active && known.Stamp == stamp
+            // One opened before sessions had an id could not be ended: signing in again gives it one.
+            && Guid.TryParse(session.FindFirst(SessionClaims.Id)?.Value, out var id) && await IsOpenAsync(db, id, ct);
+    }
+
+    /// <summary>Nobody signed out of this session. Another server may take <see cref="KeptFor"/> to hear that someone did.</summary>
+    private async Task<bool> IsOpenAsync(TaskelDbContext db, Guid id, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        if (_openSessions.TryGetValue(id, out var checkedAt) && now - checkedAt < KeptFor) return true;
+        if (await db.EndedSessions.AnyAsync(s => s.Id == id, ct))
+        {
+            _openSessions.TryRemove(id, out _);
+            return false;
+        }
+        if (_openSessions.Count > MaxKnownSessions)
+        {
+            foreach (var (old, at) in _openSessions)
+                if (now - at >= KeptFor) _openSessions.TryRemove(old, out _);
+        }
+        _openSessions[id] = now;
+        return true;
+    }
+
+    /// <summary>Ends a session, for every copy of its cookie. Saves.</summary>
+    public async Task EndSessionAsync(TaskelDbContext db, ClaimsPrincipal session, CancellationToken ct)
+    {
+        if (!Guid.TryParse(session.FindFirst(SessionClaims.Id)?.Value, out var id)) return;
+        var until = DateTime.UtcNow + EndedSession.KeptFor;
+        // Signing out twice at once ends it once.
+        await db.Database.ExecuteSqlAsync(
+            $"""INSERT INTO ended_sessions ("Id", "ForgetAt") VALUES ({id}, {until}) ON CONFLICT DO NOTHING""", ct);
+        _openSessions.TryRemove(id, out _);
     }
 
     /// <summary>The account changed: ask the database next time.</summary>

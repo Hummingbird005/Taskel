@@ -28,6 +28,8 @@ function errorText(err: unknown, mode: Mode): string {
         ? 'Adresa de email a acestui cont este folosită deja de alt cont de domeniu în Taskel.'
         : 'Există deja un cont cu acest email.'
     case 429:
+      if (err.type === 'account-locked')
+        return 'Prea multe parole greșite pentru acest cont. Încearcă din nou peste 15 minute.'
       return 'Prea multe încercări de conectare. Așteaptă un minut și încearcă din nou.'
     case 503:
       return 'Active Directory nu este disponibil acum. Încearcă din nou mai târziu.'

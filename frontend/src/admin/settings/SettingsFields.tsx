@@ -122,12 +122,14 @@ export function SecretField({
   status,
   value,
   onChange,
+  error,
   wide,
 }: {
   label: string
   status: IntegrationStatus
   value: string | null
   onChange: (value: string | null) => void
+  error?: string
   wide?: boolean
 }) {
   const id = useId()
@@ -143,7 +145,7 @@ export function SecretField({
   else hint = 'Nesetată.'
 
   return (
-    <FieldFrame label={label} hint={hint} wide={wide} id={id}>
+    <FieldFrame label={label} hint={hint} error={error} wide={wide} id={id}>
       <div className="secret-input">
         <input
           id={id}
@@ -154,6 +156,8 @@ export function SecretField({
           autoComplete="new-password"
           maxLength={512}
           disabled={clearing}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
         />
         {status.secretSaved && (
           <button type="button" className="link" onClick={() => onChange(clearing ? null : '')}>

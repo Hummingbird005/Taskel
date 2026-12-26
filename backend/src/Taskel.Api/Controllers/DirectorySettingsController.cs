@@ -23,7 +23,10 @@ public class DirectorySettingsController(
     [HttpPut]
     public async Task<ActionResult<DirectorySettingsResponse>> SaveDirectory(DirectorySettingsRequest request, CancellationToken ct)
     {
-        await Settings.SaveDirectoryAsync(request.ToOptions(), request.SyncPassword, User.GetUserId(), ct);
+        var options = request.ToOptions();
+        if (RefuseRedirectedSecret(IntegrationKinds.Directory, nameof(request.SyncPassword), request.SyncPassword,
+                IntegrationSettings.DestinationOf(options)) is { } refusal) return refusal;
+        await Settings.SaveDirectoryAsync(options, request.SyncPassword, User.GetUserId(), ct);
         return Ok(await DirectoryResponseAsync(ct));
     }
 

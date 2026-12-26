@@ -8,6 +8,7 @@ using Taskel.Api.Data;
 using Taskel.Api.Email;
 using Taskel.Api.Models;
 using Taskel.Api.Services;
+using Taskel.Api.Validation;
 
 namespace Taskel.Api.Controllers;
 
@@ -43,7 +44,7 @@ public class TasksController(
     /// <c>next</c> of the previous page: that page's last task may come again and is to be skipped by id.
     /// </summary>
     [HttpGet("archive")]
-    public async Task<ActionResult<TaskArchivePage>> GetArchive([FromQuery] DateTime? before, [FromQuery, StringLength(200)] string? search,
+    public async Task<ActionResult<TaskArchivePage>> GetArchive([FromQuery] DateTime? before, [FromQuery, StringLength(200), SafeText] string? search,
         CancellationToken ct)
     {
         var userId = User.GetUserId();

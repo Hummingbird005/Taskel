@@ -62,11 +62,15 @@ public class TokenLifetime(TaskelDbContext db)
         await transaction.CommitAsync(ct);
     }
 
-    /// <summary>Deletes the tokens that expired more than <see cref="KeepExpired"/> ago. Returns how many.</summary>
+    /// <summary>
+    /// Deletes the tokens that expired more than <see cref="KeepExpired"/> ago, and returns how many. Also forgets the
+    /// ended sessions whose cookies have expired.
+    /// </summary>
     public async Task<int> CleanAsync(CancellationToken ct = default)
     {
         var before = DateTime.UtcNow - KeepExpired;
-        // Not a bulk delete: the audit log records each from the save.
+        // The tokens not in bulk: the audit log records each from the save.
+        await db.EndedSessions.Where(s => s.ForgetAt < DateTime.UtcNow).ExecuteDeleteAsync(ct);
         var expired = await db.ApiTokens.Where(t => t.ExpiresAt < before).ToListAsync(ct);
         db.ApiTokens.RemoveRange(expired);
         await db.SaveChangesAsync(ct);

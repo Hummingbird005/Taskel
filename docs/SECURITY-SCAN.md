@@ -3,7 +3,34 @@
 How Taskel's code was scanned for security problems, what was found and what was done about it. Run the scan
 again before a release, and after changes to authentication, file handling or the API's input.
 
-## Last scan: 14 November 2026
+## Last scan: 26 December 2026
+
+The first one that also attacked a running copy (Production mode, demo data).
+
+| Tool | Scope | Result |
+|---|---|---|
+| **SonarQube Community** 26.12 | Backend and frontend, 33,000 lines | 5 vulnerabilities, all false: the published demo passwords (3), a constant lock number in SQL, `PATH` in a development script. 20 bugs, none a security problem among those checked: endless background loops by design, promises not awaited |
+| **Semgrep**, open rules | Sources, workflow, scripts | The email pattern again, reviewed below; otherwise internationalisation notes |
+| **OWASP ZAP**, API scan, as an administrator and as a manager | All 143 operations | One finding: a search for `%00` answered 500. Operations on an existing task or project were barely reached: tested by hand |
+| **sqlmap** | Four text searches | No injection |
+| **Gitleaks**, **Trivy**, `npm audit`, NuGet audit | History, sources, dependencies | No secret, no known vulnerability |
+| Scripts written for it | Rights by role, other people's data, uploads, sessions, password guessing, other sites | The findings below |
+
+| Found | Fixed |
+|---|---|
+| An administrator could make Taskel send the saved mail password to a server of their choice (the test button, or saving another address); the same for the Keycloak secret and the directory service account | The secret must be typed again when the server's address changes (`IntegrationSettings.WouldRedirectSecret`) |
+| An administrator's API token, kept in Outlook for years, opened the administration | `[AdminOnly]` refuses tokens |
+| A copy of the session cookie worked after signing out | Each session has an id; signing out records it in `ended_sessions` |
+| Password guessing was limited per address only | Also per local account (`SignInGuard`) |
+| Three searches answered 500 to a NUL character | Refused with 400 (`[SafeText]`) |
+| Nothing but `SameSite=Lax` kept other applications on the same domain from making changes with someone's session | `CrossSiteGuard` |
+
+Each has a test (`SecurityScanTests`, `IntegrationSettingsTests`). Known limits: whoever keeps typing wrong passwords can
+keep a local account from signing in (its open sessions go on); the count is per server and kept in memory; another
+server may accept an ended session for up to 30 seconds. **Not covered**: Burp Suite, a real Active Directory or Keycloak,
+nginx and IIS, and the production server.
+
+## Earlier scan: 14 November 2026
 
 Run after adding the integration settings and Keycloak sign-in, and after clearing the remaining code smells.
 
@@ -114,11 +141,11 @@ What the tools above do not reach, checked against the code:
 | LDAP injection | User names are parsed to a strict character set (`DirectoryNames.TryParse`) and escaped in filters (`EscapeFilterValue`); sign-in binds as the user, no service account |
 | XSS | React escapes all text; there is no `dangerouslySetInnerHTML`. Uploaded files are downloaded with `nosniff` and `Content-Security-Policy: sandbox`. Since the attachment viewer, PDF files and PNG, JPEG, GIF and WEBP pictures can also be shown (`?view=true`), only when their first bytes prove the type (never from the name or the declared type; SVG is never shown), inline with `nosniff`, `Cross-Origin-Resource-Policy: same-origin` and `frame-ancestors 'self'`, pictures also sandboxed |
 | Path traversal | Attachments are stored under generated 32-hex-digit names; the uploaded name is cleaned and only kept in the database |
-| CSRF | The session cookie is `HttpOnly` and `SameSite=Lax`, so other sites' forms do not carry it; the API reads JSON or multipart only |
+| CSRF | The session cookie is `HttpOnly` and `SameSite=Lax`, so other sites' forms do not carry it; changes asked for by a page of another site, or of another application on the same domain, are refused (`CrossSiteGuard`) |
 | Framing and content policy | Every API answer has `nosniff`, `Referrer-Policy` and `default-src 'none'; frame-ancestors 'none'` (files keep their own policy), and HSTS outside Development. The built page carries a content policy with no inline scripts but the one named by its hash; `frame-ancestors` and HSTS for the interface's files are in the nginx and IIS configurations. `outlook.html` has neither policy: Outlook shows it in a frame, and Office.js loads parts of itself from Microsoft |
 | The first administrator | An address in `Auth:AdminEmails` is registered only with `Auth:SetupCode`, compared in constant time; from Keycloak only when verified there. Open registration is off by default |
 | Accounts taken over by Active Directory or Keycloak | The password is cleared, the API tokens deleted and `SessionStamp` replaced, which ends every session opened before |
-| Password guessing | Sign-in and registration are rate-limited per client address (`Auth:LoginAttemptsPerMinute`) |
+| Password guessing | Sign-in and registration are rate-limited per client address (`Auth:LoginAttemptsPerMinute`), wrong passwords also per local account (`Auth:FailedAttemptsPerAccount`) |
 | Passwords and tokens at rest | Passwords hashed with ASP.NET Core Identity's hasher; API tokens stored as SHA-256 hashes, shown once |
 | Access control | Every task read goes through `ITaskRepository.VisibleTo`; outsiders get `404`. Roles are read from the database on each request |
 | Upload size | Enforced while the file arrives; the request body limit is raised only for the upload endpoint |
