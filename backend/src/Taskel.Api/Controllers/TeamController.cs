@@ -423,7 +423,7 @@ public class TeamController(
         [FromQuery, StringLength(Models.User.MaxDepartmentLength), SafeText] string? department,
         [FromQuery] Guid? person,
         [FromQuery] DateTime? before,
-        [FromQuery, StringLength(200)] string? search,
+        [FromQuery, StringLength(200), SafeText] string? search,
         CancellationToken ct)
     {
         var (error, requested) = await DepartmentToShowAsync(currentUser, department, ct);

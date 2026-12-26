@@ -166,7 +166,8 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
         Assert.Equal("Alt nume", settings.Smtp.FromName);
 
         // Emptied: back to the configured password.
-        var cleared = await (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm with { Password = "" }))
+        var configured = new Taskel.Api.Email.SmtpOptions();
+        var cleared = await (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm with { Host = "smtp.test.invalid", Port = configured.Port, Password = "" }))
             .Content.ReadApiAsync<EmailSettingsResponse>();
         Assert.False(cleared!.Status.SecretSaved);
         Assert.Equal("configured-smtp-password", settings.Smtp.Password);
@@ -230,16 +231,74 @@ public class IntegrationSettingsTests(IntegrationsApiFactory factory) : IAsyncLi
         var (admin, me) = await factory.CreateAdminAsync();
 
         var response = await admin.PostApiAsync("/api/admin/integrations/email/test",
-            new EmailTestRequest(EmailForm with { Host = "smtp.trial.example", Password = null }));
+            new EmailTestRequest(EmailForm with { Host = "smtp.trial.example", Password = "trial-password" }));
 
         response.EnsureSuccessStatusCode();
         var (message, smtp) = Assert.Single(factory.Emails.TestsTo(me.Email));
         Assert.Equal("smtp.trial.example", smtp.Host);
-        // No password typed: the one in effect is used.
-        Assert.Equal("configured-smtp-password", smtp.Password);
+        Assert.Equal("trial-password", smtp.Password);
         Assert.Contains("test", message.Subject);
         // Nothing was saved.
         Assert.Equal("smtp.test.invalid", factory.Services.GetRequiredService<IntegrationSettings>().Smtp.Host);
+    }
+
+    [Fact]
+    public async Task A_Test_Of_The_Same_Server_Uses_The_Password_In_Effect()
+    {
+        var (admin, me) = await factory.CreateAdminAsync();
+        (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm)).EnsureSuccessStatusCode();
+
+        (await admin.PostApiAsync("/api/admin/integrations/email/test",
+            new EmailTestRequest(EmailForm with { Host = "SMTP.saved.example", Password = null }))).EnsureSuccessStatusCode();
+
+        Assert.Equal("saved-smtp-password", Assert.Single(factory.Emails.TestsTo(me.Email)).Smtp.Password);
+    }
+
+    /// <summary>An administrator, or whoever took their session, must not learn a secret by pointing Taskel at their own server.</summary>
+    [Theory]
+    [InlineData("smtp.attacker.example", 2525, null)]
+    [InlineData("smtp.saved.example", 26, null)]
+    [InlineData(null, 2525, null)]
+    [InlineData("smtp.saved.example", 2525, "")]
+    public async Task The_Mail_Password_Is_Not_Sent_To_Another_Server(string? host, int port, string? password)
+    {
+        var (admin, me) = await factory.CreateAdminAsync();
+        (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm)).EnsureSuccessStatusCode();
+        var moved = EmailForm with { Host = host, Port = port, Password = password };
+
+        var saved = await admin.PutApiAsync("/api/admin/integrations/email", moved);
+        var tested = await admin.PostApiAsync("/api/admin/integrations/email/test", new EmailTestRequest(moved));
+
+        Assert.Equal(HttpStatusCode.BadRequest, saved.StatusCode);
+        Assert.Contains("\"Password\"", await saved.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, tested.StatusCode);
+        Assert.Empty(factory.Emails.TestsTo(me.Email));
+        var smtp = factory.Services.GetRequiredService<IntegrationSettings>().Smtp;
+        Assert.Equal(("smtp.saved.example", 2525, "saved-smtp-password"), (smtp.Host, smtp.Port, smtp.Password));
+    }
+
+    [Fact]
+    public async Task The_Service_Account_And_Client_Secrets_Are_Not_Sent_To_Another_Server()
+    {
+        var (admin, _) = await factory.CreateAdminAsync();
+        var directory = DirectoryForm with { SyncUsername = "svc", SyncPassword = "svc-password" };
+        (await admin.PutApiAsync("/api/admin/integrations/directory", directory)).EnsureSuccessStatusCode();
+        (await admin.PutApiAsync("/api/admin/integrations/keycloak", KeycloakForm)).EnsureSuccessStatusCode();
+        var elsewhere = KeycloakForm with { Authority = "https://attacker.example/realms/firma", ClientSecret = null };
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutApiAsync("/api/admin/integrations/directory",
+            directory with { Host = "attacker.example", SyncPassword = null })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutApiAsync("/api/admin/integrations/keycloak", elsewhere)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.PostApiAsync("/api/admin/integrations/keycloak/test", new KeycloakTestRequest(elsewhere))).StatusCode);
+
+        // Anything else about them changes without typing the secret again.
+        (await admin.PutApiAsync("/api/admin/integrations/directory", directory with { SyncPassword = null, TimeoutSeconds = 20 })).EnsureSuccessStatusCode();
+        (await admin.PutApiAsync("/api/admin/integrations/keycloak",
+            KeycloakForm with { Authority = KeycloakForm.Authority + "/", ClientSecret = null, DisplayName = "Alt text" })).EnsureSuccessStatusCode();
+        var settings = factory.Services.GetRequiredService<IntegrationSettings>();
+        Assert.Equal("svc-password", settings.Directory.SyncPassword);
+        Assert.Equal(FakeKeycloak.ClientSecret, settings.Keycloak.ClientSecret);
     }
 
     [Fact]

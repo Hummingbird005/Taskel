@@ -100,6 +100,8 @@ public class AuthOptions
 
     /// <summary>Sign-in attempts allowed per minute from one address, to slow password guessing and protect AD lockout.</summary>
     public int LoginAttemptsPerMinute { get; set; } = 10;
+    /// <summary>Wrong passwords allowed for one local account in a quarter of an hour, from any address (<see cref="Auth.SignInGuard"/>).</summary>
+    public int FailedAttemptsPerAccount { get; set; } = 10;
     /// <summary>
     /// Accounts with these email addresses are always administrators. This is how the first
     /// administrator is named; they can then give roles to others from the interface.

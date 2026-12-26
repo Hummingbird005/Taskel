@@ -73,6 +73,6 @@ describe('why a manager\'s change was refused', () => {
 
   it('tells a full day from a task changed by someone else', () => {
     expect(rescheduleError(new ApiError(409, 'x'))).toContain('nivelul 20')
-    expect(rescheduleError(new ApiError(409, 'x', null, {}, true))).toContain('s-a schimbat între timp')
+    expect(rescheduleError(new ApiError(409, 'x', null, {}, 'changed-meanwhile'))).toContain('s-a schimbat între timp')
   })
 })

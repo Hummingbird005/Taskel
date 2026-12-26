@@ -22,7 +22,10 @@ public class EmailSettingsController(
     [HttpPut]
     public async Task<ActionResult<EmailSettingsResponse>> SaveEmail(EmailSettingsRequest request, CancellationToken ct)
     {
-        await Settings.SaveEmailAsync(request.ToSettings(), request.Password, User.GetUserId(), ct);
+        var settings = request.ToSettings();
+        if (RefuseRedirectedSecret(IntegrationKinds.Email, nameof(request.Password), request.Password,
+                IntegrationSettings.DestinationOf(settings.Smtp)) is { } refusal) return refusal;
+        await Settings.SaveEmailAsync(settings, request.Password, User.GetUserId(), ct);
         await TryWaitingAsync();
         return Ok(await EmailResponseAsync(ct));
     }
@@ -45,6 +48,8 @@ public class EmailSettingsController(
         if (to is null) return Unauthorized();
 
         var candidate = request.Settings.ToSettings().Smtp;
+        if (RefuseRedirectedSecret(IntegrationKinds.Email, nameof(request.Settings.Password), request.Settings.Password,
+                IntegrationSettings.DestinationOf(candidate)) is { } refusal) return refusal;
         candidate.Password = Settings.ResolveSecret(IntegrationKinds.Email, request.Settings.Password);
         if (!candidate.IsConfigured)
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enter the SMTP server and the sender address.");

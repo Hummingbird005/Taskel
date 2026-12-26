@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Taskel.Api.Data;
 using Taskel.Api.Models;
 using Taskel.Api.Services;
+using Taskel.Api.Validation;
 
 namespace Taskel.Api.Controllers;
 
@@ -21,7 +22,7 @@ public class UsersController(TaskelDbContext db, Absences absences) : Controller
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<UserSummary>>> GetAll(
-        [FromQuery, StringLength(MaxSearchLength)] string? search, CancellationToken ct)
+        [FromQuery, StringLength(MaxSearchLength), SafeText] string? search, CancellationToken ct)
     {
         // An empty or blank search finds nobody; it does not fall back to every account.
         if (search is not null || Request.Query.ContainsKey(nameof(search))) return Ok(await SearchAsync(search ?? "", ct));

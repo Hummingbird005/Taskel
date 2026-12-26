@@ -23,7 +23,9 @@ public class AuthController(
     TaskelDbContext db,
     IPasswordHasher<User> passwordHasher,
     IntegrationSettings settings,
-    IOptions<AuthOptions> authOptions) : ControllerBase
+    IOptions<AuthOptions> authOptions,
+    SignInGuard guard,
+    AccountStatus accounts) : ControllerBase
 {
     public const string LoginRateLimit = "login";
 
@@ -110,6 +112,13 @@ public class AuthController(
         var email = NormalizeEmail(request.Email);
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
 
+        if (!guard.TryBegin(email))
+        {
+            await RefuseSignInAsync(AuditVia.Local, user, AuditResult.Refused, "too-many-attempts", ct);
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, type: "account-locked",
+                title: $"Too many wrong passwords for this account. Try again in {SignInGuard.Window.TotalMinutes:0} minutes.");
+        }
+
         // Directory accounts have no local password; they sign in through the directory.
         var hasLocalPassword = user is not null && !user.IsExternal && user.PasswordHash.Length > 0;
         var result = hasLocalPassword
@@ -122,6 +131,7 @@ public class AuthController(
                 user is null ? "unknown-account" : hasLocalPassword ? "wrong-password" : "no-local-password", ct);
             return InvalidCredentials("Invalid email or password.");
         }
+        guard.Succeeded(email);
         if (user!.LeftAt is not null)
         {
             await RefuseSignInAsync(AuditVia.Local, user, AuditResult.Refused, "account-deactivated", ct);
@@ -206,6 +216,7 @@ public class AuthController(
         {
             db.Audit.Add(AuditActions.SignOut);
             await db.SaveChangesAsync(ct);
+            await accounts.EndSessionAsync(db, User, ct);
         }
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return logoutUrl is null ? NoContent() : Ok(new LogoutResponse(logoutUrl));

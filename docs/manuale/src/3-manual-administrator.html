@@ -167,6 +167,7 @@
   <tr><td>Din configurația serverului.</td><td>Se folosește valoarea pusă la instalare. Completează doar ca să o înlocuiești.</td></tr>
   <tr><td>Salvată (nu se afișează).</td><td>Se folosește valoarea salvată aici. Lasă câmpul gol ca să o păstrezi; scrie alta ca să o înlocuiești; apasă <b class="ui">Șterge</b> ca să revii la cea din configurație.</td></tr>
   <tr><td>Valoarea salvată nu mai poate fi citită…</td><td>Cheile de criptare ale serverului s-au schimbat (de obicei după o restaurare incompletă). Introdu din nou valoarea și salvează.</td></tr>
+  <tr><td>Ai schimbat adresa serverului…</td><td>O parolă salvată merge doar la serverul pentru care a fost introdusă. Dacă schimbi serverul sau portul, scrie parola din nou, și pentru test.</td></tr>
 </table>
 
 <h2>Serverul de email</h2>
@@ -338,6 +339,7 @@
   <figcaption>Panoul <b>Token-uri API</b> din Setări sistem.</figcaption>
 </figure>
 <ul>
+  <li>Un token lucrează doar cu task-uri. Nu deschide Administrarea, nici când este al unui administrator.</li>
   <li>Fiecare utilizator își poate prelungi tokenul din <b class="ui">Integrări</b>, fără să schimbe ceva în Outlook. Tu nu poți prelungi tokenurile altora.</li>
   <li>Proprietarul tokenului este anunțat pe email cu 14 zile înainte și în ultima zi, dacă serverul de email este configurat și nu și-a oprit notificările. În aceste 14 zile vede un mesaj și în Taskel, și în add-in-ul din Outlook.</li>
   <li>Cine folosește macro-ul din Outlook trebuie să importe din nou fișierul <code>TaskelOutlook.bas</code> ca să vadă mesajul că tokenul a expirat; cu cel vechi vede doar că tokenul a fost respins.</li>

@@ -168,6 +168,37 @@ public sealed class IntegrationSettings
         _ => submitted
     };
 
+    /// <summary>
+    /// Whether a form that does not type the secret would send the one Taskel already has to another server than the one
+    /// it was entered for. An administrator may use a secret, not learn it: with another address, it is typed again.
+    /// </summary>
+    /// <param name="destination">Where the form's settings send the secret, from <see cref="DestinationOf(SmtpOptions)"/> and the like.</param>
+    public bool WouldRedirectSecret(string kind, string? submitted, string? destination) => submitted switch
+    {
+        // One that cannot be read now may be readable again, once the keys are back.
+        null => (CurrentSecret(kind) is not null || StateOf(kind).SecretUnreadable) && !Same(destination, kind switch
+        {
+            IntegrationKinds.Email => DestinationOf(Smtp),
+            IntegrationKinds.Directory => DestinationOf(Directory),
+            _ => DestinationOf(Keycloak)
+        }),
+        "" => ConfiguredSecret(kind) is not null && !Same(destination, kind switch
+        {
+            IntegrationKinds.Email => DestinationOf(_configuredEmail.Smtp),
+            IntegrationKinds.Directory => DestinationOf(_configuredDirectory),
+            _ => DestinationOf(_configuredKeycloak)
+        }),
+        _ => false
+    };
+
+    public static string? DestinationOf(SmtpOptions smtp) => Address(smtp.Host, smtp.Port);
+    public static string? DestinationOf(DirectoryOptions directory) => Address(directory.Host, directory.Port);
+    public static string? DestinationOf(KeycloakOptions keycloak) => NullIfEmpty(keycloak.Authority?.Trim().TrimEnd('/'));
+
+    private static string? Address(string? host, int port) => string.IsNullOrWhiteSpace(host) ? null : $"{host.Trim()}:{port}";
+
+    private static bool Same(string? one, string? other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Reads the saved settings again. Keeps the current ones, and returns false, when the database cannot be read.</summary>
     public async Task<bool> ReloadAsync(CancellationToken ct = default)
     {

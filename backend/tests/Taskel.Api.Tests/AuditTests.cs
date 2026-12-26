@@ -260,10 +260,17 @@ public class AuditTests(AuditApiFactory factory) : IClassFixture<AuditApiFactory
             (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm)).EnsureSuccessStatusCode();
         }));
 
-        var port = Assert.Single(await RecordedAsync(async () =>
-            (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm with { Port = 587, Password = "" })).EnsureSuccessStatusCode()));
-        Assert.Equal([new AuditChange("smtp.port", "2525", "587"), new AuditChange("smtp.password", Secret: "removed")],
-            AuditTrail.ReadChanges(port.Changes));
+        // The configured password goes back to the configured server only.
+        var back = EmailForm with { Host = "smtp.test.invalid", Port = 587, Password = "" };
+        var removed = Assert.Single(await RecordedAsync(async () =>
+            (await admin.PutApiAsync("/api/admin/integrations/email", back)).EnsureSuccessStatusCode()));
+        Assert.Equal(
+            [
+                new AuditChange("smtp.host", "smtp.saved.example", "smtp.test.invalid"), new AuditChange("smtp.port", "2525", "587"),
+                new AuditChange("smtp.password", Secret: "removed")
+            ],
+            AuditTrail.ReadChanges(removed.Changes));
+        (await admin.PutApiAsync("/api/admin/integrations/email", EmailForm)).EnsureSuccessStatusCode();
 
         var reset = Assert.Single(await RecordedAsync(async () =>
         {

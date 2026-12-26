@@ -11,6 +11,17 @@ export interface Outcome {
   text: ReactNode
 }
 
+/**
+ * Why a password or client secret must be typed again: the server does not send the one it has to another address than
+ * the one it was entered for.
+ */
+export function secretNeeded(typed: string | null, status: IntegrationStatus, before: string, now: string): string | null {
+  const kept = typed === null && (status.secretSaved || status.secretInConfiguration)
+  return kept && before.trim().toLowerCase() !== now.trim().toLowerCase()
+    ? 'Ai schimbat adresa serverului. Din motive de securitate, introdu din nou valoarea.'
+    : null
+}
+
 /** A failed request as a sentence for the administrator, with the server's own explanation when it gave one. */
 export function failure(err: unknown, lead: string): Outcome {
   if (!(err instanceof ApiError)) return { tone: 'error', text: `${lead} Nu am putut contacta serverul Taskel.` }

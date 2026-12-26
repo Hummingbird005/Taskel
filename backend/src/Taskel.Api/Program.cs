@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using Taskel.Api;
@@ -59,6 +60,8 @@ builder.Services.AddScoped<ProjectNotifier>();
 builder.Services.AddHostedService<ProjectDigestScheduler>();
 builder.Services.AddSingleton<DepartmentMoveNotifier>();
 builder.Services.AddSingleton<AccountStatus>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SignInGuard>();
 builder.Services.AddScoped<Distributions>();
 builder.Services.AddScoped<ProjectPeople>();
 builder.Services.AddScoped<Absences>();
@@ -156,7 +159,7 @@ builder.Services
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+        options.ExpireTimeSpan = EndedSession.CookieLifetime;
         options.SlidingExpiration = true;
         // This is an API: answer with status codes instead of redirecting to a login page.
         options.Events.OnRedirectToLogin = context =>
@@ -238,6 +241,7 @@ app.UseSecurityHeaders();
 // Only over HTTPS, and never for localhost.
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseCors(FrontendCorsPolicy);
+app.UseCrossSiteGuard(allowedOrigins);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

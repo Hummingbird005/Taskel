@@ -55,6 +55,7 @@ public static class AuditText
     {
         ["unknown-account"] = "Cont necunoscut",
         ["wrong-password"] = "Parolă greșită",
+        ["too-many-attempts"] = "Prea multe parole greșite",
         ["no-local-password"] = "Contul nu are parolă în Taskel",
         ["account-deactivated"] = "Cont dezactivat",
         ["setup-code"] = "Cod de instalare lipsă sau greșit",
